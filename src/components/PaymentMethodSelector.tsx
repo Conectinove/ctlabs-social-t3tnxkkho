@@ -53,6 +53,8 @@ interface PaymentMethodSelectorProps {
   /** Texto personalizado para o botão de confirmação dentro de métodos que têm etapa interna */
   confirmLabel?: string
   showSimulatedBanner?: boolean
+  /** Oculta a opção Ctlabs Cash (ex: na própria recarga da carteira) */
+  hideCtlabsCashOption?: boolean
 }
 
 export function PaymentMethodSelector({
@@ -63,6 +65,7 @@ export function PaymentMethodSelector({
   disabled = false,
   className = '',
   showSimulatedBanner = true,
+  hideCtlabsCashOption = false,
 }: PaymentMethodSelectorProps) {
   const { user } = useAuth()
   const { toast } = useToast()
@@ -228,71 +231,73 @@ export function PaymentMethodSelector({
           disabled={disabled}
           className="grid grid-cols-1 gap-2 sm:grid-cols-2"
         >
-          {PAYMENT_METHODS.map((method) => {
-            const isSelected = selectedMethod === method.id
-            return (
-              <label
-                key={method.id}
-                htmlFor={`payment-method-${method.id}`}
-                className={`relative flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-all ${
-                  isSelected
-                    ? 'border-[#4d0cff] bg-[#4d0cff]/5 shadow-xs dark:bg-[#4d0cff]/10'
-                    : 'border-border bg-card hover:border-border/80 hover:bg-accent/40'
-                }`}
-              >
-                <RadioGroupItem
-                  value={method.id}
-                  id={`payment-method-${method.id}`}
-                  className="mt-0.5"
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {method.id === 'pix' && (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                        <QrCode className="h-3 w-3" />
-                      </span>
-                    )}
-                    {method.id === 'credit_card' && (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-500/15 text-blue-600 dark:text-blue-400">
-                        <CreditCard className="h-3 w-3" />
-                      </span>
-                    )}
-                    {method.id === 'boleto' && (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                        <FileText className="h-3 w-3" />
-                      </span>
-                    )}
-                    {method.id === 'paypal' && (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400 font-black text-[10px]">
-                        P
-                      </span>
-                    )}
-                    {method.id === 'ctlabs_cash' && (
-                      <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400">
-                        <Wallet className="h-3 w-3" />
-                      </span>
-                    )}
+          {PAYMENT_METHODS.filter((m) => !(hideCtlabsCashOption && m.id === 'ctlabs_cash')).map(
+            (method) => {
+              const isSelected = selectedMethod === method.id
+              return (
+                <label
+                  key={method.id}
+                  htmlFor={`payment-method-${method.id}`}
+                  className={`relative flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-all ${
+                    isSelected
+                      ? 'border-[#4d0cff] bg-[#4d0cff]/5 shadow-xs dark:bg-[#4d0cff]/10'
+                      : 'border-border bg-card hover:border-border/80 hover:bg-accent/40'
+                  }`}
+                >
+                  <RadioGroupItem
+                    value={method.id}
+                    id={`payment-method-${method.id}`}
+                    className="mt-0.5"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {method.id === 'pix' && (
+                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                          <QrCode className="h-3 w-3" />
+                        </span>
+                      )}
+                      {method.id === 'credit_card' && (
+                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                          <CreditCard className="h-3 w-3" />
+                        </span>
+                      )}
+                      {method.id === 'boleto' && (
+                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                          <FileText className="h-3 w-3" />
+                        </span>
+                      )}
+                      {method.id === 'paypal' && (
+                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-sky-500/15 text-sky-600 dark:text-sky-400 font-black text-[10px]">
+                          P
+                        </span>
+                      )}
+                      {method.id === 'ctlabs_cash' && (
+                        <span className="flex h-5 w-5 items-center justify-center rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400">
+                          <Wallet className="h-3 w-3" />
+                        </span>
+                      )}
 
-                    <span className="text-xs font-bold text-foreground">{method.label}</span>
+                      <span className="text-xs font-bold text-foreground">{method.label}</span>
 
-                    {method.badge && (
-                      <Badge
-                        variant="secondary"
-                        className="h-4 px-1.5 text-[9px] font-semibold bg-muted text-muted-foreground"
-                      >
-                        {method.badge}
-                      </Badge>
-                    )}
+                      {method.badge && (
+                        <Badge
+                          variant="secondary"
+                          className="h-4 px-1.5 text-[9px] font-semibold bg-muted text-muted-foreground"
+                        >
+                          {method.badge}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[11px] text-muted-foreground leading-tight">
+                      {method.id === 'ctlabs_cash'
+                        ? `Saldo: ${formatBRL(cashBalance)}`
+                        : method.description}
+                    </p>
                   </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground leading-tight">
-                    {method.id === 'ctlabs_cash'
-                      ? `Saldo: ${formatBRL(cashBalance)}`
-                      : method.description}
-                  </p>
-                </div>
-              </label>
-            )
-          })}
+                </label>
+              )
+            },
+          )}
         </RadioGroup>
       </div>
 

@@ -253,7 +253,7 @@ export default function PostCard({
       if (paymentMethod === 'ctlabs_cash' && user?.id) {
         await debitCtlabsCashBalance(price, user.id)
       }
-      await purchasePost(post.id, price, { paymentMethod })
+      await purchasePost(post.id, price, paymentMethod)
       setPurchased(true)
       setCheckoutStep('concluido')
     } catch (err: any) {

@@ -27,7 +27,9 @@ import {
   Trash2,
   Send,
   SlidersHorizontal,
+  Wallet,
 } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useTheme } from '@/contexts/ThemeContext'

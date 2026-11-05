@@ -84,15 +84,13 @@ export default function BundleCheckoutDialog({
       if (paymentMethod === 'ctlabs_cash') {
         await debitCtlabsCashBalance(details.finalPriceCents, user.id)
       }
-      await purchaseBundle(bundle.id, user.id, details.finalPriceCents, {
-        paymentMethod,
-      })
+      await purchaseBundle(bundle.id, details.finalPriceCents, paymentMethod)
       setStep('concluido')
       toast({
         title: 'Pacote desbloqueado!',
         description: `Você agora tem acesso aos ${bundle.posts.length} posts do combo.`,
       })
-      onSuccess?.()
+      onPurchased?.()
     } catch (err: any) {
       toast({
         title: 'Não foi possível concluir a compra',

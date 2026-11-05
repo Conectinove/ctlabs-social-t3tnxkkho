@@ -57,7 +57,6 @@ export default function TipDialog({
       setStep('valor')
       setAmountCents(null)
       setCustom('')
-      setCard('')
     }
     onOpenChange(next)
   }

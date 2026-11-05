@@ -65,9 +65,7 @@ export default function GroupCheckoutDialog({
       if (paymentMethod === 'ctlabs_cash') {
         await debitCtlabsCashBalance(priceCents, user.id)
       }
-      const updated = await purchaseGroupAccess(group.id, {
-        paymentMethod,
-      })
+      const updated = await purchaseGroupAccess(group.id, paymentMethod)
       setStep('concluido')
       toast({
         title: 'Acesso liberado!',

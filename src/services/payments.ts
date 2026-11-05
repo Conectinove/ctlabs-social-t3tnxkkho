@@ -1,6 +1,8 @@
 import pb from '@/lib/pocketbase/client'
 import { PaymentMethodType } from '@/types'
 
+export type { PaymentMethodType }
+
 export interface PaymentOptionMeta {
   id: PaymentMethodType
   label: string
@@ -47,6 +49,14 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
 }
 
 /**
+ * Retorna o rótulo amigável para exibição do método de pagamento.
+ */
+export function getPaymentMethodLabel(method?: string | null): string {
+  if (!method) return 'Pix'
+  return PAYMENT_METHOD_LABELS[method] || method
+}
+
+/**
  * Consulta o saldo atual da carteira Ctlabs Cash (em centavos).
  * Se o campo não existir ainda no registro do usuário, retorna 0.
  */
@@ -66,10 +76,25 @@ export async function getCtlabsCashBalance(userId?: string): Promise<number> {
  */
 export async function addCtlabsCashBalance(
   amountCents: number,
-  paymentMethod: PaymentMethodType = 'pix',
-  userId?: string,
+  arg2?: string | PaymentMethodType,
+  arg3?: string,
 ): Promise<number> {
-  const uid = userId || pb.authStore.record?.id
+  // Suporte flexível para as duas assinaturas comuns:
+  // (amountCents, userId, paymentMethod) OU (amountCents, paymentMethod, userId)
+  let uid: string | undefined
+  if (
+    typeof arg2 === 'string' &&
+    (arg2 === 'pix' ||
+      arg2 === 'credit_card' ||
+      arg2 === 'boleto' ||
+      arg2 === 'paypal' ||
+      arg2 === 'ctlabs_cash')
+  ) {
+    uid = arg3 || pb.authStore.record?.id
+  } else {
+    uid = (arg2 as string) || pb.authStore.record?.id
+  }
+
   if (!uid) throw new Error('Não autenticado')
 
   const current = await getCtlabsCashBalance(uid)
@@ -81,6 +106,11 @@ export async function addCtlabsCashBalance(
 
   return nextBalance
 }
+
+/**
+ * Alias para addCtlabsCashBalance (usado nas configurações de recarga).
+ */
+export const creditCtlabsCashBalance = addCtlabsCashBalance
 
 /**
  * Debita valor da carteira Ctlabs Cash para pagamento.

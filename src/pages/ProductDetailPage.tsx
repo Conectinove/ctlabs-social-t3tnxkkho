@@ -77,9 +77,7 @@ export default function ProductDetailPage() {
       if (paymentMethod === 'ctlabs_cash' && user?.id) {
         await debitCtlabsCashBalance(product.price_cents, user.id)
       }
-      await createOrder(product.id, product.seller, product.price_cents, {
-        paymentMethod,
-      })
+      await createOrder(product.id, product.seller, product.price_cents, paymentMethod)
       setStep('concluido')
     } catch (err: any) {
       toast({
