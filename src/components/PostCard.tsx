@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
   Bookmark,
+  Crown,
   ExternalLink,
   Heart,
   Languages,
+  Lock,
   MessageCircle,
   MoreVertical,
   Radio,
@@ -11,7 +13,8 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Post } from '@/types'
-import { avatarUrl, postImageUrl, timeAgo } from '@/lib/media'
+import { avatarUrl, postImageUrl, postVideoUrl, timeAgo } from '@/lib/media'
+import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, sharePost, toggleLike } from '@/services/posts'
 import { checkIsFollowing, toggleFollow } from '@/services/users'
 import { useAuth } from '@/contexts/AuthContext'
@@ -19,6 +22,8 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import CommentsDialog from '@/components/CommentsDialog'
+import PollCard from '@/components/PollCard'
+import ShareDialog from '@/components/ShareDialog'
 
 export default function PostCard({
   post,
@@ -35,8 +40,12 @@ export default function PostCard({
   const [liked, setLiked] = useState(false)
   const [following, setFollowing] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
   const [translated, setTranslated] = useState(false)
   const image = postImageUrl(post)
+
+  const isOwnPost = user?.id === author?.id
+  const isExclusive = Boolean(post.is_exclusive) && !isOwnPost && !user?.is_premium
 
   useEffect(() => {
     if (!user) return
@@ -85,21 +94,7 @@ export default function PostCard({
 
   const share = async () => {
     if (!requireAuth()) return
-    const url = `${window.location.origin}/post/${post.id}`
-    try {
-      if (navigator.share)
-        await navigator.share({
-          title: `Publicação de @${author?.username}`,
-          text: post.content,
-          url,
-        })
-      else await navigator.clipboard.writeText(url)
-      const count = await sharePost(post.id)
-      onMetricsChange?.(post.id, { shares_count: count })
-      toast({ title: navigator.share ? 'Publicação compartilhada' : 'Link copiado!' })
-    } catch {
-      /* ação cancelada */
-    }
+    setShareOpen(true)
   }
 
   return (
@@ -157,34 +152,100 @@ export default function PostCard({
       </header>
 
       <div className="ml-0 mt-3 sm:ml-14">
-        {post.content && (
-          <div className="whitespace-pre-wrap text-[15px] leading-6">
-            <p>
-              {translated ? 'Tradução disponível: ' : ''}
-              {post.content}
-            </p>
-            <button
-              onClick={() => setTranslated(!translated)}
-              className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#4d0cff]"
-            >
-              <Languages className="h-3.5 w-3.5" />
-              {translated ? 'Ver original' : 'Traduzir'}
-            </button>
-          </div>
-        )}
-        {image && (
-          <div className="relative mt-3 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
-            <img
-              src={image}
-              alt="Imagem da publicação"
-              className="max-h-[560px] w-full object-cover"
-            />
-            {post.is_live_post && (
-              <span className="absolute right-3 top-3 rounded bg-[#ff2449] px-2 py-1 text-[10px] font-black text-white">
-                LIVE
-              </span>
+        {post.is_exclusive && (
+          <span
+            className={cn(
+              'mb-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide',
+              isExclusive ? 'bg-amber-100 text-amber-700' : 'bg-violet-100 text-[#4d0cff]',
             )}
+          >
+            <Crown className="h-3 w-3" />
+            {isExclusive ? 'Exclusivo · Assinantes' : 'Exclusivo'}
+          </span>
+        )}
+        {isExclusive ? (
+          <div className="relative mt-1 overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
+            <div className="pointer-events-none absolute inset-0 select-none backdrop-blur-[6px]">
+              <p className="whitespace-pre-wrap px-3 text-[15px] leading-6 text-zinc-500">
+                {post.content?.slice(0, 180) || 'Conteúdo exclusivo para assinantes.'}
+              </p>
+            </div>
+            <div className="relative flex flex-col items-center gap-3 py-4 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#4d0cff] text-white">
+                <Lock className="h-5 w-5" />
+              </span>
+              <p className="text-sm font-black text-zinc-800">Post exclusivo para assinantes</p>
+              <p className="max-w-xs text-xs leading-5 text-zinc-500">
+                Assine o {PREMIUM_PLAN.name} por {PREMIUM_PLAN.label} e desbloqueie conteúdo
+                exclusivo de criadores como @{author?.username || 'criador'}.
+              </p>
+              <button
+                onClick={() => (user ? navigate('/configuracoes#assinatura') : openAuth('login'))}
+                className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
+              >
+                Assinar {formatBRL(PREMIUM_PLAN.priceCents)}/mês
+              </button>
+            </div>
           </div>
+        ) : (
+          <>
+            {post.content && (
+              <div className="whitespace-pre-wrap text-[15px] leading-6">
+                <p>
+                  {translated ? 'Tradução disponível: ' : ''}
+                  {post.content}
+                </p>
+                <button
+                  onClick={() => setTranslated(!translated)}
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#4d0cff]"
+                >
+                  <Languages className="h-3.5 w-3.5" />
+                  {translated ? 'Ver original' : 'Traduzir'}
+                </button>
+              </div>
+            )}
+            {image && (
+              <div className="relative mt-3 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
+                <img
+                  src={image}
+                  alt="Imagem da publicação"
+                  className="max-h-[560px] w-full object-cover"
+                />
+                {post.is_live_post && (
+                  <span className="absolute right-3 top-3 rounded bg-[#ff2449] px-2 py-1 text-[10px] font-black text-white">
+                    LIVE
+                  </span>
+                )}
+              </div>
+            )}
+            {postVideoUrl(post) && (
+              <video
+                src={postVideoUrl(post)}
+                controls
+                preload="metadata"
+                className="mt-3 max-h-[560px] w-full rounded-2xl border border-zinc-200 bg-black"
+              />
+            )}
+            {post.gif_url && (
+              <img
+                src={post.gif_url}
+                alt="GIF da publicação"
+                className="mt-3 max-h-[480px] w-full rounded-2xl border border-zinc-200 bg-zinc-100 object-cover"
+              />
+            )}
+            {post.poll_question && post.poll_options?.length ? (
+              <PollCard
+                post={post}
+                poll={{
+                  results: post.pollResults || {},
+                  myVote: post.myVote ?? null,
+                }}
+                onVoted={(_, data) =>
+                  onMetricsChange?.(post.id, { pollResults: data.results, myVote: data.myVote })
+                }
+              />
+            ) : null}
+          </>
         )}
         {post.is_live_post && post.stream_url && (
           <a
@@ -244,6 +305,12 @@ export default function PostCard({
         onAdded={() =>
           onMetricsChange?.(post.id, { comments_count: (post.comments_count || 0) + 1 })
         }
+      />
+      <ShareDialog
+        post={post}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        onShared={(count) => onMetricsChange?.(post.id, { shares_count: count })}
       />
     </article>
   )

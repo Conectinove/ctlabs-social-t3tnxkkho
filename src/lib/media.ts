@@ -46,6 +46,9 @@ export const postImageUrl = (post: Post) => {
   return 'https://img.usecurling.com/p/1200/720?q=cyberpunk+gaming+stream&color=yellow'
 }
 
+export const postVideoUrl = (post: Post) =>
+  post.video ? fileUrl('posts', post.id, post.video) : ''
+
 export const timeAgo = (date?: string) => {
   if (!date) return 'agora'
   const diff = Math.max(0, Date.now() - new Date(date).getTime())

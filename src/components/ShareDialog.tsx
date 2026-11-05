@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { Copy, Facebook, Instagram, Linkedin, Loader2 } from 'lucide-react'
+import { Post } from '@/types'
+import { SHARE_TARGETS, useSocialShare } from '@/lib/socialShare'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+
+export default function ShareDialog({
+  post,
+  open,
+  onOpenChange,
+  onShared,
+}: {
+  post: Post
+  open: boolean
+  onOpenChange: (value: boolean) => void
+  onShared?: (count: number) => void
+}) {
+  const { share } = useSocialShare()
+  const [loading, setLoading] = useState<string | null>(null)
+
+  const pick = async (target: (typeof SHARE_TARGETS)[number]['id']) => {
+    setLoading(target)
+    const count = await share(target, post.id, post.content || '')
+    if (typeof count === 'number') onShared?.(count)
+    setLoading(null)
+  }
+
+  const targets = SHARE_TARGETS.filter((t) => t.id !== 'copy')
+  const author = post.expand?.author?.username || 'usuario'
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[400px]">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-black">Compartilhar publicação</DialogTitle>
+          <DialogDescription>
+            Escolha a rede para compartilhar o post de @{author}.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-3 gap-2 py-2">
+          {targets.map((target) => (
+            <Button
+              key={target.id}
+              type="button"
+              variant="outline"
+              disabled={loading !== null}
+              onClick={() => pick(target.id)}
+              className="flex h-auto flex-col items-center gap-2 rounded-2xl py-4"
+            >
+              {loading === target.id ? (
+                <Loader2 className="h-5 w-5 animate-spin" />
+              ) : (
+                <target.icon className="h-5 w-5" />
+              )}
+              <span className="text-xs font-bold">{target.label}</span>
+            </Button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => pick('copy')}
+          className="flex items-center gap-2 rounded-xl border border-dashed border-zinc-300 px-3 py-2.5 text-left text-xs font-semibold text-zinc-500 transition hover:border-[#4d0cff]/40 hover:text-[#4d0cff]"
+        >
+          {loading === 'copy' ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+          Copiar link da publicação
+        </button>
+        <p className="pb-1 text-[11px] leading-5 text-zinc-400">
+          Instagram: o link é copiado — o compartilhamento final é feito dentro do próprio app do
+          Instagram.
+        </p>
+      </DialogContent>
+    </Dialog>
+  )
+}

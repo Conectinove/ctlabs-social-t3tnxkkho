@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T16:51:05.262Z",
+  "generatedAt": "2026-11-05T17:04:43.726Z",
   "collections": [
     {
       "name": "users",
@@ -94,6 +94,12 @@
         },
         {
           "name": "private_profile",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_premium",
           "type": "bool",
           "required": false,
           "system": false
@@ -230,7 +236,7 @@
         "list": "",
         "view": "",
         "create": "@request.auth.id != '' && author = @request.auth.id",
-        "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false))",
+        "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.video:changed = false && @request.body.gif_url:changed = false && @request.body.poll_question:changed = false && @request.body.poll_options:changed = false && @request.body.is_exclusive:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false))",
         "delete": "@request.auth.id != '' && author = @request.auth.id"
       },
       "fields": [
@@ -315,6 +321,36 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "video",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gif_url",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "poll_question",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "poll_options",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_exclusive",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -568,6 +604,82 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_notifications_user ON notifications (user)"]
+    },
+    {
+      "name": "poll_votes",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "option",
+          "type": "number",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_poll_votes_post_user ON poll_votes (post, user)",
+        "CREATE INDEX idx_poll_votes_post ON poll_votes (post)"
+      ]
+    },
+    {
+      "name": "subscriptions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "plan",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_subscriptions_user ON subscriptions (user)"]
     }
   ]
 }

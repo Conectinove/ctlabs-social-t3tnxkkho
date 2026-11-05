@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import { Post, Like, Comment } from '@/types'
+import { getMyVote, getPollResults } from '@/services/polls'
 
 export const getPosts = async (options?: {
   filter?: string
@@ -17,15 +18,22 @@ export const getPosts = async (options?: {
   return result.items
 }
 
-export const createPost = async (data: {
+export interface CreatePostData {
   content: string
   image?: File | null
+  video?: File | null
+  gifUrl?: string
+  pollQuestion?: string
+  pollOptions?: string[]
+  isExclusive?: boolean
   community?: string
   is_live_post?: boolean
   stream_title?: string
   stream_url?: string
   stream_platform?: string
-}) => {
+}
+
+export const createPost = async (data: CreatePostData) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
 
@@ -38,6 +46,13 @@ export const createPost = async (data: {
   if (data.stream_url) formData.append('stream_url', data.stream_url)
   if (data.stream_platform) formData.append('stream_platform', data.stream_platform)
   if (data.image) formData.append('image', data.image)
+  if (data.video) formData.append('video', data.video)
+  if (data.gifUrl) formData.append('gif_url', data.gifUrl)
+  if (data.pollQuestion) formData.append('poll_question', data.pollQuestion)
+  if (data.pollOptions?.length) {
+    formData.append('poll_options', JSON.stringify(data.pollOptions))
+  }
+  if (data.isExclusive) formData.append('is_exclusive', 'true')
 
   return await pb.collection('posts').create<Post>(formData, {
     expand: 'author,community',
@@ -92,6 +107,28 @@ export const toggleLike = async (postId: string) => {
 
     return { liked: true }
   }
+}
+
+/**
+ * Enriquece posts com dados de enquete: resultados por opção e o voto do
+ * usuário atual (quando autenticado).
+ */
+export const withPollData = async (
+  posts: Post[],
+  currentUserId?: string | null,
+): Promise<Map<string, { results: Record<number, number>; myVote: number | null }>> => {
+  const map = new Map<string, { results: Record<number, number>; myVote: number | null }>()
+  const pollIds = posts.filter((p) => p.poll_question).map((p) => p.id)
+  if (!pollIds.length) return map
+
+  const results = await getPollResults(pollIds)
+  await Promise.all(
+    pollIds.map(async (postId) => {
+      const myVote = await getMyVote(postId, currentUserId)
+      map.set(postId, { results: results[postId] || {}, myVote: myVote?.option ?? null })
+    }),
+  )
+  return map
 }
 
 export const checkIsLiked = async (postId: string) => {

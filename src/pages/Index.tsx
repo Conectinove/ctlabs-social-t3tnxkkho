@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ImagePlus, Loader2, Radio, Sparkles, UsersRound } from 'lucide-react'
+import { ImagePlus, Loader2, Radio, Sparkles, UsersRound, Video } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Post } from '@/types'
-import { getPosts } from '@/services/posts'
+import { getPosts, withPollData } from '@/services/posts'
 import { getFollowingIds } from '@/services/users'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
@@ -35,7 +35,14 @@ const Index = () => {
         getPosts(),
         user ? getFollowingIds(user.id) : Promise.resolve([]),
       ])
-      setPosts(items)
+      const pollMap = await withPollData(items, user?.id)
+      setPosts(
+        items.map((post) => {
+          const data = pollMap.get(post.id)
+          if (!data) return post
+          return { ...post, pollResults: data.results, myVote: data.myVote }
+        }),
+      )
       setFollowingIds(following)
     } finally {
       setLoading(false)
@@ -91,6 +98,7 @@ const Index = () => {
         </span>
         <span className="hidden items-center gap-2 text-[#4d0cff] sm:flex">
           <ImagePlus className="h-5 w-5" />
+          <Video className="h-5 w-5" />
           <Radio className="h-5 w-5" />
         </span>
       </button>

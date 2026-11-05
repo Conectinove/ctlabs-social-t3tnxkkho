@@ -12,6 +12,8 @@ import {
   toggleFollow,
 } from '@/services/users'
 import { getPosts } from '@/services/posts'
+import CreatorStats from '@/components/CreatorStats'
+import { Crown } from 'lucide-react'
 import { avatarUrl, bannerUrl } from '@/lib/media'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
@@ -133,7 +135,14 @@ export default function ProfilePage() {
           <span>
             <b>{followers}</b> <span className="text-zinc-500">seguidores</span>
           </span>
+          {profile.is_premium && (
+            <span className="flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-black text-[#4d0cff]">
+              <Crown className="h-3 w-3" />
+              Premium
+            </span>
+          )}
         </div>
+        {own && <CreatorStats userId={profile.id} />}
       </div>
       <div className="flex h-12 items-center justify-center gap-2 border-y text-sm font-black text-[#4d0cff]">
         <Grid3X3 className="h-4 w-4" />

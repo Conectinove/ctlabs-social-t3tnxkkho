@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Camera, Loader2, LockKeyhole, LogOut, Save, Settings } from 'lucide-react'
+import SubscriptionSection from '@/components/SubscriptionSection'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
@@ -186,6 +187,7 @@ export default function SettingsPage() {
             </div>
           </div>
         </section>
+        <SubscriptionSection />
         <section className="border-b p-6">
           <h2 className="text-base font-black">Preferências</h2>
           <div className="mt-3 divide-y">

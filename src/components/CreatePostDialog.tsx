@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, Loader2, Radio, Send, X } from 'lucide-react'
+import {
+  BarChart3,
+  Crown,
+  ImagePlus,
+  Loader2,
+  Plus,
+  Radio,
+  Send,
+  Smile,
+  Video,
+  X,
+} from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -14,8 +25,19 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { createPost } from '@/services/posts'
-import { Post } from '@/types'
+import { Post, PostType } from '@/types'
 import ProfileAvatar from '@/components/ProfileAvatar'
+import { cn } from '@/lib/utils'
+
+const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
+  { id: 'text', label: 'Texto', icon: Send },
+  { id: 'image', label: 'Imagem', icon: ImagePlus },
+  { id: 'video', label: 'Vídeo', icon: Video },
+  { id: 'gif', label: 'GIF', icon: Smile },
+  { id: 'poll', label: 'Enquete', icon: BarChart3 },
+]
+
+const MAX_VIDEO_MB = 50
 
 export default function CreatePostDialog({
   open,
@@ -31,21 +53,45 @@ export default function CreatePostDialog({
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
+  const [type, setType] = useState<PostType>('text')
   const [content, setContent] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
+  const [video, setVideo] = useState<File | null>(null)
+  const [videoPreview, setVideoPreview] = useState('')
+  const [gifUrl, setGifUrl] = useState('')
+  const [pollQuestion, setPollQuestion] = useState('')
+  const [pollOptions, setPollOptions] = useState(['', ''])
+  const [isExclusive, setIsExclusive] = useState(false)
   const [livePost, setLivePost] = useState(false)
   const [streamTitle, setStreamTitle] = useState('')
   const [streamUrl, setStreamUrl] = useState('')
   const [loading, setLoading] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const videoRef = useRef<HTMLInputElement>(null)
 
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview)
+      if (videoPreview) URL.revokeObjectURL(videoPreview)
     },
-    [preview],
+    [preview, videoPreview],
   )
+
+  const reset = () => {
+    setContent('')
+    setImage(null)
+    setPreview('')
+    setVideo(null)
+    setVideoPreview('')
+    setGifUrl('')
+    setPollQuestion('')
+    setPollOptions(['', ''])
+    setIsExclusive(false)
+    setLivePost(false)
+    setStreamTitle('')
+    setStreamUrl('')
+  }
 
   const selectImage = (file?: File) => {
     if (!file) return
@@ -62,14 +108,51 @@ export default function CreatePostDialog({
     setPreview(URL.createObjectURL(file))
   }
 
+  const selectVideo = (file?: File) => {
+    if (!file) return
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      toast({
+        title: 'Vídeo muito grande',
+        description: `Use um vídeo de até ${MAX_VIDEO_MB} MB.`,
+        variant: 'destructive',
+      })
+      return
+    }
+    if (videoPreview) URL.revokeObjectURL(videoPreview)
+    setVideo(file)
+    setVideoPreview(URL.createObjectURL(file))
+  }
+
+  const setOption = (index: number, value: string) => {
+    setPollOptions((prev) => prev.map((option, i) => (i === index ? value : option)))
+  }
+
+  const addOption = () => setPollOptions((prev) => (prev.length < 4 ? [...prev, ''] : prev))
+
+  const canPublish = () => {
+    if (type === 'image') return Boolean(content.trim() || image)
+    if (type === 'video') return Boolean(content.trim() || video)
+    if (type === 'gif') return Boolean(content.trim() || gifUrl.trim())
+    if (type === 'poll') {
+      const filled = pollOptions.filter((option) => option.trim())
+      return Boolean(pollQuestion.trim()) && filled.length >= 2
+    }
+    return Boolean(content.trim())
+  }
+
   const submit = async () => {
     if (!user) {
       onOpenChange(false)
       openAuth('login')
       return
     }
-    if (!content.trim() && !image) {
-      toast({ title: 'Escreva algo ou adicione uma imagem' })
+    if (!canPublish()) {
+      toast({
+        title:
+          type === 'poll'
+            ? 'Defina a pergunta e pelo menos 2 opções'
+            : 'Escreva algo ou anexe uma mídia',
+      })
       return
     }
     setLoading(true)
@@ -77,6 +160,11 @@ export default function CreatePostDialog({
       const post = await createPost({
         content: content.trim(),
         image,
+        video,
+        gifUrl: type === 'gif' ? gifUrl.trim() : '',
+        pollQuestion: type === 'poll' ? pollQuestion.trim() : '',
+        pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
+        isExclusive,
         community: communityId,
         is_live_post: livePost,
         stream_title: streamTitle,
@@ -84,14 +172,14 @@ export default function CreatePostDialog({
         stream_platform: livePost ? 'Externo' : '',
       })
       onCreated({ ...post, expand: { ...post.expand, author: user } })
-      setContent('')
-      setImage(null)
-      setPreview('')
-      setLivePost(false)
-      setStreamTitle('')
-      setStreamUrl('')
+      reset()
       onOpenChange(false)
-      toast({ title: 'Publicação criada!', description: 'Ela já está visível no feed.' })
+      toast({
+        title: 'Publicação criada!',
+        description: isExclusive
+          ? 'Ela está visível apenas para assinantes.'
+          : 'Ela já está visível no feed.',
+      })
     } catch (error) {
       toast({
         title: 'Não foi possível publicar',
@@ -110,18 +198,43 @@ export default function CreatePostDialog({
           <DialogTitle className="text-xl font-black">Nova publicação</DialogTitle>
           <DialogDescription>Compartilhe algo com toda a comunidade Ctlabs.</DialogDescription>
         </DialogHeader>
-        <div className="flex gap-3 pt-2">
+
+        <div className="flex gap-2 overflow-x-auto pb-1 pt-1 scrollbar-none">
+          {POST_TYPES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setType(item.id)}
+              className={cn(
+                'flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition',
+                type === item.id
+                  ? 'border-[#4d0cff] bg-[#4d0cff] text-white'
+                  : 'border-zinc-200 text-zinc-600 hover:border-[#4d0cff]/40 hover:text-[#4d0cff]',
+              )}
+            >
+              <item.icon className="h-3.5 w-3.5" />
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-3">
           <ProfileAvatar user={user} size="md" />
           <Textarea
             autoFocus
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="O que está acontecendo?"
-            className="min-h-[120px] resize-none border-0 px-1 text-base shadow-none focus-visible:ring-0"
+            placeholder={
+              type === 'poll'
+                ? 'Escreva um comentário sobre a enquete (opcional)'
+                : 'O que está acontecendo?'
+            }
+            className="min-h-[100px] resize-none border-0 px-1 text-base shadow-none focus-visible:ring-0"
             maxLength={2000}
           />
         </div>
-        {preview && (
+
+        {type === 'image' && preview && (
           <div className="relative overflow-hidden rounded-2xl border">
             <img
               src={preview}
@@ -139,6 +252,145 @@ export default function CreatePostDialog({
             </button>
           </div>
         )}
+
+        {type === 'video' && (
+          <>
+            {videoPreview ? (
+              <div className="relative overflow-hidden rounded-2xl border">
+                <video src={videoPreview} controls className="max-h-[360px] w-full bg-black" />
+                <button
+                  onClick={() => {
+                    setVideo(null)
+                    setVideoPreview('')
+                  }}
+                  className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => videoRef.current?.click()}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 py-6 text-sm font-semibold text-zinc-500 transition hover:border-[#4d0cff]/40 hover:text-[#4d0cff]"
+              >
+                <Video className="h-4 w-4" />
+                Escolher vídeo (até {MAX_VIDEO_MB} MB)
+              </button>
+            )}
+          </>
+        )}
+
+        {type === 'gif' && (
+          <div className="space-y-2 rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
+            <p className="flex items-center gap-2 text-sm font-bold text-[#4d0cff]">
+              <Smile className="h-4 w-4" />
+              Colar URL do GIF
+            </p>
+            <Input
+              type="url"
+              value={gifUrl}
+              onChange={(e) => setGifUrl(e.target.value)}
+              placeholder="https://media.tenor.com/... ou https://media.giphy.com/..."
+            />
+            {gifUrl.trim() && (
+              <img
+                src={gifUrl.trim()}
+                alt="Prévia do GIF"
+                className="max-h-[280px] w-full rounded-xl border bg-white object-cover"
+                onError={(e) => {
+                  ;(e.target as HTMLImageElement).style.display = 'none'
+                }}
+              />
+            )}
+          </div>
+        )}
+
+        {type === 'poll' && (
+          <div className="space-y-2 rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
+            <p className="flex items-center gap-2 text-sm font-bold text-[#4d0cff]">
+              <BarChart3 className="h-4 w-4" />
+              Enquete
+            </p>
+            <Input
+              value={pollQuestion}
+              onChange={(e) => setPollQuestion(e.target.value)}
+              placeholder="Pergunta da enquete"
+              maxLength={300}
+            />
+            {pollOptions.map((option, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <Input
+                  value={option}
+                  onChange={(e) => setOption(index, e.target.value)}
+                  placeholder={`Opção ${index + 1}`}
+                  maxLength={80}
+                />
+                {pollOptions.length > 2 && index >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setPollOptions((prev) => prev.filter((_, i) => i !== index))}
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-white hover:text-red-500"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+            {pollOptions.length < 4 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={addOption}
+                className="rounded-full font-bold"
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" />
+                Adicionar opção
+              </Button>
+            )}
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={() => setIsExclusive(!isExclusive)}
+          className={cn(
+            'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
+            isExclusive
+              ? 'border-[#4d0cff] bg-violet-50'
+              : 'border-zinc-200 hover:border-[#4d0cff]/40',
+          )}
+        >
+          <span
+            className={cn(
+              'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
+              isExclusive ? 'bg-[#4d0cff] text-white' : 'bg-zinc-100 text-zinc-500',
+            )}
+          >
+            <Crown className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-black">Exclusivo para assinantes</span>
+            <span className="block text-xs text-zinc-500">
+              Só quem assina o Ctlabs Premium consegue ler o conteúdo completo.
+            </span>
+          </span>
+          <span
+            className={cn(
+              'grid h-6 w-11 items-center rounded-full px-0.5 transition',
+              isExclusive ? 'bg-[#4d0cff]' : 'bg-zinc-200',
+            )}
+          >
+            <span
+              className={cn(
+                'h-5 w-5 rounded-full bg-white shadow transition',
+                isExclusive && 'translate-x-5',
+              )}
+            />
+          </span>
+        </button>
+
         {livePost && (
           <div className="space-y-3 rounded-2xl border border-red-100 bg-red-50/60 p-4">
             <p className="flex items-center gap-2 text-sm font-bold text-red-600">
@@ -158,6 +410,7 @@ export default function CreatePostDialog({
             />
           </div>
         )}
+
         <div className="flex items-center justify-between border-t pt-4">
           <div className="flex gap-1">
             <input
@@ -167,11 +420,21 @@ export default function CreatePostDialog({
               className="hidden"
               onChange={(e) => selectImage(e.target.files?.[0])}
             />
+            <input
+              ref={videoRef}
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              className="hidden"
+              onChange={(e) => selectVideo(e.target.files?.[0])}
+            />
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => fileRef.current?.click()}
+              onClick={() => {
+                setType('image')
+                fileRef.current?.click()
+              }}
               className="rounded-full text-[#4d0cff]"
             >
               <ImagePlus className="mr-1.5 h-5 w-5" />

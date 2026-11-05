@@ -11,6 +11,7 @@ export interface User {
   stream_url?: string
   stream_started?: string
   verified?: boolean
+  is_premium?: boolean
   email_notifications?: boolean
   show_online_status?: boolean
   private_profile?: boolean
@@ -47,12 +48,19 @@ export interface CommunityMember {
   }
 }
 
+export type PostType = 'text' | 'image' | 'video' | 'gif' | 'poll'
+
 export interface Post {
   id: string
   author: string
   community?: string
   content?: string
   image?: string
+  video?: string
+  gif_url?: string
+  poll_question?: string
+  poll_options?: string[]
+  is_exclusive?: boolean
   is_live_post?: boolean
   stream_title?: string
   stream_url?: string
@@ -60,12 +68,34 @@ export interface Post {
   likes_count?: number
   comments_count?: number
   shares_count?: number
+  /** dados de enquete enriquecidos no cliente (não persistidos no post) */
+  pollResults?: Record<number, number>
+  myVote?: number | null
   created?: string
   updated?: string
   expand?: {
     author?: User
     community?: Community
   }
+}
+
+export interface PollVote {
+  id: string
+  post: string
+  user: string
+  option: number
+  created?: string
+  updated?: string
+}
+
+export interface Subscription {
+  id: string
+  user: string
+  plan: string
+  price_cents?: number
+  active?: boolean
+  created?: string
+  updated?: string
 }
 
 export interface Like {
@@ -116,7 +146,7 @@ export interface NotificationItem {
   id: string
   user: string
   actor: string
-  type: 'like' | 'comment' | 'follow'
+  type: 'like' | 'comment' | 'follow' | 'exclusive'
   post?: string
   read?: boolean
   created?: string
