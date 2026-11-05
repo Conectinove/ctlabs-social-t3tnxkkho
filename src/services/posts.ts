@@ -26,6 +26,7 @@ export interface CreatePostData {
   gifUrl?: string
   pollQuestion?: string
   pollOptions?: string[]
+  pollOptionImages?: (File | null)[]
   isExclusive?: boolean
   isPaid?: boolean
   priceCents?: number
@@ -59,13 +60,50 @@ export const createPost = async (data: CreatePostData) => {
   if (data.pollOptions?.length) {
     formData.append('poll_options', JSON.stringify(data.pollOptions))
   }
+  if (data.pollOptionImages?.length) {
+    // Anexa arquivos de imagem das opções na coleção (campo multi-file `poll_images`)
+    data.pollOptionImages.forEach((img) => {
+      if (img) formData.append('poll_images', img)
+    })
+  }
   if (data.isExclusive) formData.append('is_exclusive', 'true')
   if (data.isPaid) formData.append('is_paid', 'true')
   if (data.isPaid && data.priceCents) formData.append('price_cents', String(data.priceCents))
 
-  return await pb.collection('posts').create<Post>(formData, {
+  const created = await pb.collection('posts').create<Post>(formData, {
     expand: 'author,community',
   })
+
+  // Se foram anexadas imagens de opções e o PocketBase salvou em poll_images,
+  // alinha o mapeamento optionIndex -> filename no JSON poll_option_images
+  // para garantir correspondência exata mesmo se alguma opção não teve imagem
+  if (data.pollOptionImages?.some(Boolean)) {
+    try {
+      const savedFiles: string[] = Array.isArray(created.poll_images)
+        ? created.poll_images
+        : created.poll_images
+          ? [created.poll_images]
+          : []
+      let fileCursor = 0
+      const mapping = data.pollOptionImages.map((img) => {
+        if (img && fileCursor < savedFiles.length) {
+          const fn = savedFiles[fileCursor]
+          fileCursor += 1
+          return fn
+        }
+        return ''
+      })
+      if (mapping.some(Boolean)) {
+        return await pb
+          .collection('posts')
+          .update<Post>(created.id, { poll_option_images: mapping }, { expand: 'author,community' })
+      }
+    } catch {
+      /* intentionally ignored */
+    }
+  }
+
+  return created
 }
 
 export const toggleLike = async (postId: string) => {
@@ -194,6 +232,21 @@ export const addComment = async (postId: string, content: string) => {
   }
 
   return comment
+}
+
+export const deleteComment = async (commentId: string, postId: string) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  await pb.collection('comments').delete(commentId)
+
+  try {
+    const p = await pb.collection('posts').getOne<Post>(postId)
+    const count = Math.max(0, (p.comments_count || 1) - 1)
+    await pb.collection('posts').update(postId, { comments_count: count })
+  } catch {
+    /* intentionally ignored */
+  }
 }
 
 export const sharePost = async (postId: string) => {

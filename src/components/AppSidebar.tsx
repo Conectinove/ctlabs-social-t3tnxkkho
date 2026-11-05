@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   ShoppingBag,
   UsersRound,
 } from 'lucide-react'
@@ -33,6 +34,8 @@ const navigation = [
   { label: 'Comunidade', icon: UsersRound, href: '/comunidades' },
   { label: 'Marketplace', icon: ShoppingBag, href: '/marketplace' },
 ]
+
+const moderationItem = { label: 'Moderação', icon: ShieldCheck, href: '/moderacao' }
 
 export default function AppSidebar() {
   const { user, logout } = useAuth()
@@ -81,7 +84,7 @@ export default function AppSidebar() {
       </div>
 
       <nav className="space-y-1 px-2 py-2">
-        {navigation.map((item) => (
+        {[...(user?.is_moderator ? [moderationItem] : []), ...navigation].map((item) => (
           <NavLink
             key={item.href}
             to={item.href}

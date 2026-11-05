@@ -13,6 +13,8 @@ export interface User {
   stream_platform?: 'twitch' | 'kick' | 'youtube' | ''
   verified?: boolean
   is_premium?: boolean
+  /** papel de moderador: só o primeiro usuário (backfill na migração) tem true */
+  is_moderator?: boolean
   email_notifications?: boolean
   show_online_status?: boolean
   private_profile?: boolean
@@ -61,6 +63,10 @@ export interface Post {
   gif_url?: string
   poll_question?: string
   poll_options?: string[]
+  /** arquivos de imagem anexados da enquete (multi-file) */
+  poll_images?: string[] | string
+  /** nomes de arquivo das imagens por opção (mesmo índice de poll_options) */
+  poll_option_images?: string[]
   is_exclusive?: boolean
   is_paid?: boolean
   price_cents?: number
@@ -198,6 +204,8 @@ export interface Report {
   reporter: string
   reason: 'spam' | 'assedio' | 'inadequado' | 'fake' | 'outro'
   details?: string
+  /** pendente | resolvida | removida (preenchido pelo moderador) */
+  status?: 'pendente' | 'resolvida' | 'removida' | ''
   created?: string
   updated?: string
 }

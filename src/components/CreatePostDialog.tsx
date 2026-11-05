@@ -80,6 +80,8 @@ export default function CreatePostDialog({
   const [recSeconds, setRecSeconds] = useState(0)
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptions, setPollOptions] = useState(['', ''])
+  const [pollOptionImages, setPollOptionImages] = useState<(File | null)[]>([null, null])
+  const [pollOptionPreviews, setPollOptionPreviews] = useState<string[]>(['', ''])
   const [isExclusive, setIsExclusive] = useState(false)
   const [isPaid, setIsPaid] = useState(false)
   const [price, setPrice] = useState('')
@@ -116,8 +118,13 @@ export default function CreatePostDialog({
     setAudioPreview('')
     setRecording(false)
     setRecSeconds(0)
+    pollOptionPreviews.forEach((url) => {
+      if (url) URL.revokeObjectURL(url)
+    })
     setPollQuestion('')
     setPollOptions(['', ''])
+    setPollOptionImages([null, null])
+    setPollOptionPreviews(['', ''])
     setIsExclusive(false)
     setIsPaid(false)
     setPrice('')
@@ -227,7 +234,34 @@ export default function CreatePostDialog({
     setPollOptions((prev) => prev.map((option, i) => (i === index ? value : option)))
   }
 
-  const addOption = () => setPollOptions((prev) => (prev.length < 4 ? [...prev, ''] : prev))
+  const setOptionImage = (index: number, file: File | null) => {
+    setPollOptionImages((prev) => {
+      const next = [...prev]
+      next[index] = file
+      return next
+    })
+    setPollOptionPreviews((prev) => {
+      const next = [...prev]
+      if (next[index]) URL.revokeObjectURL(next[index])
+      next[index] = file ? URL.createObjectURL(file) : ''
+      return next
+    })
+  }
+
+  const addOption = () => {
+    if (pollOptions.length < 4) {
+      setPollOptions((prev) => [...prev, ''])
+      setPollOptionImages((prev) => [...prev, null])
+      setPollOptionPreviews((prev) => [...prev, ''])
+    }
+  }
+
+  const removeOption = (index: number) => {
+    if (pollOptionPreviews[index]) URL.revokeObjectURL(pollOptionPreviews[index])
+    setPollOptions((prev) => prev.filter((_, i) => i !== index))
+    setPollOptionImages((prev) => prev.filter((_, i) => i !== index))
+    setPollOptionPreviews((prev) => prev.filter((_, i) => i !== index))
+  }
 
   const canPublish = () => {
     if (type === 'image') return Boolean(content.trim() || image)
@@ -277,6 +311,7 @@ export default function CreatePostDialog({
         gifUrl: type === 'gif' ? gifUrl.trim() : '',
         pollQuestion: type === 'poll' ? pollQuestion.trim() : '',
         pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
+        pollOptionImages: type === 'poll' ? pollOptionImages : [],
         audio: type === 'audio' ? audio : null,
         isExclusive,
         isPaid,
@@ -513,21 +548,60 @@ export default function CreatePostDialog({
               maxLength={300}
             />
             {pollOptions.map((option, index) => (
-              <div key={index} className="flex items-center gap-2">
-                <Input
-                  value={option}
-                  onChange={(e) => setOption(index, e.target.value)}
-                  placeholder={`Opção ${index + 1}`}
-                  maxLength={80}
-                />
-                {pollOptions.length > 2 && index >= 2 && (
-                  <button
-                    type="button"
-                    onClick={() => setPollOptions((prev) => prev.filter((_, i) => i !== index))}
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-white hover:text-red-500"
+              <div
+                key={index}
+                className="space-y-1.5 rounded-xl border border-violet-100 bg-white/70 p-2.5"
+              >
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={option}
+                    onChange={(e) => setOption(index, e.target.value)}
+                    placeholder={`Opção ${index + 1}`}
+                    maxLength={80}
+                    className="bg-white"
+                  />
+                  <label
+                    title="Adicionar imagem a esta opção"
+                    className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-dashed border-violet-200 text-violet-500 hover:border-[#4d0cff] hover:bg-violet-50"
                   >
-                    <X className="h-4 w-4" />
-                  </button>
+                    <ImagePlus className="h-4 w-4" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0]
+                        if (file) setOptionImage(index, file)
+                      }}
+                    />
+                  </label>
+                  {pollOptions.length > 2 && index >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => removeOption(index)}
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-white hover:text-red-500"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                {pollOptionPreviews[index] && (
+                  <div className="relative inline-flex items-center gap-2 rounded-lg border border-violet-200 bg-violet-50/50 p-1 pr-3 text-xs text-zinc-600">
+                    <img
+                      src={pollOptionPreviews[index]}
+                      alt=""
+                      className="h-10 w-10 rounded object-cover"
+                    />
+                    <span className="truncate text-[11px] font-medium">Imagem anexada</span>
+                    <button
+                      type="button"
+                      onClick={() => setOptionImage(index, null)}
+                      className="ml-auto rounded p-0.5 text-zinc-400 hover:text-red-500"
+                      title="Remover imagem"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 )}
               </div>
             ))}

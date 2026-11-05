@@ -402,6 +402,11 @@ export default function PostCard({
         onAdded={() =>
           onMetricsChange?.(post.id, { comments_count: (post.comments_count || 0) + 1 })
         }
+        onRemoved={() =>
+          onMetricsChange?.(post.id, {
+            comments_count: Math.max(0, (post.comments_count || 1) - 1),
+          })
+        }
       />
       <ShareDialog
         post={post}

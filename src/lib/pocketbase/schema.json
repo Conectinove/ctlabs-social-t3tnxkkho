@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T17:39:43.723Z",
+  "generatedAt": "2026-11-05T18:14:19.151Z",
   "collections": [
     {
       "name": "users",
@@ -7,8 +7,8 @@
       "apiRules": {
         "list": "",
         "view": "",
-        "create": "",
-        "update": "id = @request.auth.id",
+        "create": "@request.auth.id = @request.body.id",
+        "update": "id = @request.auth.id && @request.body.is_moderator:changed = false",
         "delete": "id = @request.auth.id"
       },
       "fields": [
@@ -110,6 +110,12 @@
           "required": false,
           "system": false,
           "selectValues": ["twitch", "kick", "youtube"]
+        },
+        {
+          "name": "is_moderator",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -244,7 +250,7 @@
         "view": "",
         "create": "@request.auth.id != '' && author = @request.auth.id",
         "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.video:changed = false && @request.body.audio:changed = false && @request.body.gif_url:changed = false && @request.body.poll_question:changed = false && @request.body.poll_options:changed = false && @request.body.is_exclusive:changed = false && @request.body.is_paid:changed = false && @request.body.price_cents:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false))",
-        "delete": "@request.auth.id != '' && author = @request.auth.id"
+        "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.is_moderator = true)"
       },
       "fields": [
         {
@@ -374,6 +380,18 @@
         {
           "name": "audio",
           "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "poll_images",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "poll_option_images",
+          "type": "json",
           "required": false,
           "system": false
         }
@@ -940,10 +958,10 @@
       "name": "reports",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != '' && reporter = @request.auth.id",
-        "view": "@request.auth.id != '' && reporter = @request.auth.id",
+        "list": "@request.auth.id != '' && (reporter = @request.auth.id || @request.auth.is_moderator = true)",
+        "view": "@request.auth.id != '' && (reporter = @request.auth.id || @request.auth.is_moderator = true)",
         "create": "@request.auth.id != '' && reporter = @request.auth.id",
-        "update": null,
+        "update": "@request.auth.id != '' && @request.auth.is_moderator = true && @request.body.reporter:changed = false && @request.body.post:changed = false && @request.body.reason:changed = false && @request.body.details:changed = false",
         "delete": "@request.auth.id != '' && reporter = @request.auth.id"
       },
       "fields": [
@@ -987,6 +1005,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["pendente", "resolvida", "removida"]
         }
       ],
       "indexes": [

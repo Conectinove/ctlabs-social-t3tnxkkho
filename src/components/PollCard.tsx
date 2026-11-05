@@ -5,6 +5,7 @@ import { votePoll } from '@/services/polls'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
+import { pollOptionImageUrl } from '@/lib/media'
 import { cn } from '@/lib/utils'
 
 interface PollData {
@@ -72,6 +73,7 @@ export default function PollCard({
           const count = results[index] || 0
           const percent = total ? Math.round((count / total) * 100) : 0
           const voted = myVote === index
+          const imageUrl = pollOptionImageUrl(post, index)
           return (
             <button
               key={index}
@@ -79,11 +81,11 @@ export default function PollCard({
               disabled={myVote !== null || loading}
               onClick={() => vote(index)}
               className={cn(
-                'relative block w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-sm font-semibold transition',
+                'relative block w-full overflow-hidden rounded-xl border p-2.5 text-left text-sm font-semibold transition',
                 myVote === null
                   ? 'border-zinc-200 bg-white hover:border-[#4d0cff]/50 hover:bg-violet-50'
-                  : 'cursor-default border-zinc-200',
-                voted && 'border-[#4d0cff]',
+                  : 'cursor-default border-zinc-200 bg-white',
+                voted && 'border-[#4d0cff] ring-1 ring-[#4d0cff]',
               )}
             >
               {myVote !== null && (
@@ -92,10 +94,19 @@ export default function PollCard({
                   style={{ width: `${percent}%`, opacity: 0.14 }}
                 />
               )}
-              <span className="relative flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 truncate">
-                  {voted && <Check className="h-3.5 w-3.5 shrink-0 text-[#4d0cff]" />}
-                  {option}
+              <span className="relative flex items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  {imageUrl && (
+                    <img
+                      src={imageUrl}
+                      alt={option}
+                      className="h-12 w-12 shrink-0 rounded-lg object-cover shadow-sm"
+                    />
+                  )}
+                  <span className="flex items-center gap-1.5 truncate">
+                    {voted && <Check className="h-3.5 w-3.5 shrink-0 text-[#4d0cff]" />}
+                    <span className="truncate">{option}</span>
+                  </span>
                 </span>
                 {myVote !== null && (
                   <span className="shrink-0 text-xs font-black text-zinc-500">

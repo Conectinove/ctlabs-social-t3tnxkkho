@@ -18,6 +18,7 @@ import MarketplacePage from '@/pages/MarketplacePage'
 import ProductDetailPage from '@/pages/ProductDetailPage'
 import SellProductPage from '@/pages/SellProductPage'
 import LivePage from '@/pages/LivePage'
+import ModerationPage from '@/pages/ModerationPage'
 import NotFound from '@/pages/NotFound'
 import Layout from '@/components/Layout'
 
@@ -41,6 +42,7 @@ const App = () => (
               <Route path="/perfil/:id" element={<ProfilePage />} />
               <Route path="/post/:id" element={<PostPage />} />
               <Route path="/live/:id" element={<LivePage />} />
+              <Route path="/moderacao" element={<ModerationPage />} />
               <Route path="/marketplace" element={<MarketplacePage />} />
               <Route path="/marketplace/vender" element={<SellProductPage />} />
               <Route path="/marketplace/:id" element={<ProductDetailPage />} />

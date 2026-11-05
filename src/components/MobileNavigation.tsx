@@ -1,4 +1,4 @@
-import { Bell, Home, Menu, MessageSquare, Plus, Search } from 'lucide-react'
+import { Bell, Home, Menu, MessageSquare, Plus, Search, ShieldCheck } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
@@ -19,10 +19,14 @@ export default function MobileNavigation() {
     window.setTimeout(() => window.dispatchEvent(new CustomEvent('ctlabs:compose')), 50)
   }
 
+  // a barra inferior tem 5 posições (2 + botão central + 2): quando o usuário
+  // é moderador, "Moderação" entra no lugar de "Alertas" para manter a grade
   const links = [
     { href: '/', icon: Home, label: 'Início' },
     { href: '/buscar', icon: Search, label: 'Buscar' },
-    { href: '/notificacoes', icon: Bell, label: 'Alertas' },
+    user?.is_moderator
+      ? { href: '/moderacao', icon: ShieldCheck, label: 'Moderação' }
+      : { href: '/notificacoes', icon: Bell, label: 'Alertas' },
     { href: '/conversas', icon: MessageSquare, label: 'Conversas' },
   ]
 

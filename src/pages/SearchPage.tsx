@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Loader2, Search, UsersRound } from 'lucide-react'
+import { Loader2, Mic, Search, UsersRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,7 @@ import PostCard from '@/components/PostCard'
 import { Community, Post, User } from '@/types'
 import { getUsers, toggleFollow } from '@/services/users'
 import { getCommunities } from '@/services/communities'
-import { getPosts } from '@/services/posts'
+import { getPosts, withPollData } from '@/services/posts'
 import { communityImageUrl } from '@/lib/media'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils'
 
 export default function SearchPage() {
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<'all' | 'users' | 'communities' | 'posts'>('all')
+  const [tab, setTab] = useState<'all' | 'users' | 'communities' | 'posts' | 'audio'>('all')
   const [users, setUsers] = useState<User[]>([])
   const [communities, setCommunities] = useState<Community[]>([])
   const [posts, setPosts] = useState<Post[]>([])
@@ -53,8 +53,19 @@ export default function SearchPage() {
     [communities, normalized],
   )
   const matchedPosts = useMemo(
-    () => posts.filter((p) => !normalized || p.content?.toLowerCase().includes(normalized)),
+    () =>
+      posts.filter(
+        (p) =>
+          !normalized ||
+          p.content?.toLowerCase().includes(normalized) ||
+          p.expand?.author?.name?.toLowerCase().includes(normalized) ||
+          p.expand?.author?.username?.toLowerCase().includes(normalized),
+      ),
     [posts, normalized],
+  )
+  const matchedAudioPosts = useMemo(
+    () => matchedPosts.filter((p) => Boolean(p.audio)),
+    [matchedPosts],
   )
 
   const follow = async (person: User) => {
@@ -90,23 +101,35 @@ export default function SearchPage() {
         <div className="mt-3 flex gap-2 overflow-x-auto scrollbar-none">
           {(
             [
-              ['all', 'Tudo'],
-              ['users', 'Pessoas'],
-              ['communities', 'Comunidades'],
-              ['posts', 'Publicações'],
+              ['all', 'Tudo', null],
+              ['audio', 'Áudios', Mic],
+              ['posts', 'Publicações', null],
+              ['users', 'Pessoas', null],
+              ['communities', 'Comunidades', null],
             ] as const
-          ).map(([id, label]) => (
+          ).map(([id, label, Icon]) => (
             <button
               key={id}
               onClick={() => setTab(id)}
               className={cn(
-                'whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold',
+                'flex items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold transition',
                 tab === id
-                  ? 'border-[#4d0cff] bg-[#4d0cff] text-white'
-                  : 'border-zinc-200 text-zinc-600',
+                  ? 'border-[#4d0cff] bg-[#4d0cff] text-white shadow-sm'
+                  : 'border-zinc-200 text-zinc-600 hover:border-zinc-300 hover:text-zinc-900',
               )}
             >
+              {Icon && <Icon className="h-3.5 w-3.5" />}
               {label}
+              {id === 'audio' && (
+                <span
+                  className={cn(
+                    'ml-1 rounded-full px-1.5 py-0.2 text-[10px]',
+                    tab === 'audio' ? 'bg-white/20 text-white' : 'bg-zinc-100 text-zinc-600',
+                  )}
+                >
+                  {matchedAudioPosts.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -183,10 +206,36 @@ export default function SearchPage() {
               )}
             </section>
           )}
+          {(tab === 'all' || tab === 'audio') && (
+            <section className={cn(tab === 'all' && 'border-b')}>
+              <div className="flex items-center justify-between px-4 pt-5 sm:px-6">
+                <h2 className="flex items-center gap-2 text-sm font-black">
+                  <Mic className="h-4 w-4 text-[#4d0cff]" />
+                  Posts de áudio
+                </h2>
+                {tab === 'all' && matchedAudioPosts.length > 3 && (
+                  <button
+                    onClick={() => setTab('audio')}
+                    className="text-xs font-bold text-[#4d0cff] hover:underline"
+                  >
+                    Ver todos ({matchedAudioPosts.length})
+                  </button>
+                )}
+              </div>
+              {matchedAudioPosts.slice(0, tab === 'audio' ? 50 : 3).map((post) => (
+                <PostCard key={post.id} post={post} />
+              ))}
+              {!matchedAudioPosts.length && (
+                <p className="py-12 text-center text-sm text-zinc-400">
+                  Nenhum post de áudio encontrado.
+                </p>
+              )}
+            </section>
+          )}
           {(tab === 'all' || tab === 'posts') && (
             <section>
               <h2 className="px-4 pt-5 text-sm font-black sm:px-6">Publicações</h2>
-              {matchedPosts.slice(0, tab === 'posts' ? 50 : 5).map((post) => (
+              {(tab === 'all' ? matchedPosts.slice(0, 5) : matchedPosts).map((post) => (
                 <PostCard key={post.id} post={post} />
               ))}
               {!matchedPosts.length && (

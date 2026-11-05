@@ -52,6 +52,21 @@ export const postVideoUrl = (post: Post) =>
 export const postAudioUrl = (post: Post) =>
   post.audio ? fileUrl('posts', post.id, post.audio) : ''
 
+export const pollOptionImageUrl = (post: Post, optionIndex: number) => {
+  // 1. Array poll_option_images (URLs ou nomes de arquivo)
+  const list = post.poll_option_images
+  if (Array.isArray(list) && list[optionIndex]) {
+    const item = list[optionIndex]
+    if (typeof item === 'string' && item.startsWith('http')) return item
+    if (typeof item === 'string' && item) return fileUrl('posts', post.id, item)
+  }
+  // 2. Arquivos em poll_images (campo file multi-upload do PocketBase)
+  if (Array.isArray(post.poll_images) && post.poll_images[optionIndex]) {
+    return fileUrl('posts', post.id, post.poll_images[optionIndex])
+  }
+  return ''
+}
+
 export const timeAgo = (date?: string) => {
   if (!date) return 'agora'
   const diff = Math.max(0, Date.now() - new Date(date).getTime())
