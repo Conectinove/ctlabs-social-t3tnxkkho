@@ -124,13 +124,26 @@ export interface Comment {
   post: string
   author: string
   content: string
-  created?: string
-  updated?: string
+  parent_id?: string
+  created: string
+  updated: string
   expand?: {
     author?: User
+    parent_id?: Comment
   }
 }
 
+export interface Block {
+  id: string
+  blocker: string
+  blocked: string
+  created?: string
+  updated?: string
+  expand?: {
+    blocker?: User
+    blocked?: User
+  }
+}
 export interface Follow {
   id: string
   follower: string
@@ -243,6 +256,8 @@ export type NotificationType =
   | 'poll_vote'
   | 'repost'
   | 'subscription'
+  | 'community_post'
+  | 'community_join'
 
 export interface NotificationItem {
   id: string
@@ -250,11 +265,13 @@ export interface NotificationItem {
   actor: string
   type: NotificationType
   post?: string
+  community?: string
   amount_cents?: number
   read: boolean
   created: string
   expand?: {
     actor?: User
     post?: Post
+    community?: Community
   }
 }

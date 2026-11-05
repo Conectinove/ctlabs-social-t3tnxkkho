@@ -87,6 +87,23 @@ export const toggleJoinCommunity = async (communityId: string) => {
       const comm = await pb.collection('communities').getOne<Community>(communityId)
       const count = (comm.members_count || 0) + 1
       await pb.collection('communities').update(communityId, { members_count: count })
+
+      // Notificar o dono/moderador da comunidade (se diferente de quem entrou)
+      if (comm.owner && comm.owner !== currentUserId) {
+        const { getMyBlockRelationshipIds } = await import('@/services/blocks')
+        const { allHiddenUserIds } = await getMyBlockRelationshipIds(currentUserId)
+        if (!allHiddenUserIds.includes(comm.owner)) {
+          pb.collection('notifications')
+            .create({
+              user: comm.owner,
+              actor: currentUserId,
+              type: 'community_member_joined',
+              community: communityId,
+              read: false,
+            })
+            .catch(() => {})
+        }
+      }
     } catch {
       /* intentionally ignored */
     }

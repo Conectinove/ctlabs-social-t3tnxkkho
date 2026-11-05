@@ -5,13 +5,24 @@ export const getNotifications = async () => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) return []
   const result = await pb.collection('notifications').getList<NotificationItem>(1, 50, {
-    filter: `user='${currentUserId}'`,
     sort: '-created',
-    expand: 'actor,post,post.author',
+    filter: `user='${currentUserId}'`,
+    expand: 'actor,post,community',
   })
+
+  // Filtra notificações de autores bloqueados mutuamente
+  try {
+    const { getMyBlockRelationshipIds } = await import('@/services/blocks')
+    const { allHiddenUserIds } = await getMyBlockRelationshipIds(currentUserId)
+    if (allHiddenUserIds.length > 0) {
+      return result.items.filter((item) => !allHiddenUserIds.includes(item.actor))
+    }
+  } catch {
+    // fallback
+  }
+
   return result.items
 }
-
 export const markNotificationRead = async (id: string) => {
   await pb.collection('notifications').update(id, { read: true })
 }

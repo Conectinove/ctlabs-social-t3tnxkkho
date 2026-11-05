@@ -21,7 +21,28 @@ export const getRecommendedPosts = async (options?: {
     }),
     getRecommendationContext(currentUserId),
   ])
-  return rankPosts(result.items, context)
+
+  let items = result.items
+  if (currentUserId) {
+    try {
+      const { getMyBlockRelationshipIds } = await import('@/services/blocks')
+      const { allHiddenUserIds } = await getMyBlockRelationshipIds(currentUserId)
+      if (allHiddenUserIds.length > 0) {
+        items = items.filter((p) => {
+          const authorId = p.author
+          const repostAuthor = p.expand?.repost_of?.author
+          return (
+            !allHiddenUserIds.includes(authorId) &&
+            (!repostAuthor || !allHiddenUserIds.includes(repostAuthor))
+          )
+        })
+      }
+    } catch {
+      // fallback
+    }
+  }
+
+  return rankPosts(items, context)
 }
 
 /** O usuário já desbloqueou este post pago? */

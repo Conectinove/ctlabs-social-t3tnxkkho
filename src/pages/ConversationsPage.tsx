@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Message, User } from '@/types'
 import { getMessages, sendMessage } from '@/services/social'
 import { getUsers } from '@/services/users'
+import { checkIsBlocked, getMyBlockRelationshipIds } from '@/services/blocks'
+import { ShieldAlert } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
@@ -25,25 +27,40 @@ export default function ConversationsPage() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
+  const [selectedBlocked, setSelectedBlocked] = useState(false)
 
   useEffect(() => {
     if (!user) {
       setLoading(false)
       return
     }
-    Promise.all([getUsers({ filter: `id!='${user.id}'`, limit: 100 }), getMessages()])
-      .then(([people, list]) => {
-        setUsers(people)
+    Promise.all([
+      getUsers({ filter: `id!='${user.id}'`, limit: 100 }),
+      getMessages(),
+      getMyBlockRelationshipIds(user.id),
+    ])
+      .then(([people, list, blockInfo]) => {
+        // Ocultar usuários bloqueados da lista inicial de contatos
+        const visiblePeople = people.filter((p) => !blockInfo.allHiddenUserIds.includes(p.id))
+        setUsers(visiblePeople)
         setMessages(list)
         const firstId = list.length
           ? list[list.length - 1].sender === user.id
             ? list[list.length - 1].recipient
             : list[list.length - 1].sender
-          : people[0]?.id
-        setSelected(people.find((p) => p.id === firstId) || people[0] || null)
+          : visiblePeople[0]?.id
+        setSelected(visiblePeople.find((p) => p.id === firstId) || visiblePeople[0] || null)
       })
       .finally(() => setLoading(false))
   }, [user])
+
+  useEffect(() => {
+    if (selected && user) {
+      checkIsBlocked(selected.id).then((res) => setSelectedBlocked(res.isBlocked))
+    } else {
+      setSelectedBlocked(false)
+    }
+  }, [selected, user])
 
   const contacts = useMemo(
     () =>
@@ -67,6 +84,14 @@ export default function ConversationsPage() {
   const send = async (event: React.FormEvent) => {
     event.preventDefault()
     if (!selected || !text.trim()) return
+    if (selectedBlocked) {
+      toast({
+        title: 'Mensagem não enviada',
+        description: 'Existe um bloqueio ativo entre vocês. Mensagens privadas desativadas.',
+        variant: 'destructive',
+      })
+      return
+    }
     setSending(true)
     try {
       const message = await sendMessage(selected.id, text.trim())
@@ -207,26 +232,35 @@ export default function ConversationsPage() {
                     ))}
                   </div>
                 </div>
-                <form onSubmit={send} className="flex gap-2 border-t p-4">
-                  <Input
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    placeholder="Digite uma mensagem..."
-                    className="h-11 rounded-full"
-                  />
-                  <Button
-                    type="submit"
-                    size="icon"
-                    disabled={!text.trim() || sending}
-                    className="h-11 w-11 shrink-0 rounded-full bg-[#4d0cff]"
-                  >
-                    {sending ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
-                  </Button>
-                </form>
+                {selectedBlocked ? (
+                  <div className="flex items-center gap-2 border-t p-4 text-xs font-semibold text-red-600 bg-red-50">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-red-500" />
+                    <span>
+                      Existe um bloqueio ativo com este usuário. Envio de mensagens desativado.
+                    </span>
+                  </div>
+                ) : (
+                  <form onSubmit={send} className="flex gap-2 border-t p-4">
+                    <Input
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                      placeholder="Digite uma mensagem..."
+                      className="h-11 rounded-full"
+                    />
+                    <Button
+                      type="submit"
+                      size="icon"
+                      disabled={!text.trim() || sending}
+                      className="h-11 w-11 shrink-0 rounded-full bg-[#4d0cff]"
+                    >
+                      {sending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </form>
+                )}
               </>
             ) : (
               <div className="grid flex-1 place-items-center text-center">

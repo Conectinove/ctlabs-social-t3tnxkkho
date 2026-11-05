@@ -7,6 +7,7 @@ export const getPosts = async (options?: {
   sort?: string
   page?: number
   perPage?: number
+  currentUserId?: string
 }) => {
   const result = await pb
     .collection('posts')
@@ -15,7 +16,30 @@ export const getPosts = async (options?: {
       filter: options?.filter || '',
       expand: 'author,community,repost_of,repost_of.author,repost_of.community',
     })
-  return result.items
+
+  let items = result.items
+  const uid = options?.currentUserId || pb.authStore.record?.id
+
+  if (uid) {
+    try {
+      const { getMyBlockRelationshipIds } = await import('@/services/blocks')
+      const { allHiddenUserIds } = await getMyBlockRelationshipIds(uid)
+      if (allHiddenUserIds.length > 0) {
+        items = items.filter((p) => {
+          const authorId = p.author
+          const repostAuthor = p.expand?.repost_of?.author
+          return (
+            !allHiddenUserIds.includes(authorId) &&
+            (!repostAuthor || !allHiddenUserIds.includes(repostAuthor))
+          )
+        })
+      }
+    } catch {
+      // continua com items originais em caso de falha transitória
+    }
+  }
+
+  return items
 }
 
 export interface CreatePostData {
@@ -107,6 +131,36 @@ export const createPost = async (data: CreatePostData) => {
     }
   }
 
+  // Notificação para membros da comunidade quando um post é publicado nela
+  if (data.communityId) {
+    try {
+      const membersResult = await pb.collection('community_members').getList(1, 100, {
+        filter: `community='${data.communityId}' && user!='${currentUserId}'`,
+      })
+      if (membersResult.items.length > 0) {
+        const { getMyBlockRelationshipIds } = await import('@/services/blocks')
+        const { allHiddenUserIds } = await getMyBlockRelationshipIds(currentUserId)
+        for (const member of membersResult.items) {
+          const memberUserId = member.user as string
+          if (!allHiddenUserIds.includes(memberUserId)) {
+            pb.collection('notifications')
+              .create({
+                user: memberUserId,
+                actor: currentUserId,
+                type: 'community_post',
+                post: created.id,
+                community: data.communityId,
+                read: false,
+              })
+              .catch(() => {})
+          }
+        }
+      }
+    } catch {
+      /* falha não-bloqueante */
+    }
+  }
+
   return created
 }
 
@@ -194,35 +248,54 @@ export const checkIsLiked = async (postId: string) => {
 }
 
 export const getComments = async (postId: string) => {
-  const result = await pb.collection('comments').getList<Comment>(1, 50, {
+  const result = await pb.collection('comments').getList<Comment>(1, 100, {
     filter: `post='${postId}'`,
     sort: 'created',
-    expand: 'author',
+    expand: 'author,parent_id,parent_id.author',
   })
   return result.items
 }
 
-export const addComment = async (postId: string, content: string) => {
+export const addComment = async (postId: string, content: string, parentId?: string) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
 
-  const comment = await pb.collection('comments').create<Comment>(
-    {
-      post: postId,
-      author: currentUserId,
-      content,
-    },
-    {
-      expand: 'author',
-    },
-  )
+  const payload: Record<string, unknown> = {
+    post: postId,
+    author: currentUserId,
+    content,
+  }
+  if (parentId) {
+    payload.parent_id = parentId
+  }
+
+  const comment = await pb.collection('comments').create<Comment>(payload, {
+    expand: 'author,parent_id,parent_id.author',
+  })
 
   try {
     const p = await pb.collection('posts').getOne<Post>(postId)
     const count = (p.comments_count || 0) + 1
     await pb.collection('posts').update(postId, { comments_count: count })
 
-    if (p.author !== currentUserId) {
+    // Se for uma resposta (reply), notificar o autor do comentário respondido (se diferente)
+    if (parentId) {
+      try {
+        const parentComment = await pb.collection('comments').getOne<Comment>(parentId)
+        if (parentComment.author && parentComment.author !== currentUserId) {
+          await pb.collection('notifications').create({
+            user: parentComment.author,
+            actor: currentUserId,
+            type: 'comment',
+            post: postId,
+            read: false,
+          })
+        }
+      } catch {
+        /* intentionally ignored */
+      }
+    } else if (p.author !== currentUserId) {
+      // Comentário raiz: notificar autor do post
       await pb.collection('notifications').create({
         user: p.author,
         actor: currentUserId,
@@ -242,11 +315,29 @@ export const deleteComment = async (commentId: string, postId: string) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
 
+  // Buscar respostas diretas para excluir em cascata e descontar na contagem
+  let deletedCount = 1
+  try {
+    const replies = await pb.collection('comments').getFullList<Comment>({
+      filter: `parent_id='${commentId}'`,
+    })
+    for (const reply of replies) {
+      try {
+        await pb.collection('comments').delete(reply.id)
+        deletedCount += 1
+      } catch {
+        /* intentionally ignored */
+      }
+    }
+  } catch {
+    /* intentionally ignored */
+  }
+
   await pb.collection('comments').delete(commentId)
 
   try {
     const p = await pb.collection('posts').getOne<Post>(postId)
-    const count = Math.max(0, (p.comments_count || 1) - 1)
+    const count = Math.max(0, (p.comments_count || 1) - deletedCount)
     await pb.collection('posts').update(postId, { comments_count: count })
   } catch {
     /* intentionally ignored */

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T18:27:05.685Z",
+  "generatedAt": "2026-11-05T18:40:36.057Z",
   "collections": [
     {
       "name": "users",
@@ -506,6 +506,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "parent_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "comments"
         }
       ],
       "indexes": ["CREATE INDEX idx_comments_post ON comments (post)"]
@@ -669,6 +676,13 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "community",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "communities"
         }
       ],
       "indexes": ["CREATE INDEX idx_notifications_user ON notifications (user)"]
@@ -1087,6 +1101,52 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_wishlist_user_product ON wishlist (user, product)",
         "CREATE INDEX idx_wishlist_user ON wishlist (user)"
+      ]
+    },
+    {
+      "name": "blocks",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (blocker = @request.auth.id || blocked = @request.auth.id)",
+        "view": "@request.auth.id != '' && (blocker = @request.auth.id || blocked = @request.auth.id)",
+        "create": "@request.auth.id != '' && @request.body.blocker = @request.auth.id",
+        "update": null,
+        "delete": "@request.auth.id != '' && blocker = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "blocker",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "blocked",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_blocks_blocker_blocked ON blocks (blocker, blocked)",
+        "CREATE INDEX idx_blocks_blocker ON blocks (blocker)",
+        "CREATE INDEX idx_blocks_blocked ON blocks (blocked)"
       ]
     }
   ]

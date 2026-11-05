@@ -11,6 +11,7 @@ import {
   Repeat2,
   ShoppingBag,
   UserPlus,
+  Users2,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
@@ -25,7 +26,7 @@ import { timeAgo } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
 
-type FilterTab = 'all' | 'interactions' | 'revenue' | 'followers'
+type FilterTab = 'all' | 'interactions' | 'communities' | 'revenue' | 'followers'
 
 export default function NotificationsPage() {
   const { user } = useAuth()
@@ -51,7 +52,13 @@ export default function NotificationsPage() {
       await markNotificationRead(item.id)
       setItems((p) => p.map((n) => (n.id === item.id ? { ...n, read: true } : n)))
     }
-    navigate(item.post ? `/post/${item.post}` : `/perfil/${item.actor}`)
+    if (item.post) {
+      navigate(`/post/${item.post}`)
+    } else if (item.community && item.expand?.community?.slug) {
+      navigate(`/comunidades/${item.expand.community.slug}`)
+    } else {
+      navigate(`/perfil/${item.actor}`)
+    }
   }
 
   const handleMarkAllRead = async () => {
@@ -71,6 +78,8 @@ export default function NotificationsPage() {
     switch (activeTab) {
       case 'interactions':
         return items.filter((i) => ['like', 'comment', 'repost', 'poll_vote'].includes(i.type))
+      case 'communities':
+        return items.filter((i) => ['community_post', 'community_member_joined'].includes(i.type))
       case 'revenue':
         return items.filter((i) => ['tip', 'purchase', 'subscription'].includes(i.type))
       case 'followers':
@@ -104,6 +113,14 @@ export default function NotificationsPage() {
         return item.amount_cents
           ? `assinou seu plano Ctlabs Premium (${formatBRL(item.amount_cents)}/mês)`
           : 'assinou seu conteúdo exclusivo Ctlabs Premium'
+      case 'community_post':
+        return item.expand?.community?.name
+          ? `publicou na comunidade ${item.expand.community.name}`
+          : 'publicou em uma comunidade que você participa'
+      case 'community_member_joined':
+        return item.expand?.community?.name
+          ? `entrou na sua comunidade ${item.expand.community.name}`
+          : 'entrou na sua comunidade'
       default:
         return 'interagiu com você'
     }
@@ -125,6 +142,9 @@ export default function NotificationsPage() {
         return <ShoppingBag className="h-4 w-4 text-violet-600" />
       case 'subscription':
         return <Crown className="h-4 w-4 text-amber-600" />
+      case 'community_post':
+      case 'community_member_joined':
+        return <Users2 className="h-4 w-4 text-[#4d0cff]" />
       case 'follow':
       default:
         return <UserPlus className="h-4 w-4 text-emerald-500" />
@@ -166,7 +186,8 @@ export default function NotificationsPage() {
           {[
             { id: 'all' as FilterTab, label: 'Todas' },
             { id: 'interactions' as FilterTab, label: 'Interações' },
-            { id: 'revenue' as FilterTab, label: 'Receita / Compradores' },
+            { id: 'communities' as FilterTab, label: 'Comunidades' },
+            { id: 'revenue' as FilterTab, label: 'Receita' },
             { id: 'followers' as FilterTab, label: 'Seguidores' },
           ].map((tab) => (
             <button

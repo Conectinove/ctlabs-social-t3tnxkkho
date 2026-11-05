@@ -1,16 +1,28 @@
 import { useState } from 'react'
-import { Flag, HandCoins, MoreVertical, Repeat2 } from 'lucide-react'
+import { Ban, Flag, HandCoins, MoreVertical, Repeat2, ShieldAlert } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
+import { useToast } from '@/hooks/use-toast'
 import TipDialog from '@/components/TipDialog'
 import ReportDialog from '@/components/ReportDialog'
 import RepostDialog from '@/components/RepostDialog'
+import { blockUser } from '@/services/blocks'
 import { cn } from '@/lib/utils'
 import { Post } from '@/types'
 
@@ -50,19 +62,47 @@ export function TipButton({ post, compact }: { post: Post; compact?: boolean }) 
   )
 }
 
-/** Menu de ações do post (⋯) — contém a opção "Denunciar". */
+/** Menu de ações do post (⋯) — contém Repostar, Denunciar e Bloquear usuário. */
 export function PostMenu({
   post,
   onReposted,
+  onBlocked,
 }: {
   post: Post
   onReposted?: (newPost: Post) => void
+  onBlocked?: (authorId: string) => void
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
+  const { toast } = useToast()
   const [reportOpen, setReportOpen] = useState(false)
   const [repostOpen, setRepostOpen] = useState(false)
-  const isOwnPost = user?.id === post.expand?.author?.id
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false)
+  const [blocking, setBlocking] = useState(false)
+  const author = post.expand?.author
+  const isOwnPost = user?.id === author?.id
+
+  const handleBlock = async () => {
+    if (!author?.id) return
+    setBlocking(true)
+    try {
+      await blockUser(author.id)
+      toast({
+        title: 'Usuário bloqueado',
+        description: `@${author.username || 'usuário'} foi bloqueado com sucesso. Suas publicações e interações foram ocultadas.`,
+      })
+      setBlockConfirmOpen(false)
+      onBlocked?.(author.id)
+    } catch (err) {
+      toast({
+        title: 'Não foi possível bloquear',
+        description: err instanceof Error ? err.message : '',
+        variant: 'destructive',
+      })
+    } finally {
+      setBlocking(false)
+    }
+  }
 
   return (
     <>
@@ -75,7 +115,7 @@ export function PostMenu({
             <MoreVertical className="h-5 w-5" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem
             className="cursor-pointer text-zinc-700"
             onSelect={() => {
@@ -89,30 +129,76 @@ export function PostMenu({
             <Repeat2 className="mr-2 h-4 w-4 text-[#4d0cff]" />
             Repostar
           </DropdownMenuItem>
-          <DropdownMenuItem
-            className="cursor-pointer text-red-600 focus:text-red-600"
-            onSelect={() => {
-              if (!user) {
-                openAuth('login')
-                return
-              }
-              setReportOpen(true)
-            }}
-          >
-            <Flag className="mr-2 h-4 w-4" />
-            Denunciar
-          </DropdownMenuItem>
+
+          {!isOwnPost && (
+            <>
+              <DropdownMenuItem
+                className="cursor-pointer text-red-600 focus:text-red-600"
+                onSelect={() => {
+                  if (!user) {
+                    openAuth('login')
+                    return
+                  }
+                  setReportOpen(true)
+                }}
+              >
+                <Flag className="mr-2 h-4 w-4" />
+                Denunciar post
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                className="cursor-pointer text-zinc-700 hover:text-red-600 focus:text-red-600"
+                onSelect={() => {
+                  if (!user) {
+                    openAuth('login')
+                    return
+                  }
+                  setBlockConfirmOpen(true)
+                }}
+              >
+                <Ban className="mr-2 h-4 w-4 text-red-500" />
+                Bloquear @{author?.username || 'usuário'}
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
+
       <RepostDialog
         post={post}
         open={repostOpen}
         onOpenChange={setRepostOpen}
         onReposted={onReposted}
       />
+
       {!isOwnPost && (
         <ReportDialog postId={post.id} open={reportOpen} onOpenChange={setReportOpen} />
       )}
+
+      <AlertDialog open={blockConfirmOpen} onOpenChange={setBlockConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-zinc-900">
+              <ShieldAlert className="h-5 w-5 text-red-500" />
+              Bloquear @{author?.username || 'usuário'}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-zinc-600">
+              Ao bloquear este usuário, vocês não poderão ver as publicações um do outro, nem
+              curtir, comentar, seguir ou trocar mensagens.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={blocking}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleBlock}
+              disabled={blocking}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              {blocking ? 'Bloqueando...' : 'Confirmar Bloqueio'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

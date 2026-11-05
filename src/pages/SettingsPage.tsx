@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import SubscriptionSection from '@/components/SubscriptionSection'
+import BlockedUsersSection from '@/components/BlockedUsersSection'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
@@ -263,6 +264,7 @@ export default function SettingsPage() {
           </div>
         </section>
         <SubscriptionSection />
+        <BlockedUsersSection />
         <section className="border-b p-6">
           <h2 className="text-base font-black">Preferências</h2>
           <div className="mt-3 divide-y">

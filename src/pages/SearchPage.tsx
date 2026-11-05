@@ -79,9 +79,25 @@ export default function SearchPage() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    Promise.all([getUsers({ limit: 50 }), getCommunities(50), getPosts({ perPage: 100 })])
+    Promise.all([
+      getUsers({ limit: 50 }),
+      getCommunities(50),
+      getPosts({ perPage: 100, currentUserId: user?.id }),
+    ])
       .then(async ([u, c, p]) => {
-        setUsers(u)
+        let visibleUsers = u
+        if (user) {
+          try {
+            const { getMyBlockRelationshipIds } = await import('@/services/blocks')
+            const { allHiddenUserIds } = await getMyBlockRelationshipIds(user.id)
+            if (allHiddenUserIds.length > 0) {
+              visibleUsers = u.filter((person) => !allHiddenUserIds.includes(person.id))
+            }
+          } catch {
+            // fallback
+          }
+        }
+        setUsers(visibleUsers)
         setCommunities(c)
         try {
           const pollMap = await withPollData(p, user?.id)

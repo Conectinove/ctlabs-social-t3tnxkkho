@@ -92,6 +92,22 @@ export default function PostCard({
 
   const like = async () => {
     if (!requireAuth()) return
+    if (author?.id) {
+      try {
+        const { checkIsBlocked } = await import('@/services/blocks')
+        const blockStatus = await checkIsBlocked(author.id)
+        if (blockStatus.isBlocked) {
+          toast({
+            title: 'Ação não permitida',
+            description: 'Não é possível curtir publicações de usuários bloqueados.',
+            variant: 'destructive',
+          })
+          return
+        }
+      } catch {
+        // fallback
+      }
+    }
     const previous = liked
     setLiked(!previous)
     onMetricsChange?.(post.id, {
@@ -209,6 +225,9 @@ export default function PostCard({
               reposts_count: (post.reposts_count || 0) + 1,
             })
           }}
+          onBlocked={() => {
+            onMetricsChange?.(post.id, { is_hidden_by_block: true } as any)
+          }}
         />
       </header>
 
@@ -257,8 +276,11 @@ export default function PostCard({
         ) : isPaidPost && post.price_cents ? (
           <div className="relative mt-1 overflow-hidden rounded-2xl border border-[#4d0cff]/30 bg-violet-50/70 p-5">
             <div className="pointer-events-none absolute inset-0 select-none blur-[7px]">
+              {post.title && (
+                <p className="px-3 text-base font-black text-zinc-800">{post.title}</p>
+              )}
               <p className="whitespace-pre-wrap px-3 text-[15px] leading-6 text-zinc-600">
-                {post.content?.slice(0, 180) || 'Conteúdo pago.'}
+                {post.content?.slice(0, 180) || 'Conteúdo pago bloqueado.'}
               </p>
               {image && (
                 <img
@@ -267,15 +289,37 @@ export default function PostCard({
                   className="mx-auto mt-2 h-24 w-40 rounded-xl object-cover opacity-90"
                 />
               )}
+              {postVideoUrl(post) && (
+                <div className="mx-auto mt-2 h-28 w-48 rounded-xl bg-zinc-800/80" />
+              )}
+              {postAudioUrl(post) && (
+                <div className="mx-auto mt-2 h-10 w-48 rounded-xl bg-violet-200" />
+              )}
+              {post.poll_question && (
+                <div className="mx-auto mt-2 max-w-xs rounded-xl border border-zinc-200 bg-white/60 p-2 text-xs">
+                  {post.poll_question}
+                </div>
+              )}
             </div>
             <div className="relative flex flex-col items-center gap-3 py-4 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#4d0cff] text-white">
                 <Lock className="h-5 w-5" />
               </span>
-              <p className="text-sm font-black text-zinc-800">Post pago</p>
+              <p className="text-sm font-black text-zinc-800">
+                {post.title
+                  ? 'Artigo pago'
+                  : post.audio
+                    ? 'Áudio pago'
+                    : post.video
+                      ? 'Vídeo pago'
+                      : post.poll_question
+                        ? 'Enquete paga'
+                        : 'Post pago'}
+              </p>
               <p className="max-w-xs text-xs leading-5 text-zinc-500">
                 Conteúdo publicado por @{author?.username || 'criador'} por{' '}
-                {formatBRL(post.price_cents)}.
+                {formatBRL(post.price_cents)}. Desbloqueie para visualizar, ouvir, assistir ou
+                votar.
               </p>
               <button
                 onClick={openUnlock}

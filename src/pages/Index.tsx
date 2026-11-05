@@ -66,8 +66,13 @@ const Index = () => {
   }, [activeTab, posts, followingIds])
 
   const openComposer = () => (user ? setComposeOpen(true) : openAuth('login'))
-  const updatePost = (id: string, patch: Partial<Post>) =>
+  const updatePost = (id: string, patch: Partial<Post> & { is_hidden_by_block?: boolean }) => {
+    if (patch.is_hidden_by_block) {
+      setPosts((prev) => prev.filter((p) => p.id !== id))
+      return
+    }
     setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))
+  }
 
   return (
     <div className="mx-auto w-full max-w-[660px] border-x border-zinc-200/80 bg-white">
