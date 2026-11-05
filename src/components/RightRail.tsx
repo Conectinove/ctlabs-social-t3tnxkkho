@@ -188,6 +188,31 @@ export default function RightRail() {
             ))}
           </div>
         </section>
+
+        {/* Rodapé institucional com link das Diretrizes */}
+        <div className="rounded-2xl border border-zinc-200/80 bg-white p-3.5 text-xs text-zinc-500 shadow-2xs">
+          <p className="font-bold text-zinc-800">Comunidade Segura</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+            Convivência com respeito e moderação ativa para criadores e streamers.
+          </p>
+          <div className="mt-2.5 flex flex-wrap gap-x-2 gap-y-1 text-[11px]">
+            <button
+              type="button"
+              onClick={() => navigate('/diretrizes')}
+              className="font-bold text-[#4d0cff] hover:underline"
+            >
+              Diretrizes da Comunidade
+            </button>
+            <span className="text-zinc-300">·</span>
+            <button
+              type="button"
+              onClick={() => navigate('/configuracoes')}
+              className="hover:underline text-zinc-500 hover:text-zinc-800"
+            >
+              Configurações
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="fixed bottom-4 right-3 w-[314px] rounded-[18px] border border-zinc-100 bg-white p-4 shadow-[0_8px_32px_rgba(0,0,0,.15)]">

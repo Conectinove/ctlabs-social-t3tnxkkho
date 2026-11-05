@@ -29,7 +29,8 @@ export const updateGroup = async (groupId: string, data: UpdateGroupData): Promi
   if (data.description !== undefined) formData.append('description', data.description)
   if (data.is_paid !== undefined) formData.append('is_paid', data.is_paid ? 'true' : 'false')
   if (data.price_cents !== undefined) formData.append('price_cents', String(data.price_cents))
-  if (data.discord_webhook_url !== undefined) formData.append('discord_webhook_url', data.discord_webhook_url)
+  if (data.discord_webhook_url !== undefined)
+    formData.append('discord_webhook_url', data.discord_webhook_url)
   if (data.image) formData.append('image', data.image)
 
   return await pb.collection('groups').update<Group>(groupId, formData, {

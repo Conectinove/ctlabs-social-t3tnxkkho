@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   SendHorizontal,
   Clock,
+  Trash2,
 } from 'lucide-react'
 import { togglePinPost, publishScheduledPostNow, deletePost } from '@/services/posts'
 import {

@@ -1522,7 +1522,8 @@ export default function GroupsPage() {
                 <span className="text-[10px] text-muted-foreground">Anúncios automáticos</span>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Cole a URL de webhook do seu canal no Discord para enviar publicações e avisos do grupo automaticamente.
+                Cole a URL de webhook do seu canal no Discord para enviar publicações e avisos do
+                grupo automaticamente.
               </p>
               <div className="flex gap-2">
                 <Input
@@ -1543,9 +1544,7 @@ export default function GroupsPage() {
                   disabled={testingWebhook || !editDiscordWebhook.trim()}
                   className="shrink-0 text-xs font-bold border-indigo-200 hover:bg-indigo-100 dark:border-indigo-800 dark:hover:bg-indigo-950"
                 >
-                  {testingWebhook ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
-                  ) : null}
+                  {testingWebhook ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
                   Testar
                 </Button>
               </div>

@@ -64,7 +64,17 @@ export default function ReportDialog({
             {sent ? 'Denúncia enviada' : 'Denunciar publicação'}
           </DialogTitle>
           <DialogDescription>
-            Só você vê esta denúncia — o autor não é notificado.
+            Só você vê esta denúncia — o autor não é notificado. Todas as denúncias são avaliadas de
+            acordo com as{' '}
+            <a
+              href="/diretrizes"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-[#4d0cff] hover:underline"
+            >
+              Diretrizes da Comunidade
+            </a>
+            .
           </DialogDescription>
         </DialogHeader>
 
@@ -73,8 +83,8 @@ export default function ReportDialog({
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
             <p className="text-sm font-black">Denúncia registrada</p>
             <p className="text-xs leading-5 text-zinc-500">
-              Obrigado por ajudar a manter a comunidade segura. Nenhuma ação automática é tomada
-              nesta versão — a denúncia ficou registrada para revisão.
+              Obrigado por ajudar a manter a comunidade segura. A publicação foi encaminhada para a
+              fila de moderação e será avaliada conforme as Diretrizes da Comunidade.
             </p>
             <Button
               onClick={() => openDialog(false)}

@@ -361,37 +361,37 @@ export default function ConversationsPage() {
                             className={cn(
                               'max-w-[78%] rounded-2xl px-4 py-2.5 text-xs shadow-xs',
                               isMe
-                            ? 'rounded-br-none bg-[#4d0cff] text-white'
-                            : 'rounded-bl-none bg-white text-zinc-800 border border-zinc-200',
-                        )}
-                      >
-                        {message.audio ? (
-                          <div className="space-y-1.5 py-0.5">
-                            <AudioPlayer
-                              src={messageAudioUrl(message.id, message.audio)}
-                              className={cn(
-                                isMe
-                                  ? 'bg-white/10 border-white/20 text-white'
-                                  : 'bg-zinc-100 border-zinc-200 text-zinc-800',
-                              )}
-                            />
-                            {message.text && message.text !== 'Mensagem de voz 🎙️' && (
-                              <p className="text-[11px] leading-relaxed whitespace-pre-wrap break-words opacity-90">
+                                ? 'rounded-br-none bg-[#4d0cff] text-white'
+                                : 'rounded-bl-none bg-white text-zinc-800 border border-zinc-200',
+                            )}
+                          >
+                            {message.audio ? (
+                              <div className="space-y-1.5 py-0.5">
+                                <AudioPlayer
+                                  src={messageAudioUrl(message.id, message.audio)}
+                                  className={cn(
+                                    isMe
+                                      ? 'bg-white/10 border-white/20 text-white'
+                                      : 'bg-zinc-100 border-zinc-200 text-zinc-800',
+                                  )}
+                                />
+                                {message.text && message.text !== 'Mensagem de voz 🎙️' && (
+                                  <p className="text-[11px] leading-relaxed whitespace-pre-wrap break-words opacity-90">
+                                    {message.text}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="leading-relaxed whitespace-pre-wrap break-words">
                                 {message.text}
                               </p>
                             )}
-                          </div>
-                        ) : (
-                          <p className="leading-relaxed whitespace-pre-wrap break-words">
-                            {message.text}
-                          </p>
-                        )}
-                        <p
-                          className={cn(
-                            'mt-1 flex items-center justify-end gap-1 text-[9px]',
-                            isMe ? 'text-violet-200' : 'text-zinc-400',
-                          )}
-                        >
+                            <p
+                              className={cn(
+                                'mt-1 flex items-center justify-end gap-1 text-[9px]',
+                                isMe ? 'text-violet-200' : 'text-zinc-400',
+                              )}
+                            >
                               <span>
                                 {new Date(message.created).toLocaleTimeString('pt-BR', {
                                   hour: '2-digit',

@@ -79,7 +79,9 @@ export default function VoiceRecorder({
     } catch (err: any) {
       console.error('Erro ao acessar microfone:', err)
       if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
-        setErrorMessage('Permissão de microfone negada. Permita o microfone no navegador para gravar.')
+        setErrorMessage(
+          'Permissão de microfone negada. Permita o microfone no navegador para gravar.',
+        )
       } else {
         setErrorMessage('Não foi possível iniciar o microfone. Verifique as permissões.')
       }

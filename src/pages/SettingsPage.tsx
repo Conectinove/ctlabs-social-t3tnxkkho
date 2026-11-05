@@ -13,6 +13,7 @@ import {
   Moon,
   Coins,
   Shield,
+  ShieldCheck,
   HelpCircle,
   MessageSquare,
   LogOut,
@@ -634,6 +635,24 @@ export default function SettingsPage() {
           </h2>
           <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
             <button
+              onClick={() => navigate('/diretrizes')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="h-5 w-5 text-[#4d0cff]" />
+                <div>
+                  <span className="text-sm font-semibold text-foreground block">
+                    Diretrizes da Comunidade
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Regras de convivência, segurança e respeito
+                  </span>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
               onClick={() => setActiveModal('about')}
               className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
             >
@@ -706,17 +725,24 @@ export default function SettingsPage() {
         {/* Rodapé com links */}
         <p className="text-center text-xs text-muted-foreground">
           <button
+            onClick={() => navigate('/diretrizes')}
+            className="hover:underline hover:text-[#4d0cff] font-bold text-foreground"
+          >
+            Diretrizes da Comunidade
+          </button>
+          {' · '}
+          <button
             onClick={() => setActiveModal('about')}
             className="hover:underline hover:text-foreground"
           >
-            Termos de Serviço
+            Termos
           </button>
           {' · '}
           <button
             onClick={() => setActiveModal('privacy')}
             className="hover:underline hover:text-foreground"
           >
-            Política de Privacidade
+            Privacidade
           </button>
         </p>
       </div>

@@ -25,8 +25,8 @@ export interface RecommendationContext {
 
 /** Peso do engajamento: cada comentário vale 2 curtidas. */
 export const COMMENT_WEIGHT = 2
-/** Bônus por seguir o autor. */
-const FOLLOW_BOOST = 45
+/** Bônus dominante por seguir o autor (posts de quem você segue aparecem antes dos de estranhos). */
+const FOLLOW_BOOST = 1000
 /** Bônus por o post estar em uma comunidade do usuário. */
 const COMMUNITY_BOOST = 35
 /** Bônus por já ter interagido com o autor antes. */

@@ -18,6 +18,8 @@ import {
   Settings,
   ShieldAlert,
   Sparkles,
+  Flag,
+  MoreHorizontal,
   Star,
   Tv,
   UserCheck,
@@ -62,6 +64,13 @@ import CreatorSubscriptionCard from '@/components/CreatorSubscriptionCard'
 import CreatorSubscriptionDialog from '@/components/CreatorSubscriptionDialog'
 import EditSubscriptionSettingsDialog from '@/components/EditSubscriptionSettingsDialog'
 import ProfileMediaGrid from '@/components/ProfileMediaGrid'
+import ReportDialog from '@/components/ReportDialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 export default function ProfilePage() {
@@ -75,6 +84,7 @@ export default function ProfilePage() {
   const [blockedByThem, setBlockedByThem] = useState(false)
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false)
   const [blockActionLoading, setBlockActionLoading] = useState(false)
+  const [reportProfileOpen, setReportProfileOpen] = useState(false)
   const [loading, setLoading] = useState(true)
 
   // Assinatura de criador
@@ -375,6 +385,47 @@ export default function ProfilePage() {
                       >
                         {isFollowing ? 'Seguindo' : 'Seguir'}
                       </Button>
+
+                      {/* Menu de moderação rápida do perfil (Denunciar / Bloquear) */}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label="Opções de segurança e moderação do perfil"
+                            className="grid h-9 w-9 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 transition shadow-2xs"
+                          >
+                            <MoreHorizontal className="h-4 w-4" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52">
+                          <DropdownMenuItem
+                            className="cursor-pointer text-red-600 focus:text-red-600"
+                            onSelect={() => {
+                              if (!user) {
+                                openAuth('login')
+                                return
+                              }
+                              setReportProfileOpen(true)
+                            }}
+                          >
+                            <Flag className="mr-2 h-4 w-4 text-red-500" />
+                            Denunciar perfil
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="cursor-pointer text-red-600 focus:text-red-600"
+                            onSelect={() => {
+                              if (!user) {
+                                openAuth('login')
+                                return
+                              }
+                              setBlockConfirmOpen(true)
+                            }}
+                          >
+                            <Ban className="mr-2 h-4 w-4 text-red-500" />
+                            Bloquear @{profile.username}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </>
                   )}
                 </div>
@@ -652,6 +703,13 @@ export default function ProfilePage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Denúncia de perfil */}
+      <ReportDialog
+        postId={posts[0]?.id || 'profile_report'}
+        open={reportProfileOpen}
+        onOpenChange={setReportProfileOpen}
+      />
     </div>
   )
 }

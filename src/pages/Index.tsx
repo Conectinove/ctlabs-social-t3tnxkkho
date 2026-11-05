@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ImagePlus, Loader2, Radio, Sparkles, UsersRound, Video } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Post } from '@/types'
+import { Post, User as UserType } from '@/types'
 import { getPosts, withPollData } from '@/services/posts'
 import { getRecommendedPosts } from '@/services/recommendationPosts'
-import { getFollowingIds } from '@/services/users'
+import CommunityOnboardingCard from '@/components/CommunityOnboardingCard'
+import { getUsers, toggleFollow, getFollowingIds } from '@/services/users'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import ProfileAvatar from '@/components/ProfileAvatar'
@@ -24,6 +25,7 @@ const Index = () => {
   const [activeTab, setActiveTab] = useState<Tab>('for-you')
   const [posts, setPosts] = useState<Post[]>([])
   const [followingIds, setFollowingIds] = useState<string[]>([])
+  const [suggestedUsers, setSuggestedUsers] = useState<UserType[]>([])
   const [loading, setLoading] = useState(true)
   const [composeOpen, setComposeOpen] = useState(false)
   const { user } = useAuth()
@@ -32,9 +34,10 @@ const Index = () => {
   const load = async () => {
     setLoading(true)
     try {
-      const [items, following] = await Promise.all([
+      const [items, following, suggested] = await Promise.all([
         getRecommendedPosts(),
         user ? getFollowingIds(user.id) : Promise.resolve([]),
+        getUsers({ limit: 6 }).catch(() => [] as UserType[]),
       ])
       const pollMap = await withPollData(items, user?.id)
       setPosts(
@@ -45,6 +48,9 @@ const Index = () => {
         }),
       )
       setFollowingIds(following)
+      setSuggestedUsers(
+        suggested.filter((u) => u.id !== user?.id && !following.includes(u.id)).slice(0, 4),
+      )
     } finally {
       setLoading(false)
     }
@@ -72,6 +78,16 @@ const Index = () => {
       return
     }
     setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))
+  }
+
+  const handleFollowChange = (authorId: string, isFollowing: boolean) => {
+    setFollowingIds((prev) =>
+      isFollowing
+        ? prev.includes(authorId)
+          ? prev
+          : [...prev, authorId]
+        : prev.filter((id) => id !== authorId),
+    )
   }
 
   return (
@@ -112,6 +128,11 @@ const Index = () => {
         </span>
       </button>
 
+      {/* Onboarding interativo para novos membros e orientação de engajamento */}
+      {activeTab === 'for-you' && (
+        <CommunityOnboardingCard followingCount={followingIds.length} onStartPost={openComposer} />
+      )}
+
       {loading && (
         <div className="grid min-h-[420px] place-items-center">
           <div className="text-center">
@@ -122,18 +143,70 @@ const Index = () => {
       )}
       {!loading &&
         visiblePosts.map((post) => (
-          <PostCard key={post.id} post={post} onMetricsChange={updatePost} />
+          <PostCard
+            key={post.id}
+            post={post}
+            onMetricsChange={updatePost}
+            isAuthorFollowed={followingIds.includes(post.author)}
+            onFollowToggleChange={handleFollowChange}
+          />
         ))}
       {!loading && !visiblePosts.length && (
-        <EmptyState
-          icon={activeTab === 'following' ? UsersRound : Sparkles}
-          title={activeTab === 'following' ? 'Seu feed está esperando' : 'Nada por aqui ainda'}
-          description={
-            activeTab === 'following'
-              ? 'Siga criadores para ver as publicações deles neste espaço.'
-              : 'Quando houver novas publicações, elas aparecerão aqui.'
-          }
-        />
+        <div className="p-4 sm:p-6">
+          <EmptyState
+            icon={activeTab === 'following' ? UsersRound : Sparkles}
+            title={
+              activeTab === 'following' ? 'Seu feed de seguidos está vazio' : 'Nada por aqui ainda'
+            }
+            description={
+              activeTab === 'following'
+                ? 'Siga criadores para acompanhar suas postagens exclusivas e transmissões.'
+                : 'Quando houver novas publicações, elas aparecerão aqui.'
+            }
+          />
+          {suggestedUsers.length > 0 && (
+            <div className="mt-6 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4">
+              <h3 className="text-xs font-black uppercase tracking-wider text-zinc-500">
+                Sugestões de quem seguir na comunidade
+              </h3>
+              <div className="mt-3 divide-y divide-zinc-200/70">
+                {suggestedUsers.map((person) => {
+                  const isFollowing = followingIds.includes(person.id)
+                  return (
+                    <div key={person.id} className="flex items-center justify-between py-2.5">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <ProfileAvatar user={person} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-bold text-zinc-900">{person.name}</p>
+                          <p className="truncate text-[11px] text-zinc-500">@{person.username}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!user) {
+                            openAuth('login')
+                            return
+                          }
+                          const res = await toggleFollow(person.id)
+                          handleFollowChange(person.id, res.following)
+                        }}
+                        className={cn(
+                          'rounded-full px-3 py-1 text-xs font-bold transition',
+                          isFollowing
+                            ? 'bg-zinc-200 text-zinc-700 hover:bg-zinc-300'
+                            : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc]',
+                        )}
+                      >
+                        {isFollowing ? 'Seguindo' : 'Seguir'}
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </div>
       )}
 
       <CreatePostDialog

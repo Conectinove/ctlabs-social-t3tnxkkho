@@ -361,7 +361,8 @@ export default function CreatePostDialog({
         stream_title: streamTitle,
         stream_url: streamUrl,
         stream_platform: livePost ? 'Externo' : '',
-        scheduledAt: isScheduled && scheduledDateTime ? new Date(scheduledDateTime).toISOString() : null,
+        scheduledAt:
+          isScheduled && scheduledDateTime ? new Date(scheduledDateTime).toISOString() : null,
       })
       const createdPost = { ...post, expand: { ...post.expand, author: user } }
       onCreated?.(createdPost)
@@ -375,8 +376,8 @@ export default function CreatePostDialog({
           : isExclusive
             ? 'Ela está visível apenas para assinantes.'
             : isPaid
-            ? `Post pago — desbloqueável por ${formatBRL(priceCentsComputed)}.`
-            : 'Ela já está visível no feed.',
+              ? `Post pago — desbloqueável por ${formatBRL(priceCentsComputed)}.`
+              : 'Ela já está visível no feed.',
       })
     } catch (error) {
       toast({
@@ -842,7 +843,9 @@ export default function CreatePostDialog({
                 if (next && !scheduledDateTime) {
                   // Sugestão padrão: 1 hora à frente
                   const defaultDate = new Date(Date.now() + 60 * 60 * 1000)
-                  const localIso = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000)
+                  const localIso = new Date(
+                    defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000,
+                  )
                     .toISOString()
                     .slice(0, 16)
                   setScheduledDateTime(localIso)

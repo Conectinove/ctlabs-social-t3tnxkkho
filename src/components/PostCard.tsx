@@ -62,9 +62,13 @@ import {
 export default function PostCard({
   post,
   onMetricsChange,
+  isAuthorFollowed,
+  onFollowToggleChange,
 }: {
   post: Post
   onMetricsChange?: (id: string, patch: Partial<Post>) => void
+  isAuthorFollowed?: boolean
+  onFollowToggleChange?: (authorId: string, isFollowing: boolean) => void
 }) {
   const author = post.expand?.author
   const { user } = useAuth()
@@ -74,7 +78,7 @@ export default function PostCard({
 
   const [liked, setLiked] = useState(false)
   const [likesCount, setLikesCount] = useState(post.likes_count || 0)
-  const [following, setFollowing] = useState(false)
+  const [following, setFollowing] = useState(Boolean(isAuthorFollowed))
   const [followLoading, setFollowLoading] = useState(false)
   const [saved, setSaved] = useState(false)
   const [saveLoading, setSaveLoading] = useState(false)
@@ -113,6 +117,12 @@ export default function PostCard({
   }, [post.likes_count])
 
   useEffect(() => {
+    if (isAuthorFollowed !== undefined) {
+      setFollowing(isAuthorFollowed)
+    }
+  }, [isAuthorFollowed])
+
+  useEffect(() => {
     if (!user) return
     checkIsLiked(post.id)
       .then(setLiked)
@@ -121,7 +131,7 @@ export default function PostCard({
       .then(setSaved)
       .catch(() => {})
 
-    if (author && author.id !== user.id) {
+    if (author && author.id !== user.id && isAuthorFollowed === undefined) {
       checkIsFollowing(author.id)
         .then(setFollowing)
         .catch(() => {})
@@ -134,7 +144,7 @@ export default function PostCard({
         .then(setPostBundles)
         .catch(() => {})
     }
-  }, [post.id, author?.id, user?.id, post.is_paid])
+  }, [post.id, author?.id, user?.id, post.is_paid, isAuthorFollowed])
 
   const requireAuth = () => {
     if (!user) {
@@ -187,10 +197,11 @@ export default function PostCard({
     try {
       const result = await toggleFollow(author.id)
       setFollowing(result.following)
+      onFollowToggleChange?.(author.id, result.following)
       toast({
         title: result.following
           ? `Agora você segue @${author.username || 'criador'}`
-          : 'Você deixou de seguir este perfil.',
+          : `Você deixou de seguir @${author.username || 'criador'}.`,
       })
     } catch {
       setFollowing(previous)
@@ -381,15 +392,23 @@ export default function PostCard({
         </div>
 
         {/* À direita: botão "Seguir" em texto roxo/negrito e menu ⋯ */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {user?.id !== author?.id && author && (
             <button
               type="button"
-              onClick={handleFollowToggle}
+              onClick={(e) => {
+                e.stopPropagation()
+                handleFollowToggle()
+              }}
               disabled={followLoading}
+              aria-label={
+                following ? `Deixar de seguir @${author.username}` : `Seguir @${author.username}`
+              }
               className={cn(
-                'px-2 py-1 text-[13px] font-bold transition hover:opacity-80',
-                following ? 'text-zinc-400' : 'text-[#4d0cff]',
+                'rounded-full px-3 py-1 text-[12px] font-black transition disabled:opacity-50',
+                following
+                  ? 'border border-zinc-200 bg-zinc-100 text-zinc-600 hover:bg-zinc-200 hover:text-zinc-900'
+                  : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc] shadow-2xs',
               )}
             >
               {following ? 'Seguindo' : 'Seguir'}
