@@ -24,6 +24,7 @@ import LivePage from '@/pages/LivePage'
 import ModerationPage from '@/pages/ModerationPage'
 import EventsPage from '@/pages/EventsPage'
 import GroupsPage from '@/pages/GroupsPage'
+import SavedPostsPage from '@/pages/SavedPostsPage'
 import NotFound from '@/pages/NotFound'
 import Layout from '@/components/Layout'
 
@@ -63,6 +64,8 @@ const App = () => (
                   <Route path="/marketplace" element={<MarketplacePage />} />
                   <Route path="/marketplace/vender" element={<SellProductPage />} />
                   <Route path="/marketplace/:id" element={<ProductDetailPage />} />
+                  <Route path="/salvos" element={<SavedPostsPage />} />
+                  <Route path="/posts-salvos" element={<SavedPostsPage />} />
                   <Route path="*" element={<NotFound />} />
                 </Route>
               </Routes>

@@ -76,19 +76,22 @@ const Index = () => {
 
   return (
     <div className="mx-auto w-full max-w-[660px] border-x border-zinc-200/80 bg-white">
-      <nav className="sticky top-0 z-20 grid h-[69px] grid-cols-3 border-b border-zinc-200 bg-white/95 px-2 backdrop-blur max-lg:top-14">
+      <nav className="sticky top-0 z-20 grid h-[64px] sm:h-[68px] grid-cols-3 border-b border-zinc-200 bg-white/95 px-2 backdrop-blur max-lg:top-14">
         {tabs.map((tab) => (
           <button
             key={tab.id}
+            type="button"
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              'relative text-[15px] font-bold text-zinc-600',
-              activeTab === tab.id && 'text-[#4d0cff]',
+              'relative flex items-center justify-center text-[15px] sm:text-[17px] font-bold tracking-tight transition-colors',
+              activeTab === tab.id
+                ? 'font-black text-[#4d0cff]'
+                : 'text-zinc-600 hover:text-zinc-900',
             )}
           >
-            {tab.label}
+            <span className="py-2">{tab.label}</span>
             {activeTab === tab.id && (
-              <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#4d0cff]" />
+              <span className="absolute inset-x-4 sm:inset-x-8 bottom-0 h-[3.5px] rounded-full bg-[#4d0cff]" />
             )}
           </button>
         ))}

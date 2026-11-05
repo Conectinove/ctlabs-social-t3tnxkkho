@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
   Bell,
+  Bookmark,
   ChevronUp,
   GalleryHorizontal,
   Home,
@@ -35,6 +36,7 @@ const navigation = [
   { label: 'Conversas', icon: MessageSquare, href: '/conversas' },
   { label: 'Grupos', icon: Users2, href: '/grupos' },
   { label: 'Eventos', icon: Calendar, href: '/eventos' },
+  { label: 'Salvos', icon: Bookmark, href: '/salvos' },
   { label: 'Configurações', icon: Settings, href: '/configuracoes' },
   { label: 'Comunidade', icon: UsersRound, href: '/comunidades' },
   { label: 'Marketplace', icon: ShoppingBag, href: '/marketplace' },

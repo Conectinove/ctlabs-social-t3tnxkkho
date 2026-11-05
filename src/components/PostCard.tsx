@@ -6,28 +6,28 @@ import {
   ChevronDown,
   ChevronUp,
   Crown,
-  ExternalLink,
   Heart,
   Languages,
   Lock,
   Mic,
   MessageCircle,
-  Radio,
   Loader2,
   Repeat2,
-  Share2,
+  Send,
   ShieldCheck,
   ShoppingBag,
+  Plus,
+  Check,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { Post } from '@/types'
+import { Post, PostBundle } from '@/types'
 import { avatarUrl, postAudioUrl, postImageUrl, postVideoUrl, timeAgo } from '@/lib/media'
 import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
-import { checkIsLiked, sharePost, toggleLike } from '@/services/posts'
+import { checkIsLiked, toggleLike } from '@/services/posts'
 import { hasPurchasedPost, purchasePost } from '@/services/recommendationPosts'
 import { getBundlesForPost } from '@/services/bundles'
+import { checkIsPostSaved, savePost, unsavePost } from '@/services/preferences'
 import BundleCheckoutDialog from '@/components/BundleCheckoutDialog'
-import { PostBundle } from '@/types'
 import {
   Dialog,
   DialogContent,
@@ -46,8 +46,14 @@ import CommentsDialog from '@/components/CommentsDialog'
 import PollCard from '@/components/PollCard'
 import ShareDialog from '@/components/ShareDialog'
 import ProfileAvatar from '@/components/ProfileAvatar'
-import { PostMenu, TipButton } from '@/components/PostExtras'
+import { PostMenu } from '@/components/PostExtras'
 import AudioPlayer from '@/components/AudioPlayer'
+import {
+  extractFirstUrl,
+  parseLinkMetadata,
+  renderFormattedContent,
+  LinkPreviewCard,
+} from '@/components/LinkPreviewCard'
 
 export default function PostCard({
   post,
@@ -61,8 +67,15 @@ export default function PostCard({
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
   const navigate = useNavigate()
+
   const [liked, setLiked] = useState(false)
+  const [likesCount, setLikesCount] = useState(post.likes_count || 0)
   const [following, setFollowing] = useState(false)
+  const [followLoading, setFollowLoading] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [saveLoading, setSaveLoading] = useState(false)
+  const [savesCount, setSavesCount] = useState(0)
+
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [translated, setTranslated] = useState(false)
@@ -75,18 +88,39 @@ export default function PostCard({
   const [postBundles, setPostBundles] = useState<PostBundle[]>([])
   const [selectedBundle, setSelectedBundle] = useState<PostBundle | null>(null)
   const [bundleCheckoutOpen, setBundleCheckoutOpen] = useState(false)
-  const image = postImageUrl(post)
 
+  const image = postImageUrl(post)
   const isOwnPost = user?.id === author?.id
   const isExclusive = Boolean(post.is_exclusive) && !isOwnPost && !user?.is_premium
   const isPaidPost = Boolean(post.is_paid) && !isOwnPost && !purchased
 
+  // Extração de link embutido (Kick, Twitch, YouTube, ou URL no conteúdo/stream_url)
+  const detectedUrl = extractFirstUrl(post.content, post.stream_url)
+  const linkMetadata = detectedUrl ? parseLinkMetadata(detectedUrl, post.stream_title) : null
+
+  // Atualiza estados locais se as props mudarem
+  useEffect(() => {
+    setLikesCount(post.likes_count || 0)
+  }, [post.likes_count])
+
   useEffect(() => {
     if (!user) return
-    checkIsLiked(post.id).then(setLiked)
-    if (author && author.id !== user.id) checkIsFollowing(author.id).then(setFollowing)
+    checkIsLiked(post.id)
+      .then(setLiked)
+      .catch(() => {})
+    checkIsPostSaved(post.id)
+      .then(setSaved)
+      .catch(() => {})
+
+    if (author && author.id !== user.id) {
+      checkIsFollowing(author.id)
+        .then(setFollowing)
+        .catch(() => {})
+    }
     if (post.is_paid) {
-      hasPurchasedPost(post.id).then(setPurchased)
+      hasPurchasedPost(post.id)
+        .then(setPurchased)
+        .catch(() => {})
       getBundlesForPost(post.id)
         .then(setPostBundles)
         .catch(() => {})
@@ -120,44 +154,78 @@ export default function PostCard({
       }
     }
     const previous = liked
-    setLiked(!previous)
-    onMetricsChange?.(post.id, {
-      likes_count: Math.max(0, (post.likes_count || 0) + (previous ? -1 : 1)),
-    })
+    const newLiked = !previous
+    const newCount = Math.max(0, likesCount + (newLiked ? 1 : -1))
+    setLiked(newLiked)
+    setLikesCount(newCount)
+    onMetricsChange?.(post.id, { likes_count: newCount })
+
     try {
       const result = await toggleLike(post.id)
       setLiked(result.liked)
     } catch {
       setLiked(previous)
+      setLikesCount(likesCount)
       toast({ title: 'Não foi possível curtir', variant: 'destructive' })
     }
   }
 
-  const follow = async () => {
-    if (!requireAuth() || !author) return
+  const handleFollowToggle = async () => {
+    if (!requireAuth() || !author || followLoading) return
+    setFollowLoading(true)
+    const previous = following
+    setFollowing(!previous)
     try {
       const result = await toggleFollow(author.id)
       setFollowing(result.following)
       toast({
         title: result.following
-          ? `Agora você segue @${author.username}`
+          ? `Agora você segue @${author.username || 'criador'}`
           : 'Você deixou de seguir este perfil.',
       })
     } catch {
-      toast({ title: 'Não foi possível seguir', variant: 'destructive' })
+      setFollowing(previous)
+      toast({ title: 'Não foi possível atualizar seguidor', variant: 'destructive' })
+    } finally {
+      setFollowLoading(false)
     }
   }
 
-  const share = async () => {
+  const handleToggleSave = async () => {
+    if (!requireAuth() || saveLoading) return
+    setSaveLoading(true)
+    const previous = saved
+    const nextSaved = !previous
+    setSaved(nextSaved)
+    setSavesCount((prev) => Math.max(0, prev + (nextSaved ? 1 : -1)))
+
+    try {
+      if (nextSaved) {
+        await savePost(post.id)
+        toast({
+          title: 'Post salvo!',
+          description: 'Acesse em Configurações > Posts Salvos.',
+        })
+      } else {
+        await unsavePost(post.id)
+        toast({ title: 'Post removido dos salvos' })
+      }
+    } catch {
+      setSaved(previous)
+      setSavesCount((prev) => Math.max(0, prev + (previous ? 1 : -1)))
+      toast({ title: 'Não foi possível atualizar salvamento', variant: 'destructive' })
+    } finally {
+      setSaveLoading(false)
+    }
+  }
+
+  const share = () => {
     if (!requireAuth()) return
     setShareOpen(true)
   }
 
   const openUnlock = () => {
-    if (!user) {
-      openAuth('login')
-      return
-    }
+    if (!requireAuth()) return
     setCheckoutStep('resumo')
     setCard('')
     setCheckoutOpen(true)
@@ -180,69 +248,118 @@ export default function PostCard({
     }
   }
 
+  // Valor do ClubCash / Gorjetas do post para o badge flutuante
+  const postRewardValue = (post.reposts_count || 0) + (post.shares_count || 0)
+
   return (
-    <article className="border-b border-zinc-200 bg-white px-4 py-4 sm:px-6">
-      <header className="flex items-start gap-3">
-        <button
-          onClick={() => author && navigate(`/perfil/${author.id}`)}
-          className={cn(
-            'relative h-11 w-11 shrink-0 rounded-full',
-            author?.is_live && 'ring-2 ring-[#ff2449] ring-offset-2',
-          )}
-        >
-          <img src={avatarUrl(author)} alt="" className="h-full w-full rounded-full object-cover" />
-          {author?.is_live && (
-            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-sm bg-[#ff2449] px-1 py-0.5 text-[7px] font-black text-white">
-              LIVE
-            </span>
-          )}
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => author && navigate(`/perfil/${author.id}`)}
-              className="truncate text-[15px] font-black hover:underline"
-            >
-              {author?.username || author?.name || 'Usuário'}
-            </button>
-            {author?.verified && (
-              <span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[#5b1cff] text-[9px] text-white">
-                ✓
+    <article className="border-b border-zinc-100 bg-white px-4 py-3.5 sm:px-6 transition hover:bg-zinc-50/20">
+      {/* 1. CABEÇALHO DO CARD (estilo prints do Club) */}
+      <header className="flex items-center gap-3">
+        {/* Avatar circular com badge "+" de seguir no canto inferior direito/esquerdo */}
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => author && navigate(`/perfil/${author.id}`)}
+            className={cn(
+              'relative block h-10 w-10 sm:h-11 sm:w-11 rounded-full',
+              author?.is_live && 'ring-2 ring-[#ff2449] ring-offset-2',
+            )}
+            aria-label={`Ver perfil de ${author?.username || 'usuário'}`}
+          >
+            <img
+              src={avatarUrl(author)}
+              alt=""
+              className="h-full w-full rounded-full object-cover bg-violet-100"
+            />
+            {author?.is_live && (
+              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-sm bg-[#ff2449] px-1 py-0.5 text-[7px] font-black leading-none text-white">
+                LIVE
               </span>
             )}
-            <span className="text-xs text-zinc-400">· {timeAgo(post.created)}</span>
+          </button>
+
+          {/* Badge "+" estilo Club sobreposto no canto inferior do avatar (apenas se não for o próprio usuário e não estiver seguindo) */}
+          {user?.id !== author?.id && author && !following && (
+            <button
+              type="button"
+              onClick={handleFollowToggle}
+              title="Seguir autor"
+              disabled={followLoading}
+              className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black text-white shadow-sm ring-2 ring-white transition hover:scale-110 active:scale-95"
+            >
+              <Plus className="h-2.5 w-2.5 stroke-[3]" />
+            </button>
+          )}
+        </div>
+
+        {/* Nome do autor em negrito, selo de verificado e tempo relativo */}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => author && navigate(`/perfil/${author.id}`)}
+              className="truncate text-[15px] font-bold text-zinc-900 hover:underline"
+            >
+              {author?.username || author?.name || 'usuário'}
+            </button>
+
+            {/* Selo verificado circular azul/roxo com check branco */}
+            {author?.verified && (
+              <span
+                className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#5b1cff] text-white shadow-xs"
+                title="Perfil verificado"
+              >
+                <Check className="h-2.5 w-2.5 stroke-[3.5]" />
+              </span>
+            )}
+
+            <span className="text-zinc-400 text-xs">·</span>
+            <span className="text-xs font-medium text-zinc-500">{timeAgo(post.created)}</span>
           </div>
+
           {post.expand?.community && (
             <button
+              type="button"
               onClick={() => navigate(`/comunidade/${post.expand?.community?.slug}`)}
-              className="text-[11px] font-semibold text-[#4d0cff]"
+              className="block truncate text-[11px] font-bold text-[#4d0cff] hover:underline"
             >
               em {post.expand.community.name}
             </button>
           )}
         </div>
-        {user?.id !== author?.id && (
-          <button
-            onClick={follow}
-            className="px-2 text-[13px] font-black text-[#4d0cff] hover:underline"
-          >
-            {following ? 'Seguindo' : 'Seguir'}
-          </button>
-        )}
-        <PostMenu
-          post={post}
-          onReposted={(newPost) => {
-            onMetricsChange?.(post.id, {
-              reposts_count: (post.reposts_count || 0) + 1,
-            })
-          }}
-          onBlocked={() => {
-            onMetricsChange?.(post.id, { is_hidden_by_block: true } as any)
-          }}
-        />
+
+        {/* À direita: botão "Seguir" em texto roxo/negrito e menu ⋯ */}
+        <div className="flex items-center gap-1 shrink-0">
+          {user?.id !== author?.id && author && (
+            <button
+              type="button"
+              onClick={handleFollowToggle}
+              disabled={followLoading}
+              className={cn(
+                'px-2 py-1 text-[13px] font-bold transition hover:opacity-80',
+                following ? 'text-zinc-400' : 'text-[#4d0cff]',
+              )}
+            >
+              {following ? 'Seguindo' : 'Seguir'}
+            </button>
+          )}
+
+          <PostMenu
+            post={post}
+            onReposted={() => {
+              onMetricsChange?.(post.id, {
+                reposts_count: (post.reposts_count || 0) + 1,
+              })
+            }}
+            onBlocked={() => {
+              onMetricsChange?.(post.id, { is_hidden_by_block: true } as any)
+            }}
+          />
+        </div>
       </header>
 
-      <div className="ml-0 mt-3 sm:ml-14">
+      {/* 2. CONTEÚDO: Texto do post acima da mídia com marcações @ estilizadas */}
+      <div className="mt-2 text-zinc-900">
         {post.is_exclusive && (
           <span
             className={cn(
@@ -254,14 +371,16 @@ export default function PostCard({
             {isExclusive ? 'Exclusivo · Assinantes' : 'Exclusivo'}
           </span>
         )}
+
         {post.is_paid && !post.is_exclusive && (
           <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#4d0cff]">
             <ShoppingBag className="h-3 w-3" />
             {isPaidPost ? `Post pago · ${formatBRL(post.price_cents || 0)}` : 'Adquirido'}
           </span>
         )}
+
         {isExclusive ? (
-          <div className="relative mt-1 overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
+          <div className="relative mt-2 overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
             <div className="pointer-events-none absolute inset-0 select-none backdrop-blur-[6px]">
               <p className="whitespace-pre-wrap px-3 text-[15px] leading-6 text-zinc-500">
                 {post.content?.slice(0, 180) || 'Conteúdo exclusivo para assinantes.'}
@@ -277,6 +396,7 @@ export default function PostCard({
                 exclusivo de criadores como @{author?.username || 'criador'}.
               </p>
               <button
+                type="button"
                 onClick={() => (user ? navigate('/configuracoes#assinatura') : openAuth('login'))}
                 className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
               >
@@ -285,7 +405,7 @@ export default function PostCard({
             </div>
           </div>
         ) : isPaidPost && post.price_cents ? (
-          <div className="relative mt-1 overflow-hidden rounded-2xl border border-[#4d0cff]/30 bg-violet-50/70 p-5">
+          <div className="relative mt-2 overflow-hidden rounded-2xl border border-[#4d0cff]/30 bg-violet-50/70 p-5">
             <div className="pointer-events-none absolute inset-0 select-none blur-[7px]">
               {post.title && (
                 <p className="px-3 text-base font-black text-zinc-800">{post.title}</p>
@@ -293,69 +413,28 @@ export default function PostCard({
               <p className="whitespace-pre-wrap px-3 text-[15px] leading-6 text-zinc-600">
                 {post.content?.slice(0, 180) || 'Conteúdo pago bloqueado.'}
               </p>
-              {image && (
-                <img
-                  src={image}
-                  alt=""
-                  className="mx-auto mt-2 h-24 w-40 rounded-xl object-cover opacity-90"
-                />
-              )}
-              {postVideoUrl(post) && (
-                <div className="mx-auto mt-2 h-28 w-48 rounded-xl bg-zinc-800/80" />
-              )}
-              {postAudioUrl(post) && (
-                <div className="mx-auto mt-2 h-10 w-48 rounded-xl bg-violet-200" />
-              )}
-              {post.poll_question && (
-                <div className="mx-auto mt-2 max-w-xs rounded-xl border border-zinc-200 bg-white/60 p-2 text-xs">
-                  {post.poll_question}
-                </div>
-              )}
             </div>
             <div className="relative flex flex-col items-center gap-3 py-4 text-center">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#4d0cff] text-white">
                 <Lock className="h-5 w-5" />
               </span>
-              <p className="text-sm font-black text-zinc-800">
-                {post.title
-                  ? 'Artigo pago'
-                  : post.audio
-                    ? 'Áudio pago'
-                    : post.video
-                      ? 'Vídeo pago'
-                      : post.poll_question
-                        ? 'Enquete paga'
-                        : 'Post pago'}
-              </p>
+              <p className="text-sm font-black text-zinc-800">Post pago</p>
               <p className="max-w-xs text-xs leading-5 text-zinc-500">
                 Conteúdo publicado por @{author?.username || 'criador'} por{' '}
-                {formatBRL(post.price_cents)}. Desbloqueie para visualizar, ouvir, assistir ou
-                votar.
+                {formatBRL(post.price_cents)}. Desbloqueie para visualizar.
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  onClick={openUnlock}
-                  className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
-                >
-                  Desbloquear avulso por {formatBRL(post.price_cents)}
-                </button>
-                {postBundles.length > 0 && (
-                  <button
-                    onClick={() => {
-                      setSelectedBundle(postBundles[0])
-                      setBundleCheckoutOpen(true)
-                    }}
-                    className="rounded-full border border-violet-300 bg-white px-4 py-2 text-xs font-black text-[#4d0cff] shadow-sm transition hover:bg-violet-50"
-                  >
-                    📦 Comprar no combo ({postBundles.length})
-                  </button>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={openUnlock}
+                className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
+              >
+                Desbloquear por {formatBRL(post.price_cents)}
+              </button>
             </div>
           </div>
         ) : (
           <>
-            {/* Título e corpo de ARTIGO com destaque visual e Ler mais */}
+            {/* Texto do post com marcações @ destacadas em azul/roxo */}
             {post.title ? (
               <div className="space-y-3 rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/40 via-white to-zinc-50/50 p-4 sm:p-5">
                 <div className="flex items-center gap-2">
@@ -369,57 +448,41 @@ export default function PostCard({
                 </h3>
                 <div className="whitespace-pre-wrap text-[15px] leading-7 text-zinc-700">
                   <p>
-                    {translated ? 'Tradução: ' : ''}
-                    {articleExpanded
-                      ? post.content
-                      : (post.content?.length || 0) > 300
-                        ? `${post.content?.slice(0, 300)}...`
-                        : post.content}
+                    {renderFormattedContent(
+                      articleExpanded
+                        ? post.content
+                        : (post.content?.length || 0) > 300
+                          ? `${post.content?.slice(0, 300)}...`
+                          : post.content,
+                      (handle) => navigate(`/perfil/${handle}`),
+                    )}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  {(post.content?.length || 0) > 300 && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setArticleExpanded(!articleExpanded)}
-                      className="rounded-full border-violet-200 text-xs font-black text-[#4d0cff] hover:bg-violet-50"
-                    >
-                      {articleExpanded ? (
-                        <>
-                          <ChevronUp className="mr-1 h-3.5 w-3.5" />
-                          Ler menos
-                        </>
-                      ) : (
-                        <>
-                          <ChevronDown className="mr-1 h-3.5 w-3.5" />
-                          Ler mais
-                        </>
-                      )}
-                    </Button>
-                  )}
-                  <button
-                    onClick={() => setTranslated(!translated)}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-zinc-500 hover:text-[#4d0cff]"
+                {(post.content?.length || 0) > 300 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setArticleExpanded(!articleExpanded)}
+                    className="rounded-full border-violet-200 text-xs font-black text-[#4d0cff] hover:bg-violet-50"
                   >
-                    <Languages className="h-3.5 w-3.5" />
-                    {translated ? 'Original' : 'Traduzir'}
-                  </button>
-                </div>
+                    {articleExpanded ? (
+                      <>
+                        <ChevronUp className="mr-1 h-3.5 w-3.5" /> Ler menos
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="mr-1 h-3.5 w-3.5" /> Ler mais
+                      </>
+                    )}
+                  </Button>
+                )}
               </div>
             ) : post.content ? (
-              <div className="whitespace-pre-wrap text-[15px] leading-6">
+              <div className="whitespace-pre-wrap text-[15px] leading-6 text-zinc-900">
                 <p>
-                  {translated ? 'Tradução disponível: ' : ''}
-                  {post.content}
+                  {renderFormattedContent(post.content, (handle) => navigate(`/perfil/${handle}`))}
                 </p>
-                <button
-                  onClick={() => setTranslated(!translated)}
-                  className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#4d0cff]"
-                >
-                  <Languages className="h-3.5 w-3.5" />
-                  {translated ? 'Ver original' : 'Traduzir'}
-                </button>
+                {translated && <p className="mt-1 text-xs text-zinc-500 italic">Tradução ativa</p>}
               </div>
             ) : null}
 
@@ -427,7 +490,7 @@ export default function PostCard({
             {post.expand?.repost_of && (
               <div
                 onClick={() => navigate(`/post/${post.expand?.repost_of?.id}`)}
-                className="mt-3 cursor-pointer overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4 transition hover:border-[#4d0cff]/40 hover:bg-violet-50/20"
+                className="mt-3 cursor-pointer overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50/70 p-3.5 transition hover:border-[#4d0cff]/40 hover:bg-violet-50/20"
               >
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -467,35 +530,67 @@ export default function PostCard({
               </div>
             )}
 
-            {image && (
-              <div className="relative mt-3 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
-                <img
-                  src={image}
-                  alt="Imagem da publicação"
-                  className="max-h-[560px] w-full object-cover"
-                />
-                {post.is_live_post && (
-                  <span className="absolute right-3 top-3 rounded bg-[#ff2449] px-2 py-1 text-[10px] font-black text-white">
-                    LIVE
+            {/* 5. PRÉVIA DE LINK EMBUTIDA (quando post possui link, ex: Kick, Twitch, YouTube) */}
+            {linkMetadata && !image && !postVideoUrl(post) && (
+              <LinkPreviewCard metadata={linkMetadata} />
+            )}
+
+            {/* MÍDIA: Imagem ou Vídeo com cantos arredondados ocupando a largura do card */}
+            <div className="relative mt-2.5">
+              {image && (
+                <div className="relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-zinc-100">
+                  <img
+                    src={image}
+                    alt="Imagem da publicação"
+                    className="max-h-[560px] w-full object-cover"
+                  />
+                  {post.is_live_post && (
+                    <span className="absolute right-3 top-3 rounded-full bg-[#ff2449] px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm">
+                      LIVE
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {postVideoUrl(post) && (
+                <div className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-black">
+                  <video
+                    src={postVideoUrl(post)}
+                    controls
+                    preload="metadata"
+                    className="max-h-[560px] w-full rounded-2xl"
+                  />
+                </div>
+              )}
+
+              {post.gif_url && (
+                <div className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
+                  <img
+                    src={post.gif_url}
+                    alt="GIF da publicação"
+                    className="max-h-[480px] w-full object-cover"
+                  />
+                </div>
+              )}
+
+              {/* 3. BADGE FLUTUANTE DE RECOMPENSA/CLUBCASH:
+                  Posicionado half-fora da borda direita da mídia, como nos prints do Club */}
+              {(image || postVideoUrl(post) || post.gif_url) && (
+                <div
+                  className="absolute -right-3 bottom-6 sm:-right-4 z-20 flex flex-col items-center justify-center rounded-2xl border border-zinc-200/90 bg-white/95 px-2.5 py-2 shadow-lg backdrop-blur-sm transition hover:scale-105"
+                  title="Ctlabs Cash / Recompensas da publicação"
+                >
+                  <span className="text-xs font-black text-zinc-900 leading-none">
+                    {postRewardValue}
                   </span>
-                )}
-              </div>
-            )}
-            {postVideoUrl(post) && (
-              <video
-                src={postVideoUrl(post)}
-                controls
-                preload="metadata"
-                className="mt-3 max-h-[560px] w-full rounded-2xl border border-zinc-200 bg-black"
-              />
-            )}
-            {post.gif_url && (
-              <img
-                src={post.gif_url}
-                alt="GIF da publicação"
-                className="mt-3 max-h-[480px] w-full rounded-2xl border border-zinc-200 bg-zinc-100 object-cover"
-              />
-            )}
+                  <div className="mt-1 flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-[#4d0cff] to-[#7928ca] text-white shadow-xs">
+                    <span className="text-[10px] font-black font-mono">C</span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Áudio */}
             {postAudioUrl(post) && (
               <div className="mt-3 flex items-center gap-3 rounded-2xl border border-zinc-200 bg-violet-50/60 p-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#4d0cff] text-white">
@@ -507,6 +602,8 @@ export default function PostCard({
                 />
               </div>
             )}
+
+            {/* Enquete */}
             {post.poll_question && post.poll_options?.length ? (
               <PollCard
                 post={post}
@@ -519,79 +616,81 @@ export default function PostCard({
                 }
               />
             ) : null}
+
+            {/* Caso haja link e também mídia, exibe a prévia de link abaixo da mídia */}
+            {linkMetadata && (image || postVideoUrl(post)) && (
+              <LinkPreviewCard metadata={linkMetadata} />
+            )}
           </>
         )}
-        {post.is_live_post && post.stream_url && (
-          <a
-            href={post.stream_url}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 flex items-center gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-3 transition hover:border-[#4d0cff]/30 hover:bg-violet-50"
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#1b1b1b] text-[#53fc18]">
-              <Radio className="h-5 w-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
-                {post.stream_platform || 'Transmissão externa'}
-              </span>
-              <span className="block truncate text-sm font-black">
-                {post.stream_title || 'Assistir transmissão ao vivo'}
-              </span>
-            </span>
-            <ExternalLink className="h-4 w-4 text-zinc-400" />
-          </a>
-        )}
-        <footer className="mt-3 flex max-w-md items-center justify-between text-zinc-500">
+
+        {/* 4. LINHA DE AÇÕES ABAIXO DO POST (estilo prints):
+            Coração com contagem, Balão de comentário com contagem,
+            Ícone de salvar/bookmark com contagem (salvar real),
+            e Seta de compartilhar (abre modal de compartilhamento) */}
+        <footer className="mt-3 flex max-w-sm items-center justify-between text-zinc-700">
+          {/* Curtir / Coração */}
           <button
+            type="button"
             onClick={like}
             className={cn(
-              'flex items-center gap-1.5 rounded-full px-1 py-1 text-xs transition hover:text-[#ff2449]',
-              liked && 'font-bold text-[#ff2449]',
+              'group flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition hover:text-[#ff2449]',
+              liked && 'text-[#ff2449] font-bold',
             )}
+            title="Curtir"
           >
-            <Heart className={cn('h-5 w-5', liked && 'fill-current')} />
-            {post.likes_count || 0}
+            <Heart
+              className={cn(
+                'h-5 w-5 stroke-[1.8] transition group-hover:scale-110',
+                liked ? 'fill-[#ff2449] stroke-[#ff2449]' : 'stroke-zinc-700',
+              )}
+            />
+            <span className="tabular-nums">{likesCount}</span>
           </button>
+
+          {/* Comentar / Balão */}
           <button
+            type="button"
             onClick={() => setCommentsOpen(true)}
-            className="flex items-center gap-1.5 rounded-full px-1 py-1 text-xs hover:text-[#4d0cff]"
+            className="group flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition hover:text-[#4d0cff]"
+            title="Comentários"
           >
-            <MessageCircle className="h-5 w-5" />
-            {post.comments_count || 0}
+            <MessageCircle className="h-5 w-5 stroke-[1.8] stroke-zinc-700 transition group-hover:scale-110 group-hover:stroke-[#4d0cff]" />
+            <span className="tabular-nums">{post.comments_count || 0}</span>
           </button>
+
+          {/* Salvar / Bookmark com contagem real */}
           <button
+            type="button"
+            onClick={handleToggleSave}
+            disabled={saveLoading}
+            className={cn(
+              'group flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition hover:text-[#4d0cff]',
+              saved && 'text-[#4d0cff] font-bold',
+            )}
+            title={saved ? 'Remover dos salvos' : 'Salvar post'}
+          >
+            <Bookmark
+              className={cn(
+                'h-5 w-5 stroke-[1.8] transition group-hover:scale-110',
+                saved ? 'fill-[#4d0cff] stroke-[#4d0cff]' : 'stroke-zinc-700',
+              )}
+            />
+            <span className="tabular-nums">{savesCount}</span>
+          </button>
+
+          {/* Compartilhar / Seta para fora (Send / Arrow-up estilo Club) */}
+          <button
+            type="button"
             onClick={share}
-            className="flex items-center gap-1.5 rounded-full px-1 py-1 text-xs hover:text-[#4d0cff]"
-            title="Compartilhar"
+            className="group flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition hover:text-[#4d0cff]"
+            title="Compartilhar publicação"
           >
-            <Share2 className="h-5 w-5" />
-            {post.shares_count || 0}
-          </button>
-          <button
-            onClick={() => {
-              if (!user) {
-                openAuth('login')
-                return
-              }
-              // Abre modal de repost acionando o PostMenu correspondente
-              const target = document.querySelector<HTMLButtonElement>(
-                `[aria-label="Opções da publicação"]`,
-              )
-              target?.click()
-            }}
-            className="flex items-center gap-1.5 rounded-full px-1 py-1 text-xs hover:text-[#4d0cff]"
-            title="Repostar no seu perfil"
-          >
-            <Repeat2 className="h-5 w-5" />
-            {post.reposts_count || 0}
-          </button>
-          <TipButton post={post} compact />
-          <button className="rounded-full p-1 hover:text-[#4d0cff]">
-            <Bookmark className="h-5 w-5" />
+            <Send className="h-5 w-5 -rotate-45 stroke-[1.8] stroke-zinc-700 transition group-hover:scale-110 group-hover:stroke-[#4d0cff]" />
           </button>
         </footer>
       </div>
+
       <CommentsDialog
         post={post}
         open={commentsOpen}
@@ -605,18 +704,21 @@ export default function PostCard({
           })
         }
       />
+
       <ShareDialog
         post={post}
         open={shareOpen}
         onOpenChange={setShareOpen}
         onShared={(count) => onMetricsChange?.(post.id, { shares_count: count })}
       />
+
       <BundleCheckoutDialog
         bundle={selectedBundle}
         open={bundleCheckoutOpen}
         onOpenChange={setBundleCheckoutOpen}
         onPurchased={() => setPurchased(true)}
       />
+
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="sm:max-w-[400px]">
           <DialogHeader>
@@ -684,7 +786,7 @@ export default function PostCard({
               <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
               <p className="text-sm font-black">Post desbloqueado!</p>
               <p className="text-xs leading-5 text-zinc-500">
-                Compra simulada registrada — agora você pode ler o conteúdo completo.
+                Compra simulada registrada — agora você pode ver o conteúdo completo.
               </p>
               <Button
                 onClick={() => setCheckoutOpen(false)}
