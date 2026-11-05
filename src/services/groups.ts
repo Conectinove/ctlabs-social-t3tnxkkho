@@ -130,3 +130,42 @@ export const sendGroupMessage = async (groupId: string, text: string): Promise<G
 
   return message
 }
+
+/** Fixar / desafixar mensagem no chat do grupo (dono ou moderador) */
+export const pinGroupMessage = async (
+  groupId: string,
+  messageId: string | null,
+): Promise<Group> => {
+  return await pb
+    .collection('groups')
+    .update<Group>(
+      groupId,
+      { pinned_message: messageId },
+      { expand: 'owner,pinned_message,pinned_message.sender' },
+    )
+}
+
+/** Atribuir ou remover cargo de moderador (somente dono) */
+export const toggleGroupModerator = async (groupId: string, memberId: string): Promise<Group> => {
+  const group = await pb.collection('groups').getOne<Group>(groupId)
+  const currentMods = Array.isArray(group.moderators) ? [...group.moderators] : []
+  const isMod = currentMods.includes(memberId)
+  const newMods = isMod ? currentMods.filter((id) => id !== memberId) : [...currentMods, memberId]
+
+  return await pb
+    .collection('groups')
+    .update<Group>(groupId, { moderators: newMods }, { expand: 'owner' })
+}
+
+/** Deletar mensagem do grupo (autor, dono do grupo ou moderador) */
+export const deleteGroupMessage = async (groupId: string, messageId: string): Promise<void> => {
+  // Se era a mensagem fixada, desfixar primeiro
+  const group = await pb.collection('groups').getOne<Group>(groupId)
+  if (group.pinned_message === messageId) {
+    await pb
+      .collection('groups')
+      .update(groupId, { pinned_message: null })
+      .catch(() => {})
+  }
+  await pb.collection('group_messages').delete(messageId)
+}

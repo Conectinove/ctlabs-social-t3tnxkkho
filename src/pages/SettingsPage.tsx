@@ -1,330 +1,1243 @@
-import { useEffect, useRef, useState } from 'react'
-import { Camera, Loader2, LockKeyhole, LogOut, Radio, Save, Settings } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import SubscriptionSection from '@/components/SubscriptionSection'
-import BlockedUsersSection from '@/components/BlockedUsersSection'
-import PageHeader from '@/components/PageHeader'
-import EmptyState from '@/components/EmptyState'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
-import { Switch } from '@/components/ui/switch'
+  User as UserIcon,
+  Sparkles,
+  CreditCard,
+  Receipt,
+  Crown,
+  Bookmark,
+  EyeOff,
+  Bell,
+  Languages,
+  Moon,
+  Coins,
+  Shield,
+  HelpCircle,
+  MessageSquare,
+  LogOut,
+  ChevronRight,
+  QrCode,
+  Smartphone,
+  ExternalLink,
+  Flame,
+  Award,
+  Loader2,
+  CheckCircle2,
+  Trash2,
+  Send,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
+import { useTheme } from '@/contexts/ThemeContext'
 import { useToast } from '@/hooks/use-toast'
-import { STREAM_PLATFORMS } from '@/lib/streaming'
-import { updateProfile } from '@/services/users'
-import { avatarUrl, bannerUrl } from '@/lib/media'
+import pb from '@/lib/pocketbase/client'
+import { formatBRL, getCustomTipPresetsCents, saveCustomTipPresetsCents } from '@/lib/monetization'
+import { getUserTransactions, getClubCashBalance, UserTransaction } from '@/services/transactions'
+import {
+  getSavedPosts,
+  unsavePost,
+  getHiddenPosts,
+  unhidePost,
+  createSupportTicket,
+  getMySupportTickets,
+} from '@/services/preferences'
+import { Post, SupportTicket } from '@/types'
+import SubscriptionSection from '@/components/SubscriptionSection'
+import BlockedUsersSection from '@/components/BlockedUsersSection'
+import PostCard from '@/components/PostCard'
+import { Switch } from '@/components/ui/switch'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Badge } from '@/components/ui/badge'
 
 export default function SettingsPage() {
-  const { user, refreshUser, logout } = useAuth()
+  const { user, logout } = useAuth()
   const { openAuth } = useAuthDialog()
+  const { isDark, toggleTheme } = useTheme()
   const { toast } = useToast()
-  const [name, setName] = useState('')
-  const [username, setUsername] = useState('')
-  const [bio, setBio] = useState('')
-  const [avatar, setAvatar] = useState<File | null>(null)
-  const [banner, setBanner] = useState<File | null>(null)
-  const [oldPassword, setOldPassword] = useState('')
-  const [password, setPassword] = useState('')
-  const [emailNotifications, setEmailNotifications] = useState(true)
-  const [online, setOnline] = useState(true)
-  const [privateProfile, setPrivateProfile] = useState(false)
-  const [streamPlatform, setStreamPlatform] = useState('')
-  const [streamUrl, setStreamUrl] = useState('')
-  const [streamTitle, setStreamTitle] = useState('')
-  const [isLive, setIsLive] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const avatarRef = useRef<HTMLInputElement>(null)
-  const bannerRef = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
 
+  // Saldo ClubCash simulado e conquistas
+  const [clubCash, setClubCash] = useState<number>(0)
+  const [loadingCash, setLoadingCash] = useState(false)
+
+  // Modais abertos
+  const [activeModal, setActiveModal] = useState<
+    | null
+    | 'account'
+    | 'creator'
+    | 'payment_methods'
+    | 'transactions'
+    | 'subscriptions'
+    | 'saved_posts'
+    | 'hidden_posts'
+    | 'notifications'
+    | 'language'
+    | 'custom_tips'
+    | 'privacy'
+    | 'about'
+    | 'support'
+    | 'pwa'
+  >(null)
+
+  // Estado para transações
+  const [transactions, setTransactions] = useState<UserTransaction[]>([])
+  const [loadingTx, setLoadingTx] = useState(false)
+
+  // Estado para posts salvos
+  const [savedPosts, setSavedPosts] = useState<Post[]>([])
+  const [loadingSaved, setLoadingSaved] = useState(false)
+
+  // Estado para posts ocultos
+  const [hiddenPosts, setHiddenPosts] = useState<Post[]>([])
+  const [loadingHidden, setLoadingHidden] = useState(false)
+
+  // Estado para valores de gorjeta personalizados
+  const [tipPresetsInput, setTipPresetsInput] = useState<[string, string, string]>([
+    '5,00',
+    '10,00',
+    '25,00',
+  ])
+
+  // Estado para suporte
+  const [supportSubject, setSupportSubject] = useState('')
+  const [supportMessage, setSupportMessage] = useState('')
+  const [sendingSupport, setSendingSupport] = useState(false)
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([])
+
+  // Estado para conta / perfil
+  const [profileName, setProfileName] = useState(user?.name || '')
+  const [profileBio, setProfileBio] = useState(user?.bio || '')
+  const [savingProfile, setSavingProfile] = useState(false)
+
+  // Carregar saldo ClubCash
+  useEffect(() => {
+    if (user?.id) {
+      setLoadingCash(true)
+      getClubCashBalance(user.id)
+        .then(setClubCash)
+        .catch(() => setClubCash(0))
+        .finally(() => setLoadingCash(false))
+    }
+  }, [user?.id])
+
+  // Inicializar inputs de gorjeta com os valores salvos
+  useEffect(() => {
+    const presets = getCustomTipPresetsCents()
+    if (presets.length === 3) {
+      setTipPresetsInput([
+        (presets[0] / 100).toFixed(2).replace('.', ','),
+        (presets[1] / 100).toFixed(2).replace('.', ','),
+        (presets[2] / 100).toFixed(2).replace('.', ','),
+      ])
+    }
+  }, [])
+
+  // Atualizar inputs de conta
   useEffect(() => {
     if (user) {
-      setName(user.name || '')
-      setUsername(user.username || '')
-      setBio(user.bio || '')
-      setEmailNotifications(user.email_notifications ?? true)
-      setOnline(user.show_online_status ?? true)
-      setPrivateProfile(user.private_profile ?? false)
-      setStreamPlatform(user.stream_platform || '')
-      setStreamUrl(user.stream_url || '')
-      setStreamTitle(user.stream_title || '')
-      setIsLive(user.is_live ?? false)
+      setProfileName(user.name || '')
+      setProfileBio(user.bio || '')
     }
   }, [user])
-  if (!user)
-    return (
-      <div className="mx-auto min-h-screen w-full max-w-[760px] border-x">
-        <PageHeader title="Configurações" />
-        <EmptyState
-          icon={Settings}
-          title="Configure sua experiência"
-          description="Entre para editar seu perfil, senha e preferências."
-          action={
-            <Button onClick={() => openAuth('login')} className="rounded-full bg-[#4d0cff]">
-              Entrar
-            </Button>
-          }
-        />
-      </div>
-    )
 
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault()
-    setLoading(true)
-    try {
-      await updateProfile({
-        name,
-        username,
-        bio,
-        avatar,
-        banner,
-        oldPassword,
-        password,
-        email_notifications: emailNotifications,
-        show_online_status: online,
-        private_profile: privateProfile,
-        stream_platform: isLive ? streamPlatform : streamPlatform || user.stream_platform || '',
-        stream_url: streamUrl,
-        stream_title: streamTitle,
-        is_live: isLive,
-        stream_started:
-          isLive && !user.is_live ? new Date().toISOString() : isLive ? user.stream_started : '',
-      })
-      await refreshUser()
-      setOldPassword('')
-      setPassword('')
-      setAvatar(null)
-      setBanner(null)
-      toast({ title: 'Configurações salvas!' })
-    } catch (error) {
-      toast({
-        title: 'Não foi possível salvar',
-        description: error instanceof Error ? error.message : '',
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
+  // Abertura de modais e carregamento sob demanda
+  const openTransactions = async () => {
+    setActiveModal('transactions')
+    if (user?.id) {
+      setLoadingTx(true)
+      try {
+        const txs = await getUserTransactions(user.id)
+        setTransactions(txs)
+      } finally {
+        setLoadingTx(false)
+      }
     }
   }
+
+  const openSavedPosts = async () => {
+    setActiveModal('saved_posts')
+    if (user?.id) {
+      setLoadingSaved(true)
+      try {
+        const posts = await getSavedPosts()
+        setSavedPosts(posts)
+      } finally {
+        setLoadingSaved(false)
+      }
+    }
+  }
+
+  const openHiddenPosts = async () => {
+    setActiveModal('hidden_posts')
+    if (user?.id) {
+      setLoadingHidden(true)
+      try {
+        const posts = await getHiddenPosts()
+        setHiddenPosts(posts)
+      } finally {
+        setLoadingHidden(false)
+      }
+    }
+  }
+
+  const openSupport = async () => {
+    setActiveModal('support')
+    if (user?.id) {
+      const tickets = await getMySupportTickets()
+      setSupportTickets(tickets)
+    }
+  }
+
+  const handleSaveTipPresets = () => {
+    const parse = (str: string) => {
+      const val = parseFloat(str.replace(',', '.'))
+      return isNaN(val) || val <= 0 ? 500 : Math.round(val * 100)
+    }
+    const val1 = parse(tipPresetsInput[0])
+    const val2 = parse(tipPresetsInput[1])
+    const val3 = parse(tipPresetsInput[2])
+    saveCustomTipPresetsCents([val1, val2, val3])
+    toast({
+      title: 'Valores salvos!',
+      description: `Padrões atualizados para ${formatBRL(val1)}, ${formatBRL(val2)} e ${formatBRL(val3)}.`,
+    })
+    setActiveModal(null)
+  }
+
+  const handleSaveProfile = async () => {
+    if (!user?.id) return
+    setSavingProfile(true)
+    try {
+      await pb.collection('users').update(user.id, {
+        name: profileName,
+        bio: profileBio,
+      })
+      toast({ title: 'Perfil atualizado com sucesso!' })
+      setActiveModal(null)
+    } catch {
+      toast({ title: 'Erro ao salvar perfil', variant: 'destructive' })
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  const handleSendSupport = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!supportSubject.trim() || !supportMessage.trim()) {
+      toast({ title: 'Preencha assunto e mensagem', variant: 'destructive' })
+      return
+    }
+    setSendingSupport(true)
+    try {
+      const created = await createSupportTicket(supportSubject.trim(), supportMessage.trim())
+      setSupportTickets((prev) => [created, ...prev])
+      setSupportSubject('')
+      setSupportMessage('')
+      toast({
+        title: 'Mensagem enviada ao suporte!',
+        description: 'Nosso time responderá em breve.',
+      })
+    } catch {
+      toast({ title: 'Erro ao enviar ticket', variant: 'destructive' })
+    } finally {
+      setSendingSupport(false)
+    }
+  }
+
+  const handleBecomeCreator = async () => {
+    if (!user?.id) {
+      openAuth('login')
+      return
+    }
+    try {
+      await pb.collection('users').update(user.id, { is_creator: true })
+      toast({
+        title: 'Parabéns! Você agora é um Criador Ctlabs 🎉',
+        description: 'Seu Painel do Criador foi ativado. Redirecionando...',
+      })
+      setActiveModal(null)
+      navigate(`/perfil/${user.id}?tab=criador`)
+    } catch {
+      toast({ title: 'Erro ao ativar perfil de criador', variant: 'destructive' })
+    }
+  }
+
+  const handleUnsave = async (postId: string) => {
+    try {
+      await unsavePost(postId)
+      setSavedPosts((prev) => prev.filter((p) => p.id !== postId))
+      toast({ title: 'Post removido dos salvos' })
+    } catch {
+      toast({ title: 'Erro ao remover post', variant: 'destructive' })
+    }
+  }
+
+  const handleUnhide = async (postId: string) => {
+    try {
+      await unhidePost(postId)
+      setHiddenPosts((prev) => prev.filter((p) => p.id !== postId))
+      toast({ title: 'Post restaurado ao seu perfil' })
+    } catch {
+      toast({ title: 'Erro ao restaurar post', variant: 'destructive' })
+    }
+  }
+
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200">
-      <PageHeader title="Configurações" subtitle="Perfil, segurança e preferências" />
-      <form onSubmit={save} className="pb-16">
-        <section className="border-b">
-          <div className="relative h-40 bg-zinc-100">
-            <img
-              src={banner ? URL.createObjectURL(banner) : bannerUrl(user)}
-              alt="Banner"
-              className="h-full w-full object-cover"
-            />
-            <input
-              ref={bannerRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => setBanner(e.target.files?.[0] || null)}
-            />
-            <button
-              type="button"
-              onClick={() => bannerRef.current?.click()}
-              className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-black/65 px-3 py-2 text-xs font-bold text-white"
-            >
-              <Camera className="h-4 w-4" />
-              Alterar banner
-            </button>
-            <div className="absolute -bottom-12 left-6 h-24 w-24 rounded-full border-4 border-white bg-white">
-              <img
-                src={avatar ? URL.createObjectURL(avatar) : avatarUrl(user)}
-                alt="Foto"
-                className="h-full w-full rounded-full object-cover"
-              />
-              <input
-                ref={avatarRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => setAvatar(e.target.files?.[0] || null)}
-              />
-              <button
-                type="button"
-                onClick={() => avatarRef.current?.click()}
-                className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full bg-[#4d0cff] text-white"
-              >
-                <Camera className="h-4 w-4" />
-              </button>
+    <div className="mx-auto max-w-2xl px-4 py-6">
+      {/* Topo do print: Card de Saldo ClubCash + Conquistas */}
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* Card Saldo ClubCash */}
+        <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#4d0cff]/10 text-[#4d0cff]">
+              <Coins className="h-6 w-6" />
             </div>
-          </div>
-          <div className="px-6 pb-6 pt-16">
-            <h2 className="text-base font-black">Informações do perfil</h2>
-            <p className="text-xs text-zinc-500">Estas informações aparecem publicamente.</p>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Nome</Label>
-                <Input value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label>Nome de usuário</Label>
-                <Input value={username} onChange={(e) => setUsername(e.target.value)} />
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label>Bio</Label>
-                <Textarea value={bio} onChange={(e) => setBio(e.target.value)} maxLength={300} />
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label>E-mail</Label>
-                <Input value={user.email} disabled />
-              </div>
-            </div>
-          </div>
-        </section>
-        <section className="border-b p-6">
-          <h2 className="flex items-center gap-2 text-base font-black">
-            <LockKeyhole className="h-4 w-4" />
-            Alterar senha
-          </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Senha atual</Label>
-              <Input
-                type="password"
-                value={oldPassword}
-                onChange={(e) => setOldPassword(e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Nova senha</Label>
-              <Input
-                type="password"
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-          </div>
-        </section>
-        <section className="border-b p-6">
-          <h2 className="flex items-center gap-2 text-base font-black">
-            <Radio className="h-4 w-4 text-[#ff2449]" />
-            Transmissão ao vivo
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500">
-            Configure o canal onde você transmite. Quando marcar “estou ao vivo”, você aparece na
-            lateral “Ao Vivo Agora”.
-          </p>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label>Plataforma</Label>
-              <Select value={streamPlatform} onValueChange={setStreamPlatform}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Escolher plataforma" />
-                </SelectTrigger>
-                <SelectContent>
-                  {STREAM_PLATFORMS.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Canal / URL da live</Label>
-              <Input
-                value={streamUrl}
-                onChange={(e) => setStreamUrl(e.target.value)}
-                placeholder="ex.: twitch.tv/seucanal"
-              />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Título da live</Label>
-              <Input
-                value={streamTitle}
-                onChange={(e) => setStreamTitle(e.target.value)}
-                placeholder="ex.: Gameplay + conversa"
-                maxLength={120}
-              />
-            </div>
-          </div>
-          <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 p-4">
             <div>
-              <p className="text-sm font-bold">Estou ao vivo agora</p>
-              <p className="text-xs text-zinc-500">
-                Aparece na lateral “Ao Vivo Agora” até você desmarcar.
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Meu Saldo ClubCash
               </p>
-            </div>
-            <Switch checked={isLive} onCheckedChange={setIsLive} />
-          </div>
-        </section>
-        <SubscriptionSection />
-        <BlockedUsersSection />
-        <section className="border-b p-6">
-          <h2 className="text-base font-black">Preferências</h2>
-          <div className="mt-3 divide-y">
-            {[
-              [
-                emailNotifications,
-                setEmailNotifications,
-                'Notificações por e-mail',
-                'Receber novidades e atividades importantes',
-              ],
-              [
-                online,
-                setOnline,
-                'Mostrar status online',
-                'Permitir que outros vejam quando você está ativo',
-              ],
-              [
-                privateProfile,
-                setPrivateProfile,
-                'Perfil privado',
-                'Aprovar novos seguidores manualmente',
-              ],
-            ].map(([value, setter, title, description]) => (
-              <div key={title as string} className="flex items-center justify-between gap-4 py-4">
-                <div>
-                  <p className="text-sm font-bold">{title as string}</p>
-                  <p className="text-xs text-zinc-500">{description as string}</p>
-                </div>
-                <Switch
-                  checked={value as boolean}
-                  onCheckedChange={setter as (value: boolean) => void}
-                />
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-2xl font-black text-foreground">
+                  {loadingCash ? '…' : clubCash}
+                </span>
+                <span className="text-xs font-semibold text-muted-foreground">ClubCash</span>
               </div>
-            ))}
+            </div>
           </div>
-        </section>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-6">
           <Button
-            type="button"
+            size="sm"
             variant="outline"
-            onClick={logout}
-            className="rounded-full text-red-500"
+            onClick={openTransactions}
+            className="rounded-full text-xs font-bold"
           >
-            <LogOut className="mr-2 h-4 w-4" />
-            Sair da conta
-          </Button>
-          <Button
-            type="submit"
-            disabled={loading}
-            className="rounded-full bg-[#4d0cff] px-6 font-bold"
-          >
-            {loading ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="mr-2 h-4 w-4" />
-            )}
-            Salvar alterações
+            Extrato
           </Button>
         </div>
-      </form>
+
+        {/* Card Conquistas */}
+        <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-4 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-amber-500/10 text-amber-500">
+              <Award className="h-6 w-6" />
+            </div>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Conquistas
+              </p>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                  <Flame className="h-3 w-3 fill-amber-500 text-amber-500" />
+                  1/7 Dias
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+                  <Sparkles className="h-3 w-3 text-violet-500" />
+                  0/8 Figurinhas
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Lista de Configurações organizada em seções com títulos em maiúsculas pequenas */}
+      <div className="space-y-6">
+        {/* SEÇÃO 1: CONTA */}
+        <div className="space-y-1">
+          <h2 className="px-3 text-xs font-black uppercase tracking-wider text-muted-foreground">
+            Conta
+          </h2>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
+            <button
+              onClick={() => setActiveModal('account')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <UserIcon className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">
+                  Gerenciamento de Conta
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={() => setActiveModal('creator')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Sparkles className="h-5 w-5 text-[#4d0cff]" />
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">Torne-se um criador</span>
+                  {user?.is_creator && (
+                    <Badge
+                      variant="secondary"
+                      className="text-[10px] bg-violet-100 text-[#4d0cff] dark:bg-violet-950"
+                    >
+                      Ativo
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        </div>
+
+        {/* SEÇÃO 2: PAGAMENTO */}
+        <div className="space-y-1">
+          <h2 className="px-3 text-xs font-black uppercase tracking-wider text-muted-foreground">
+            Pagamento
+          </h2>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
+            <button
+              onClick={() => setActiveModal('payment_methods')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <CreditCard className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">Métodos de Pagamento</span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={openTransactions}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Receipt className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">
+                  Histórico de Transações
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={() => setActiveModal('subscriptions')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Crown className="h-5 w-5 text-amber-500" />
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">Assinaturas</span>
+                  {user?.is_premium && (
+                    <Badge className="bg-amber-500 text-[10px] text-white">Premium</Badge>
+                  )}
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        </div>
+
+        {/* SEÇÃO 3: CONTEÚDO */}
+        <div className="space-y-1">
+          <h2 className="px-3 text-xs font-black uppercase tracking-wider text-muted-foreground">
+            Conteúdo
+          </h2>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
+            <button
+              onClick={openSavedPosts}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Bookmark className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">Posts Salvos</span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={openHiddenPosts}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <EyeOff className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">Oculto do Perfil</span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        </div>
+
+        {/* SEÇÃO 4: PERSONALIZAÇÃO (exatamente como no print) */}
+        <div className="space-y-1">
+          <h2 className="px-3 text-xs font-black uppercase tracking-wider text-muted-foreground">
+            Personalização
+          </h2>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
+            <button
+              onClick={() => setActiveModal('notifications')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Bell className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">Notificações</span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={() => setActiveModal('language')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Languages className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">Idioma</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span>Português (BR)</span>
+                <ChevronRight className="h-4 w-4" />
+              </div>
+            </button>
+
+            {/* Modo noturno com toggle funcional */}
+            <div className="flex items-center justify-between px-4 py-3.5">
+              <div className="flex items-center gap-3">
+                <Moon className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">Modo noturno</span>
+              </div>
+              <Switch
+                checked={isDark}
+                onCheckedChange={toggleTheme}
+                aria-label="Alternar modo noturno"
+              />
+            </div>
+
+            <button
+              onClick={() => setActiveModal('custom_tips')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Coins className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">
+                  Valores de Gorjeta Personalizados
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        </div>
+
+        {/* SEÇÃO 5: PRIVACIDADE E SEGURANÇA */}
+        <div className="space-y-1">
+          <h2 className="px-3 text-xs font-black uppercase tracking-wider text-muted-foreground">
+            Privacidade e Segurança
+          </h2>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
+            <button
+              onClick={() => setActiveModal('privacy')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Shield className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">Privacidade</span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        </div>
+
+        {/* SEÇÃO 6: SUPORTE */}
+        <div className="space-y-1">
+          <h2 className="px-3 text-xs font-black uppercase tracking-wider text-muted-foreground">
+            Suporte
+          </h2>
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
+            <button
+              onClick={() => setActiveModal('about')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <HelpCircle className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">Saiba Mais</span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={openSupport}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <MessageSquare className="h-5 w-5 text-muted-foreground" />
+                <span className="text-sm font-semibold text-foreground">
+                  Conversar com o Suporte
+                </span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+          </div>
+        </div>
+
+        {/* Card Destacado: Baixar o Ctlabs (fiel ao print) */}
+        <div
+          onClick={() => setActiveModal('pwa')}
+          className="cursor-pointer rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-[#4d0cff]/40"
+        >
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="text-base font-black text-foreground">Baixar o Ctlabs</h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Tenha a experiência completa no seu celular instalando como App.
+              </p>
+              <div className="mt-3 flex items-center gap-3 text-xs font-bold text-muted-foreground">
+                <span className="flex items-center gap-1">
+                  <Smartphone className="h-3.5 w-3.5" /> iOS &amp; Android
+                </span>
+                <span>·</span>
+                <span className="text-[#4d0cff]">Toque para ver como</span>
+              </div>
+            </div>
+            <div className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-muted">
+              <QrCode className="h-10 w-10 text-foreground" />
+            </div>
+          </div>
+        </div>
+
+        {/* Botão Sair em cápsula (estilo do print) */}
+        {user ? (
+          <Button
+            variant="outline"
+            onClick={logout}
+            className="w-full rounded-full border-border py-6 text-sm font-bold text-foreground hover:bg-destructive/10 hover:text-destructive"
+          >
+            <LogOut className="mr-2 h-4 w-4" />
+            Sair
+          </Button>
+        ) : (
+          <Button
+            onClick={() => openAuth('login')}
+            className="w-full rounded-full bg-[#4d0cff] py-6 text-sm font-bold text-white hover:bg-[#3d00dc]"
+          >
+            Entrar ou Criar Conta
+          </Button>
+        )}
+
+        {/* Rodapé com links */}
+        <p className="text-center text-xs text-muted-foreground">
+          <button
+            onClick={() => setActiveModal('about')}
+            className="hover:underline hover:text-foreground"
+          >
+            Termos de Serviço
+          </button>
+          {' · '}
+          <button
+            onClick={() => setActiveModal('privacy')}
+            className="hover:underline hover:text-foreground"
+          >
+            Política de Privacidade
+          </button>
+        </p>
+      </div>
+
+      {/* ================= MODAIS ================= */}
+
+      {/* Modal 1: Gerenciamento de Conta */}
+      <Dialog open={activeModal === 'account'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Gerenciamento de Conta</DialogTitle>
+            <DialogDescription>Atualize as informações públicas da sua conta.</DialogDescription>
+          </DialogHeader>
+          {user ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-muted-foreground">Nome de exibição</label>
+                <Input value={profileName} onChange={(e) => setProfileName(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-muted-foreground">Biografia</label>
+                <Textarea
+                  value={profileBio}
+                  onChange={(e) => setProfileBio(e.target.value)}
+                  rows={3}
+                />
+              </div>
+              <div className="rounded-xl bg-muted p-3 text-xs text-muted-foreground">
+                <p>
+                  <strong>Nome de usuário:</strong> @{user.username}
+                </p>
+                <p>
+                  <strong>Email:</strong> {user.email}
+                </p>
+              </div>
+              <Button
+                onClick={handleSaveProfile}
+                disabled={savingProfile}
+                className="w-full rounded-full bg-[#4d0cff] text-white hover:bg-[#3d00dc]"
+              >
+                {savingProfile ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Salvar Alterações'}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Faça login para gerenciar sua conta.</p>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 2: Torne-se um criador */}
+      <Dialog open={activeModal === 'creator'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-[#4d0cff]" />
+              Torne-se um Criador Ctlabs
+            </DialogTitle>
+            <DialogDescription>
+              Monetize seu conteúdo simulado com posts exclusivos, combos pagos e gorjetas da
+              comunidade.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <p>Como criador Ctlabs você ganha:</p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li>Painel exclusivo com métricas de receita simulada</li>
+                <li>Habilidade de publicar posts pagos e conteúdos exclusivos</li>
+                <li>Receber gorjetas diretas dos seus seguidores</li>
+                <li>Criar pacotes com múltiplos posts em desconto</li>
+              </ul>
+            </div>
+            <div className="rounded-xl border border-border bg-muted/50 p-3 text-xs text-muted-foreground">
+              ⚠️ <em>Nota importante:</em> Todos os ganhos e transações no Ctlabs são simulados para
+              demonstração de produto — sem intermediação bancária real.
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setActiveModal(null)}
+                className="flex-1 rounded-full"
+              >
+                Cancelar
+              </Button>
+              <Button
+                onClick={handleBecomeCreator}
+                className="flex-1 rounded-full bg-[#4d0cff] text-white hover:bg-[#3d00dc]"
+              >
+                {user?.is_creator ? 'Acessar Painel' : 'Ativar Modo Criador'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 3: Métodos de Pagamento */}
+      <Dialog
+        open={activeModal === 'payment_methods'}
+        onOpenChange={(o) => !o && setActiveModal(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-muted-foreground" />
+              Métodos de Pagamento
+            </DialogTitle>
+            <DialogDescription>
+              Ambiente de pagamentos simulados do Ctlabs Social.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-dashed border-border p-4 text-center">
+              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-full bg-muted">
+                <CreditCard className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <p className="text-sm font-bold text-foreground">Cartão Simulado Ativo</p>
+              <p className="text-xs text-muted-foreground">
+                •••• •••• •••• 4242 (Ambiente Sandbox)
+              </p>
+            </div>
+            <div className="rounded-xl bg-muted p-3 text-xs text-muted-foreground leading-relaxed">
+              💡 <strong>Como funciona:</strong> Nesta versão não há cobrança em dinheiro real.
+              Qualquer número de cartão aceito no checkout de posts ou gorjetas simula a transação e
+              alimenta seu extrato e saldo ClubCash.
+            </div>
+            <Button
+              onClick={() => setActiveModal(null)}
+              className="w-full rounded-full bg-[#4d0cff] text-white hover:bg-[#3d00dc]"
+            >
+              Entendido
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 4: Histórico de Transações */}
+      <Dialog
+        open={activeModal === 'transactions'}
+        onOpenChange={(o) => !o && setActiveModal(null)}
+      >
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Receipt className="h-5 w-5 text-[#4d0cff]" />
+              Histórico de Transações
+            </DialogTitle>
+            <DialogDescription>
+              Registro de todas as gorjetas enviadas/recebidas e compras simuladas.
+            </DialogDescription>
+          </DialogHeader>
+          {loadingTx ? (
+            <div className="py-8 text-center">
+              <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#4d0cff]" />
+              <p className="mt-2 text-xs text-muted-foreground">Carregando transações...</p>
+            </div>
+          ) : transactions.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Nenhuma transação registrada ainda.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {transactions.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between rounded-xl border border-border p-3 transition hover:bg-muted/40"
+                >
+                  <div>
+                    <p className="text-sm font-bold text-foreground">{tx.title}</p>
+                    <p className="text-xs text-muted-foreground">{tx.description}</p>
+                    <span className="text-[10px] text-muted-foreground">
+                      {new Date(tx.created).toLocaleDateString('pt-BR', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                  <span
+                    className={`text-sm font-black ${
+                      tx.isPositive ? 'text-emerald-600' : 'text-zinc-600 dark:text-zinc-400'
+                    }`}
+                  >
+                    {tx.isPositive ? '+' : '-'} {formatBRL(tx.amountCents)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 5: Assinaturas */}
+      <Dialog
+        open={activeModal === 'subscriptions'}
+        onOpenChange={(o) => !o && setActiveModal(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Crown className="h-5 w-5 text-amber-500" />
+              Assinaturas
+            </DialogTitle>
+            <DialogDescription>Gerencie sua assinatura do Ctlabs Premium.</DialogDescription>
+          </DialogHeader>
+          <SubscriptionSection />
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 6: Posts Salvos */}
+      <Dialog open={activeModal === 'saved_posts'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Bookmark className="h-5 w-5 text-[#4d0cff]" />
+              Posts Salvos
+            </DialogTitle>
+            <DialogDescription>Publicações que você guardou para ler mais tarde.</DialogDescription>
+          </DialogHeader>
+          {loadingSaved ? (
+            <div className="py-8 text-center">
+              <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#4d0cff]" />
+            </div>
+          ) : savedPosts.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Você ainda não salvou nenhum post. No menu (⋯) de qualquer post, clique em "Salvar
+              post".
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {savedPosts.map((post) => (
+                <div key={post.id} className="relative rounded-2xl border border-border p-2">
+                  <div className="absolute top-3 right-3 z-10">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleUnsave(post.id)}
+                      className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                      title="Remover dos salvos"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <PostCard post={post} />
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 7: Oculto do Perfil */}
+      <Dialog
+        open={activeModal === 'hidden_posts'}
+        onOpenChange={(o) => !o && setActiveModal(null)}
+      >
+        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <EyeOff className="h-5 w-5 text-muted-foreground" />
+              Oculto do Perfil
+            </DialogTitle>
+            <DialogDescription>
+              Posts que você optou por esconder da sua visualização.
+            </DialogDescription>
+          </DialogHeader>
+          {loadingHidden ? (
+            <div className="py-8 text-center">
+              <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#4d0cff]" />
+            </div>
+          ) : hiddenPosts.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Nenhum post ocultado.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {hiddenPosts.map((post) => (
+                <div
+                  key={post.id}
+                  className="flex items-center justify-between rounded-xl border border-border p-3"
+                >
+                  <div className="max-w-[70%]">
+                    <p className="text-xs font-bold text-muted-foreground">
+                      @{post.expand?.author?.username || 'autor'}
+                    </p>
+                    <p className="truncate text-sm text-foreground">
+                      {post.title || post.content || 'Publicação'}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleUnhide(post.id)}
+                    className="rounded-full text-xs"
+                  >
+                    Desocultar
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 8: Notificações */}
+      <Dialog
+        open={activeModal === 'notifications'}
+        onOpenChange={(o) => !o && setActiveModal(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Bell className="h-5 w-5 text-muted-foreground" />
+              Preferências de Notificações
+            </DialogTitle>
+            <DialogDescription>
+              Escolha quais alertas você deseja receber em tempo real.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between py-2 border-b border-border">
+              <div>
+                <p className="text-sm font-semibold">Novas mensagens diretas</p>
+                <p className="text-xs text-muted-foreground">Notificações no chat</p>
+              </div>
+              <Switch defaultChecked />
+            </div>
+            <div className="flex items-center justify-between py-2 border-b border-border">
+              <div>
+                <p className="text-sm font-semibold">Curtidas e comentários</p>
+                <p className="text-xs text-muted-foreground">Interações nos seus posts</p>
+              </div>
+              <Switch defaultChecked />
+            </div>
+            <div className="flex items-center justify-between py-2">
+              <div>
+                <p className="text-sm font-semibold">Novos seguidores e gorjetas</p>
+                <p className="text-xs text-muted-foreground">Alertas do criador</p>
+              </div>
+              <Switch defaultChecked />
+            </div>
+            <Button
+              onClick={() => {
+                toast({ title: 'Preferências salvas' })
+                setActiveModal(null)
+              }}
+              className="mt-4 w-full rounded-full bg-[#4d0cff] text-white hover:bg-[#3d00dc]"
+            >
+              Concluído
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 9: Idioma */}
+      <Dialog open={activeModal === 'language'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Languages className="h-5 w-5 text-muted-foreground" />
+              Idioma / Language
+            </DialogTitle>
+            <DialogDescription>
+              O Ctlabs Social está configurado para Português (Brasil).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <div className="flex items-center justify-between rounded-xl border border-[#4d0cff] bg-violet-50/50 p-3 dark:bg-violet-950/30">
+              <span className="text-sm font-bold text-foreground">Português (Brasil)</span>
+              <CheckCircle2 className="h-5 w-5 text-[#4d0cff]" />
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-border p-3 opacity-60">
+              <span className="text-sm font-semibold text-foreground">English (US)</span>
+              <span className="text-xs text-muted-foreground">Em breve</span>
+            </div>
+            <div className="flex items-center justify-between rounded-xl border border-border p-3 opacity-60">
+              <span className="text-sm font-semibold text-foreground">Español</span>
+              <span className="text-xs text-muted-foreground">Em breve</span>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 10: Valores de Gorjeta Personalizados */}
+      <Dialog open={activeModal === 'custom_tips'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Coins className="h-5 w-5 text-[#4d0cff]" />
+              Valores de Gorjeta Personalizados
+            </DialogTitle>
+            <DialogDescription>
+              Defina os 3 botões de gorjeta rápida que aparecem quando você apoia outros criadores.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-muted-foreground">Botão 1 (R$)</label>
+                <Input
+                  value={tipPresetsInput[0]}
+                  onChange={(e) =>
+                    setTipPresetsInput([e.target.value, tipPresetsInput[1], tipPresetsInput[2]])
+                  }
+                  placeholder="5,00"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-muted-foreground">Botão 2 (R$)</label>
+                <Input
+                  value={tipPresetsInput[1]}
+                  onChange={(e) =>
+                    setTipPresetsInput([tipPresetsInput[0], e.target.value, tipPresetsInput[2]])
+                  }
+                  placeholder="10,00"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-muted-foreground">Botão 3 (R$)</label>
+                <Input
+                  value={tipPresetsInput[2]}
+                  onChange={(e) =>
+                    setTipPresetsInput([tipPresetsInput[0], tipPresetsInput[1], e.target.value])
+                  }
+                  placeholder="25,00"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Valores atuais padrão: R$ 5,00 · R$ 10,00 · R$ 25,00.
+            </p>
+            <Button
+              onClick={handleSaveTipPresets}
+              className="w-full rounded-full bg-[#4d0cff] text-white hover:bg-[#3d00dc]"
+            >
+              Salvar Novos Padrões
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 11: Privacidade e Segurança */}
+      <Dialog open={activeModal === 'privacy'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-muted-foreground" />
+              Privacidade e Segurança
+            </DialogTitle>
+            <DialogDescription>Gerencie quem pode interagir com você no Ctlabs.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-6">
+            <BlockedUsersSection />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 12: Saiba Mais */}
+      <Dialog open={activeModal === 'about'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <HelpCircle className="h-5 w-5 text-muted-foreground" />
+              Sobre o Ctlabs Social
+            </DialogTitle>
+            <DialogDescription>
+              Versão 0.1.0 · Desenvolvido com React + PocketBase
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs text-muted-foreground leading-relaxed">
+            <p>
+              O <strong>Ctlabs Social</strong> é uma rede social completa desenhada para criadores
+              de conteúdo, comunidades e comunidades exclusivas.
+            </p>
+            <p>
+              <strong>Monetização Simulada:</strong> Todas as transações financeiras (gorjetas,
+              posts pagos, assinaturas) são demonstrativas para permitir teste livre de todas as
+              funcionalidades.
+            </p>
+            <p>© {new Date().getFullYear()} Ctlabs. Todos os direitos reservados.</p>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 13: Conversar com o Suporte */}
+      <Dialog open={activeModal === 'support'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-[#4d0cff]" />
+              Conversar com o Suporte
+            </DialogTitle>
+            <DialogDescription>
+              Envie uma dúvida ou problema diretamente para nossa equipe técnica.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleSendSupport} className="space-y-3">
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground">Assunto</label>
+              <Input
+                value={supportSubject}
+                onChange={(e) => setSupportSubject(e.target.value)}
+                placeholder="Ex.: Dúvida sobre o modo criador"
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground">Mensagem</label>
+              <Textarea
+                value={supportMessage}
+                onChange={(e) => setSupportMessage(e.target.value)}
+                placeholder="Descreva o que está acontecendo..."
+                rows={4}
+                required
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={sendingSupport}
+              className="w-full rounded-full bg-[#4d0cff] text-white hover:bg-[#3d00dc]"
+            >
+              {sendingSupport ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <>
+                  <Send className="mr-2 h-4 w-4" /> Enviar Mensagem
+                </>
+              )}
+            </Button>
+          </form>
+
+          {supportTickets.length > 0 && (
+            <div className="mt-4 border-t border-border pt-3">
+              <p className="text-xs font-bold uppercase text-muted-foreground mb-2">
+                Suas mensagens anteriores
+              </p>
+              <div className="space-y-2">
+                {supportTickets.map((t) => (
+                  <div key={t.id} className="rounded-xl border border-border p-2.5 text-xs">
+                    <div className="flex items-center justify-between font-bold">
+                      <span className="text-foreground">{t.subject}</span>
+                      <Badge variant="outline" className="text-[10px]">
+                        {t.status}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-muted-foreground line-clamp-2">{t.message}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 14: Como instalar PWA */}
+      <Dialog open={activeModal === 'pwa'} onOpenChange={(o) => !o && setActiveModal(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Smartphone className="h-5 w-5 text-[#4d0cff]" />
+              Instalar o Ctlabs no Celular
+            </DialogTitle>
+            <DialogDescription>
+              Adicione o Ctlabs à tela inicial do seu aparelho sem precisar de loja.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 text-xs text-muted-foreground">
+            <div className="rounded-xl border border-border p-3">
+              <p className="font-bold text-foreground mb-1">📱 No iPhone (Safari):</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>
+                  Toque no botão de <strong>Compartilhar</strong> (ícone do quadrado com seta).
+                </li>
+                <li>
+                  Role para baixo e selecione <strong>"Adicionar à Tela de Início"</strong>.
+                </li>
+                <li>
+                  Confirme em <strong>"Adicionar"</strong> no canto superior direito.
+                </li>
+              </ol>
+            </div>
+            <div className="rounded-xl border border-border p-3">
+              <p className="font-bold text-foreground mb-1">🤖 No Android (Chrome):</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>
+                  Toque nos <strong>três pontinhos (⋮)</strong> no canto superior direito.
+                </li>
+                <li>
+                  Selecione <strong>"Instalar aplicativo"</strong> ou{' '}
+                  <strong>"Adicionar à tela inicial"</strong>.
+                </li>
+                <li>Confirme a instalação.</li>
+              </ol>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -1,5 +1,14 @@
-import { useState } from 'react'
-import { Ban, Flag, HandCoins, MoreVertical, Repeat2, ShieldAlert } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import {
+  Ban,
+  Bookmark,
+  EyeOff,
+  Flag,
+  HandCoins,
+  MoreVertical,
+  Repeat2,
+  ShieldAlert,
+} from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +28,7 @@ import {
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
+import { checkIsPostSaved, savePost, unsavePost, hidePost } from '@/services/preferences'
 import TipDialog from '@/components/TipDialog'
 import ReportDialog from '@/components/ReportDialog'
 import RepostDialog from '@/components/RepostDialog'
@@ -65,12 +75,12 @@ export function TipButton({ post, compact }: { post: Post; compact?: boolean }) 
 /** Menu de ações do post (⋯) — contém Repostar, Denunciar e Bloquear usuário. */
 export function PostMenu({
   post,
-  onReposted,
   onBlocked,
+  onReposted,
 }: {
   post: Post
-  onReposted?: (newPost: Post) => void
-  onBlocked?: (authorId: string) => void
+  onBlocked?: (userId: string) => void
+  onReposted?: (repost: Post) => void
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -79,9 +89,54 @@ export function PostMenu({
   const [repostOpen, setRepostOpen] = useState(false)
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false)
   const [blocking, setBlocking] = useState(false)
+  const [isSaved, setIsSaved] = useState(false)
+
+  useEffect(() => {
+    if (user?.id && post.id) {
+      checkIsPostSaved(post.id)
+        .then(setIsSaved)
+        .catch(() => {})
+    }
+  }, [user?.id, post.id])
+
+  const handleToggleSave = async () => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    try {
+      if (isSaved) {
+        await unsavePost(post.id)
+        setIsSaved(false)
+        toast({ title: 'Post removido dos salvos' })
+      } else {
+        await savePost(post.id)
+        setIsSaved(true)
+        toast({ title: 'Post salvo!', description: 'Acesse em Configurações > Posts Salvos' })
+      }
+    } catch {
+      toast({ title: 'Não foi possível salvar o post', variant: 'destructive' })
+    }
+  }
+
+  const handleHide = async () => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    try {
+      await hidePost(post.id)
+      toast({
+        title: 'Post ocultado',
+        description: 'Você pode reverter em Configurações > Oculto do Perfil',
+      })
+      onBlocked?.(post.id)
+    } catch {
+      toast({ title: 'Erro ao ocultar post', variant: 'destructive' })
+    }
+  }
   const author = post.expand?.author
   const isOwnPost = user?.id === author?.id
-
   const handleBlock = async () => {
     if (!author?.id) return
     setBlocking(true)
@@ -128,6 +183,16 @@ export function PostMenu({
           >
             <Repeat2 className="mr-2 h-4 w-4 text-[#4d0cff]" />
             Repostar
+          </DropdownMenuItem>
+
+          <DropdownMenuItem className="cursor-pointer text-zinc-700" onSelect={handleToggleSave}>
+            <Bookmark className="mr-2 h-4 w-4 text-[#4d0cff]" />
+            {isSaved ? 'Remover dos salvos' : 'Salvar post'}
+          </DropdownMenuItem>
+
+          <DropdownMenuItem className="cursor-pointer text-zinc-700" onSelect={handleHide}>
+            <EyeOff className="mr-2 h-4 w-4 text-zinc-500" />
+            Ocultar do perfil/feed
           </DropdownMenuItem>
 
           {!isOwnPost && (

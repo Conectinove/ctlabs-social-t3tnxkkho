@@ -18,14 +18,25 @@ import {
   Check,
   Clock,
   ExternalLink,
+  Filter,
   Loader2,
   Plus,
   Radio,
   Users2,
+  X,
   XCircle,
 } from 'lucide-react'
 
-type EventFilter = 'upcoming' | 'live' | 'past'
+type DateFilter = 'all' | 'today' | 'this_week' | 'upcoming' | 'past'
+
+const CATEGORY_OPTIONS: { id: string; label: string }[] = [
+  { id: 'all', label: 'Todas as categorias' },
+  { id: 'live', label: 'Transmissão ao vivo' },
+  { id: 'meetup', label: 'Meetup / Encontro' },
+  { id: 'gaming', label: 'Jogatina' },
+  { id: 'podcast', label: 'Podcast' },
+  { id: 'outro', label: 'Outro' },
+]
 
 const CATEGORY_LABELS: Record<string, string> = {
   live: 'Transmissão ao vivo',
@@ -42,7 +53,8 @@ export default function EventsPage() {
   const navigate = useNavigate()
   const [events, setEvents] = useState<EventItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState<EventFilter>('upcoming')
+  const [selectedCategory, setSelectedCategory] = useState<string>('all')
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null)
   const [attendingMap, setAttendingMap] = useState<Record<string, boolean>>({})
@@ -74,24 +86,58 @@ export default function EventsPage() {
   }, [user?.id])
 
   const now = new Date()
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
 
-  // Separar em acontecendo agora (janela de -2h até +1h), futuros e passados
-  const classified = events.map((ev) => {
+  // Fim da semana (domingo próximo)
+  const currentDay = now.getDay()
+  const daysUntilSunday = 7 - currentDay
+  const endOfWeek = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + daysUntilSunday,
+    23,
+    59,
+    59,
+    999,
+  )
+
+  // Separar em status e datas
+  const enriched = events.map((ev) => {
     const d = new Date(ev.event_date)
     const diffHours = (d.getTime() - now.getTime()) / (1000 * 3600)
-    let status: EventFilter = 'upcoming'
+    let isLive = false
+    let isPast = false
     if (diffHours >= -2 && diffHours <= 1) {
-      status = 'live'
+      isLive = true
     } else if (diffHours < -2) {
-      status = 'past'
+      isPast = true
     }
-    return { ...ev, status, dateObj: d }
+    return { ...ev, isLive, isPast, dateObj: d }
   })
 
-  const filteredEvents = classified.filter((e) => {
-    if (filter === 'live') return e.status === 'live'
-    if (filter === 'past') return e.status === 'past'
-    return e.status === 'upcoming' || e.status === 'live'
+  // Filtragem combinada por Categoria e por Data
+  const filteredEvents = enriched.filter((ev) => {
+    // Filtro de categoria
+    if (selectedCategory !== 'all' && ev.category !== selectedCategory) {
+      return false
+    }
+
+    // Filtro de data
+    if (dateFilter === 'today') {
+      return ev.dateObj >= startOfToday && ev.dateObj <= endOfToday
+    }
+    if (dateFilter === 'this_week') {
+      return ev.dateObj >= startOfToday && ev.dateObj <= endOfWeek
+    }
+    if (dateFilter === 'upcoming') {
+      return ev.dateObj >= startOfToday || ev.isLive
+    }
+    if (dateFilter === 'past') {
+      return ev.isPast
+    }
+
+    return true // 'all'
   })
 
   const handleToggleAttendance = async (eventId: string) => {
@@ -141,8 +187,14 @@ export default function EventsPage() {
     })
   }
 
+  const hasActiveFilters = selectedCategory !== 'all' || dateFilter !== 'all'
+  const resetFilters = () => {
+    setSelectedCategory('all')
+    setDateFilter('all')
+  }
+
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[720px] border-x border-zinc-200 bg-white">
+    <div className="mx-auto min-h-screen w-full max-w-[720px] border-x border-border bg-background">
       <PageHeader
         title="Eventos"
         subtitle="Transmissões, meetups e encontros da comunidade Ctlabs"
@@ -165,30 +217,77 @@ export default function EventsPage() {
         }
       />
 
-      {/* Abas de filtro */}
-      <div className="flex border-b border-zinc-200 bg-white px-2">
+      {/* Barra de Filtros por Data */}
+      <div className="flex border-b border-border bg-card px-2 overflow-x-auto no-scrollbar">
         {[
-          { id: 'upcoming' as EventFilter, label: 'Próximos' },
-          { id: 'live' as EventFilter, label: 'Acontecendo Agora' },
-          { id: 'past' as EventFilter, label: 'Encerrados' },
+          { id: 'all' as DateFilter, label: 'Todos' },
+          { id: 'upcoming' as DateFilter, label: 'Próximos' },
+          { id: 'today' as DateFilter, label: 'Hoje' },
+          { id: 'this_week' as DateFilter, label: 'Esta Semana' },
+          { id: 'past' as DateFilter, label: 'Encerrados' },
         ].map((tab) => (
           <button
             key={tab.id}
-            onClick={() => setFilter(tab.id)}
+            onClick={() => setDateFilter(tab.id)}
             className={cn(
-              'relative flex-1 py-3 text-center text-xs font-bold transition sm:text-sm',
-              filter === tab.id ? 'text-[#4d0cff]' : 'text-zinc-500 hover:text-zinc-800',
+              'relative whitespace-nowrap px-4 py-3 text-center text-xs font-bold transition sm:text-sm',
+              dateFilter === tab.id
+                ? 'text-[#4d0cff]'
+                : 'text-muted-foreground hover:text-foreground',
             )}
           >
             {tab.label}
-            {tab.id === 'live' && (
-              <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-red-500" />
-            )}
-            {filter === tab.id && (
-              <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-[#4d0cff]" />
+            {dateFilter === tab.id && (
+              <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#4d0cff]" />
             )}
           </button>
         ))}
+      </div>
+
+      {/* Barra de Filtros por Categoria com chips */}
+      <div className="border-b border-border bg-muted/30 px-4 py-2.5">
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          {CATEGORY_OPTIONS.map((cat) => {
+            const active = selectedCategory === cat.id
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={cn(
+                  'rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap transition border',
+                  active
+                    ? 'border-[#4d0cff] bg-[#4d0cff] text-white shadow-xs'
+                    : 'border-border bg-card text-muted-foreground hover:border-zinc-300 dark:hover:border-zinc-700',
+                )}
+              >
+                {cat.label}
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Resumo da contagem de resultados e botão para limpar filtros */}
+        <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+          <span>
+            {loading ? (
+              'Carregando eventos...'
+            ) : (
+              <>
+                <strong>{filteredEvents.length}</strong>{' '}
+                {filteredEvents.length === 1 ? 'evento encontrado' : 'eventos encontrados'}
+              </>
+            )}
+          </span>
+          {hasActiveFilters && (
+            <button
+              onClick={resetFilters}
+              className="inline-flex items-center gap-1 font-bold text-[#4d0cff] hover:underline"
+            >
+              <X className="h-3 w-3" /> Limpar filtros
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="p-4 space-y-4">
@@ -200,32 +299,41 @@ export default function EventsPage() {
           <EmptyState
             icon={Calendar}
             title={
-              filter === 'live'
-                ? 'Nenhum evento acontecendo agora'
-                : filter === 'past'
-                  ? 'Nenhum evento encerrado'
-                  : 'Nenhum evento agendado'
+              hasActiveFilters
+                ? 'Nenhum evento com os filtros selecionados'
+                : 'Nenhum evento agendado'
             }
             description={
-              filter === 'upcoming'
-                ? 'Seja o primeiro a marcar uma transmissão ou encontro para a comunidade!'
-                : 'Acompanhe a programação para participar dos próximos eventos.'
+              hasActiveFilters
+                ? 'Tente mudar a categoria ou o período da data para ver outros eventos.'
+                : 'Seja o primeiro a marcar uma transmissão ou encontro para a comunidade!'
             }
             action={
-              <Button
-                onClick={() => {
-                  if (!user) openAuth('login')
-                  else {
-                    setEditingEvent(null)
-                    setDialogOpen(true)
-                  }
-                }}
-                className="rounded-full bg-[#4d0cff] font-bold text-white hover:bg-[#3d00dc]"
-                size="sm"
-              >
-                <Plus className="mr-1.5 h-4 w-4" />
-                Criar Primeiro Evento
-              </Button>
+              hasActiveFilters ? (
+                <Button
+                  onClick={resetFilters}
+                  variant="outline"
+                  className="rounded-full font-bold"
+                  size="sm"
+                >
+                  Ver todos os eventos
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => {
+                    if (!user) openAuth('login')
+                    else {
+                      setEditingEvent(null)
+                      setDialogOpen(true)
+                    }
+                  }}
+                  className="rounded-full bg-[#4d0cff] font-bold text-white hover:bg-[#3d00dc]"
+                  size="sm"
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Criar Primeiro Evento
+                </Button>
+              )
             }
           />
         ) : (
@@ -240,14 +348,14 @@ export default function EventsPage() {
                 className={cn(
                   'overflow-hidden rounded-2xl border transition',
                   isCancelled
-                    ? 'border-zinc-200 bg-zinc-50 opacity-75'
-                    : ev.status === 'live'
-                      ? 'border-red-200 bg-red-50/30'
-                      : 'border-zinc-200 bg-white hover:border-[#4d0cff]/40 shadow-sm',
+                    ? 'border-border bg-muted/40 opacity-75'
+                    : ev.isLive
+                      ? 'border-red-300 dark:border-red-900 bg-red-50/30 dark:bg-red-950/20'
+                      : 'border-border bg-card hover:border-[#4d0cff]/40 shadow-sm',
                 )}
               >
                 {ev.image && (
-                  <div className="relative h-44 w-full bg-zinc-100 sm:h-52">
+                  <div className="relative h-44 w-full bg-muted sm:h-52">
                     <img
                       src={eventImageUrl(ev)}
                       alt={ev.title}
@@ -258,12 +366,12 @@ export default function EventsPage() {
                         variant="secondary"
                         className={cn(
                           'rounded-full px-2.5 py-1 text-[11px] font-black',
-                          ev.status === 'live'
+                          ev.isLive
                             ? 'bg-red-600 text-white animate-pulse'
-                            : 'bg-white/90 text-zinc-800 backdrop-blur',
+                            : 'bg-background/90 text-foreground backdrop-blur border border-border',
                         )}
                       >
-                        {ev.status === 'live' ? (
+                        {ev.isLive ? (
                           <>
                             <Radio className="mr-1 h-3 w-3 inline" /> Ao vivo agora
                           </>
@@ -290,12 +398,12 @@ export default function EventsPage() {
                         variant="secondary"
                         className={cn(
                           'rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase',
-                          ev.status === 'live'
+                          ev.isLive
                             ? 'bg-red-500 text-white animate-pulse'
-                            : 'bg-violet-100 text-[#4d0cff]',
+                            : 'bg-violet-100 dark:bg-violet-950 text-[#4d0cff] dark:text-violet-300',
                         )}
                       >
-                        {ev.status === 'live' ? 'Ao vivo agora' : CATEGORY_LABELS[ev.category]}
+                        {ev.isLive ? 'Ao vivo agora' : CATEGORY_LABELS[ev.category]}
                       </Badge>
                       {isCancelled && (
                         <Badge variant="destructive" className="rounded-full text-[10px]">
@@ -307,44 +415,48 @@ export default function EventsPage() {
 
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-1">
-                      <h3 className="text-lg font-black text-zinc-900 leading-snug">{ev.title}</h3>
+                      <h3 className="text-lg font-black text-foreground leading-snug">
+                        {ev.title}
+                      </h3>
                       <p className="flex items-center gap-1.5 text-xs font-bold text-[#4d0cff]">
                         <Clock className="h-3.5 w-3.5" />
                         {formatEventDate(ev.dateObj)}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1 text-xs font-bold text-zinc-600">
+                    <div className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-bold text-foreground">
                       <Users2 className="h-3.5 w-3.5 text-[#4d0cff]" />
                       <span>{ev.attendees_count || 0}</span>
                     </div>
                   </div>
 
                   {ev.description && (
-                    <p className="text-xs text-zinc-600 leading-relaxed whitespace-pre-wrap">
+                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">
                       {ev.description}
                     </p>
                   )}
 
                   {/* Criador & Comunidade */}
-                  <div className="flex items-center justify-between border-t border-zinc-100 pt-3 text-xs">
+                  <div className="flex items-center justify-between border-t border-border pt-3 text-xs">
                     <button
                       onClick={() => navigate(`/perfil/${ev.creator}`)}
                       className="flex items-center gap-2 text-left hover:underline"
                     >
                       <ProfileAvatar user={ev.expand?.creator} size="sm" />
                       <div>
-                        <p className="font-bold text-zinc-800 leading-tight">
+                        <p className="font-bold text-foreground leading-tight">
                           {ev.expand?.creator?.name || 'Criador'}
                         </p>
-                        <p className="text-[11px] text-zinc-400">@{ev.expand?.creator?.username}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                          @{ev.expand?.creator?.username}
+                        </p>
                       </div>
                     </button>
 
                     {ev.expand?.community && (
                       <button
                         onClick={() => navigate(`/comunidade/${ev.expand?.community?.slug}`)}
-                        className="rounded-full bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-[#4d0cff] hover:bg-violet-100"
+                        className="rounded-full bg-violet-50 dark:bg-violet-950 px-2.5 py-1 text-[11px] font-bold text-[#4d0cff] dark:text-violet-300 hover:bg-violet-100"
                       >
                         {ev.expand.community.name}
                       </button>
@@ -352,7 +464,7 @@ export default function EventsPage() {
                   </div>
 
                   {/* Ações */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                     <div className="flex gap-2">
                       {!isCancelled && (
                         <Button
@@ -362,7 +474,7 @@ export default function EventsPage() {
                           className={cn(
                             'rounded-full font-bold text-xs',
                             isAttending
-                              ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                              ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
                               : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc]',
                           )}
                         >
@@ -385,7 +497,7 @@ export default function EventsPage() {
                           href={ev.link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 px-3 py-1.5 text-xs font-bold text-zinc-700 transition hover:bg-zinc-100"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-bold text-foreground transition hover:bg-muted"
                         >
                           <ExternalLink className="h-3.5 w-3.5 text-[#4d0cff]" />
                           Acessar Link
@@ -402,7 +514,7 @@ export default function EventsPage() {
                             setEditingEvent(ev)
                             setDialogOpen(true)
                           }}
-                          className="rounded-full text-xs font-bold text-zinc-600 hover:text-zinc-900"
+                          className="rounded-full text-xs font-bold text-muted-foreground hover:text-foreground"
                         >
                           Editar
                         </Button>
@@ -410,7 +522,7 @@ export default function EventsPage() {
                           size="sm"
                           variant="ghost"
                           onClick={() => handleCancel(ev.id)}
-                          className="rounded-full text-xs font-bold text-red-500 hover:bg-red-50 hover:text-red-700"
+                          className="rounded-full text-xs font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-950 hover:text-red-700"
                         >
                           <XCircle className="mr-1 h-3.5 w-3.5" />
                           Cancelar

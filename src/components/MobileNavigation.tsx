@@ -13,11 +13,13 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
+import { useNotifications } from '@/contexts/NotificationsContext'
 import ProfileAvatar from '@/components/ProfileAvatar'
 
 export default function MobileNavigation() {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
+  const { unreadNotifications, unreadMessages } = useNotifications()
   const navigate = useNavigate()
 
   const compose = () => {
@@ -107,21 +109,39 @@ export default function MobileNavigation() {
         >
           <Plus className="h-6 w-6" />
         </button>
-        {links.slice(2).map((item) => (
-          <NavLink
-            key={item.href}
-            to={item.href}
-            className={({ isActive }) =>
-              cn(
-                'flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-500',
-                isActive && 'font-bold text-[#4d0cff]',
-              )
-            }
-          >
-            <item.icon className="h-5 w-5" />
-            {item.label}
-          </NavLink>
-        ))}
+        {links.slice(2).map((item) => {
+          const isNotifs = item.href === '/notificacoes'
+          const isMsgs = item.href === '/conversas'
+          const badgeCount = isNotifs ? unreadNotifications : isMsgs ? unreadMessages : 0
+
+          return (
+            <NavLink
+              key={item.href}
+              to={item.href}
+              className={({ isActive }) =>
+                cn(
+                  'relative flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-500',
+                  isActive && 'font-bold text-[#4d0cff]',
+                )
+              }
+            >
+              <div className="relative">
+                <item.icon className="h-5 w-5" />
+                {badgeCount > 0 && user && (
+                  <span
+                    className={cn(
+                      'absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-black text-white',
+                      isNotifs ? 'bg-[#ff2449]' : 'bg-[#4d0cff]',
+                    )}
+                  >
+                    {badgeCount > 9 ? '9+' : badgeCount}
+                  </span>
+                )}
+              </div>
+              {item.label}
+            </NavLink>
+          )
+        })}
       </nav>
     </>
   )

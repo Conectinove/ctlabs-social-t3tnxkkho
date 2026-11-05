@@ -13,6 +13,8 @@ export interface User {
   stream_platform?: 'twitch' | 'kick' | 'youtube' | ''
   verified?: boolean
   is_premium?: boolean
+  /** criador ativado pelo botão "Torne-se um criador" */
+  is_creator?: boolean
   /** papel de moderador: só o primeiro usuário (backfill na migração) tem true */
   is_moderator?: boolean
   email_notifications?: boolean
@@ -316,12 +318,17 @@ export interface Group {
   description?: string
   image?: string
   members?: string[]
+  moderators?: string[]
+  pinned_message?: string
   last_message_text?: string
   last_message_time?: string
   created?: string
   updated?: string
   expand?: {
     owner?: User
+    members?: User[]
+    moderators?: User[]
+    pinned_message?: GroupMessage
   }
 }
 
@@ -335,6 +342,38 @@ export interface GroupMessage {
   expand?: {
     sender?: User
   }
+}
+
+export interface SavedPost {
+  id: string
+  user: string
+  post: string
+  created?: string
+  updated?: string
+  expand?: {
+    post?: Post
+  }
+}
+
+export interface HiddenPost {
+  id: string
+  user: string
+  post: string
+  created?: string
+  updated?: string
+  expand?: {
+    post?: Post
+  }
+}
+
+export interface SupportTicket {
+  id: string
+  user: string
+  subject: string
+  message: string
+  status: 'aberto' | 'em_analise' | 'respondido' | 'fechado'
+  created?: string
+  updated?: string
 }
 
 export type NotificationType =

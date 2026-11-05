@@ -4,6 +4,8 @@ import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { AuthDialogProvider } from '@/contexts/AuthDialogContext'
+import { ThemeProvider } from '@/contexts/ThemeContext'
+import { NotificationsProvider } from '@/contexts/NotificationsContext'
 import Index from '@/pages/Index'
 import SearchPage from '@/pages/SearchPage'
 import GalleryPage from '@/pages/GalleryPage'
@@ -27,38 +29,48 @@ import Layout from '@/components/Layout'
 
 const App = () => (
   <BrowserRouter>
-    <TooltipProvider>
-      <AuthProvider>
-        <AuthDialogProvider>
-          <Toaster />
-          <Sonner />
-          <Routes>
-            <Route element={<Layout />}>
-              <Route path="/" element={<Index />} />
-              <Route path="/buscar" element={<SearchPage />} />
-              <Route path="/galeria" element={<GalleryPage />} />
-              <Route path="/notificacoes" element={<NotificationsPage />} />
-              <Route path="/conversas" element={<ConversationsPage />} />
-              <Route path="/grupos" element={<GroupsPage />} />
-              <Route path="/eventos" element={<EventsPage />} />
-              <Route path="/configuracoes" element={<SettingsPage />} />
-              <Route path="/comunidades" element={<CommunitiesPage />} />
-              <Route path="/comunidade/:slug" element={<CommunityPage />} />
-              <Route path="/perfil/:id" element={<ProfilePage />} />
-              <Route path="/perfil/:id/seguidores" element={<FollowsListPage mode="followers" />} />
-              <Route path="/perfil/:id/seguindo" element={<FollowsListPage mode="following" />} />
-              <Route path="/post/:id" element={<PostPage />} />
-              <Route path="/live/:id" element={<LivePage />} />
-              <Route path="/moderacao" element={<ModerationPage />} />
-              <Route path="/marketplace" element={<MarketplacePage />} />
-              <Route path="/marketplace/vender" element={<SellProductPage />} />
-              <Route path="/marketplace/:id" element={<ProductDetailPage />} />
-              <Route path="*" element={<NotFound />} />
-            </Route>
-          </Routes>
-        </AuthDialogProvider>
-      </AuthProvider>
-    </TooltipProvider>
+    <ThemeProvider>
+      <TooltipProvider>
+        <AuthProvider>
+          <AuthDialogProvider>
+            <NotificationsProvider>
+              <Toaster />
+              <Sonner />
+              <Routes>
+                <Route element={<Layout />}>
+                  <Route path="/" element={<Index />} />
+                  <Route path="/buscar" element={<SearchPage />} />
+                  <Route path="/galeria" element={<GalleryPage />} />
+                  <Route path="/notificacoes" element={<NotificationsPage />} />
+                  <Route path="/conversas" element={<ConversationsPage />} />
+                  <Route path="/grupos" element={<GroupsPage />} />
+                  <Route path="/eventos" element={<EventsPage />} />
+                  <Route path="/configuracoes" element={<SettingsPage />} />
+                  <Route path="/comunidades" element={<CommunitiesPage />} />
+                  <Route path="/comunidade/:slug" element={<CommunityPage />} />
+                  <Route path="/perfil/:id" element={<ProfilePage />} />
+                  <Route
+                    path="/perfil/:id/seguidores"
+                    element={<FollowsListPage mode="followers" />}
+                  />
+                  <Route
+                    path="/perfil/:id/seguindo"
+                    element={<FollowsListPage mode="following" />}
+                  />
+                  <Route path="/post/:id" element={<PostPage />} />
+                  <Route path="/live/:id" element={<LivePage />} />
+                  <Route path="/moderacao" element={<ModerationPage />} />
+                  <Route path="/marketplace" element={<MarketplacePage />} />
+                  <Route path="/marketplace/vender" element={<SellProductPage />} />
+                  <Route path="/marketplace/:id" element={<ProductDetailPage />} />
+                  <Route path="*" element={<NotFound />} />
+                </Route>
+              </Routes>
+            </NotificationsProvider>
+          </AuthDialogProvider>
+        </AuthProvider>
+      </TooltipProvider>
+    </ThemeProvider>
   </BrowserRouter>
 )
 

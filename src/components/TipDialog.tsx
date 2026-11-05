@@ -10,8 +10,8 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useToast } from '@/hooks/use-toast'
-import { TIP_PRESETS_CENTS, sendTip } from '@/services/tips'
-import { formatBRL } from '@/lib/monetization'
+import { sendTip } from '@/services/tips'
+import { formatBRL, getCustomTipPresetsCents } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
 import { User } from '@/types'
 
@@ -88,7 +88,7 @@ export default function TipDialog({
               Apoie <span className="font-bold">@{username}</span> com uma gorjeta:
             </p>
             <div className="grid grid-cols-3 gap-2">
-              {TIP_PRESETS_CENTS.map((cents) => (
+              {getCustomTipPresetsCents().map((cents) => (
                 <button
                   key={cents}
                   type="button"

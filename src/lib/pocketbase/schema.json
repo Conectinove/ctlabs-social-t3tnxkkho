@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T19:31:51.964Z",
+  "generatedAt": "2026-11-05T19:54:10.581Z",
   "collections": [
     {
       "name": "users",
@@ -1406,7 +1406,7 @@
         "list": "",
         "view": "",
         "create": "@request.auth.id != '' && owner = @request.auth.id",
-        "update": "@request.auth.id != '' && owner = @request.auth.id",
+        "update": "@request.auth.id != '' && (owner = @request.auth.id || moderators ?= @request.auth.id)",
         "delete": "@request.auth.id != '' && owner = @request.auth.id"
       },
       "fields": [
@@ -1467,6 +1467,20 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "pinned_message",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "group_messages"
+        },
+        {
+          "name": "moderators",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": ["CREATE INDEX idx_groups_owner ON groups (owner)"]
@@ -1479,7 +1493,7 @@
         "view": "@request.auth.id != ''",
         "create": "@request.auth.id != '' && sender = @request.auth.id",
         "update": "@request.auth.id != '' && sender = @request.auth.id",
-        "delete": "@request.auth.id != '' && sender = @request.auth.id"
+        "delete": "@request.auth.id != '' && (sender = @request.auth.id || group.owner = @request.auth.id || group.moderators ?= @request.auth.id)"
       },
       "fields": [
         {
@@ -1518,6 +1532,150 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_group_messages_group ON group_messages (group, created)"]
+    },
+    {
+      "name": "saved_posts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_saved_posts_user_post ON saved_posts (user, post)",
+        "CREATE INDEX idx_saved_posts_user ON saved_posts (user)"
+      ]
+    },
+    {
+      "name": "hidden_posts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_hidden_posts_user_post ON hidden_posts (user, post)",
+        "CREATE INDEX idx_hidden_posts_user ON hidden_posts (user)"
+      ]
+    },
+    {
+      "name": "support_tickets",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "message",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["aberto", "em_analise", "respondido", "fechado"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_support_tickets_user ON support_tickets (user)"]
     }
   ]
 }

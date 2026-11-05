@@ -6,7 +6,9 @@ import {
   joinGroup,
   leaveGroup,
   createGroup,
-  removeMemberFromGroup,
+  pinGroupMessage,
+  toggleGroupModerator,
+  deleteGroupMessage,
 } from '@/services/groups'
 import { getMyBlockedUsers } from '@/services/blocks'
 import { Group, GroupMessage, User } from '@/types'
@@ -15,7 +17,6 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import PageHeader from '@/components/PageHeader'
 import ProfileAvatar from '@/components/ProfileAvatar'
-import EmptyState from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -26,6 +27,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { groupImageUrl } from '@/lib/media'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -35,12 +42,18 @@ import {
   Loader2,
   LogOut,
   MessageCircle,
+  MoreVertical,
+  Pin,
   Plus,
   Send,
   Shield,
-  UserMinus,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
   Users2,
+  X,
 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 
 export default function GroupsPage() {
   const { user } = useAuth()
@@ -55,6 +68,9 @@ export default function GroupsPage() {
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
+  const [membersOpen, setMembersOpen] = useState(false)
+  const [groupMemberList, setGroupMemberList] = useState<User[]>([])
+  const [loadingMembers, setLoadingMembers] = useState(false)
   const [blockedUserIds, setBlockedUserIds] = useState<Set<string>>(new Set())
 
   // Form states
@@ -85,6 +101,28 @@ export default function GroupsPage() {
     loadGroups()
   }, [user?.id])
 
+  // Helpers de papéis
+  const isOwner = (group: Group, userId?: string) => {
+    const uid = userId || user?.id
+    if (!uid) return false
+    return group.owner === uid
+  }
+
+  const isModerator = (group: Group, userId?: string) => {
+    const uid = userId || user?.id
+    if (!uid) return false
+    return Array.isArray(group.moderators) && group.moderators.includes(uid)
+  }
+
+  const canManageGroup = (group: Group, userId?: string) => {
+    return isOwner(group, userId) || isModerator(group, userId)
+  }
+
+  const isMember = (group: Group) => {
+    if (!user) return false
+    return Array.isArray(group.members) && group.members.includes(user.id)
+  }
+
   // Carregar mensagens quando um grupo for selecionado
   useEffect(() => {
     if (!selectedGroup) return
@@ -98,50 +136,98 @@ export default function GroupsPage() {
       .finally(() => setLoadingMessages(false))
 
     // Realtime subscription no group_messages
-    let unsub: (() => void) | null = null
+    let unsubMsg: (() => void) | null = null
     pb.collection('group_messages')
       .subscribe<GroupMessage>('*', (e) => {
-        if (e.action === 'create' && e.record.group === selectedGroup.id) {
-          // Carregar com expand do sender se não tiver
-          if (!e.record.expand?.sender && e.record.sender) {
-            pb.collection('users')
-              .getOne<User>(e.record.sender)
-              .then((senderUser) => {
-                const enriched: GroupMessage = { ...e.record, expand: { sender: senderUser } }
-                setMessages((prev) => {
-                  if (prev.some((m) => m.id === enriched.id)) return prev
-                  return [...prev, enriched]
+        if (e.record.group === selectedGroup.id) {
+          if (e.action === 'create') {
+            if (!e.record.expand?.sender && e.record.sender) {
+              pb.collection('users')
+                .getOne<User>(e.record.sender)
+                .then((senderUser) => {
+                  const enriched: GroupMessage = { ...e.record, expand: { sender: senderUser } }
+                  setMessages((prev) => {
+                    if (prev.some((m) => m.id === enriched.id)) return prev
+                    return [...prev, enriched]
+                  })
+                  setTimeout(
+                    () => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }),
+                    50,
+                  )
                 })
-                setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
-              })
-              .catch(() => {
-                setMessages((prev) => {
-                  if (prev.some((m) => m.id === e.record.id)) return prev
-                  return [...prev, e.record]
+                .catch(() => {
+                  setMessages((prev) => {
+                    if (prev.some((m) => m.id === e.record.id)) return prev
+                    return [...prev, e.record]
+                  })
                 })
+            } else {
+              setMessages((prev) => {
+                if (prev.some((m) => m.id === e.record.id)) return prev
+                return [...prev, e.record]
               })
-          } else {
-            setMessages((prev) => {
-              if (prev.some((m) => m.id === e.record.id)) return prev
-              return [...prev, e.record]
-            })
-            setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+              setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+            }
+          } else if (e.action === 'delete') {
+            setMessages((prev) => prev.filter((m) => m.id !== e.record.id))
           }
         }
       })
       .then((u) => {
-        unsub = u
+        unsubMsg = u
+      })
+      .catch(() => {})
+
+    // Realtime subscription no groups para atualizações de pinned_message e moderators
+    let unsubGroup: (() => void) | null = null
+    pb.collection('groups')
+      .subscribe<Group>(selectedGroup.id, (e) => {
+        if (e.action === 'update') {
+          setSelectedGroup((prev) => (prev?.id === e.record.id ? { ...prev, ...e.record } : prev))
+          setGroups((prev) => prev.map((g) => (g.id === e.record.id ? { ...g, ...e.record } : g)))
+        }
+      })
+      .then((u) => {
+        unsubGroup = u
       })
       .catch(() => {})
 
     return () => {
-      if (unsub) unsub()
+      if (unsubMsg) unsubMsg()
       else
         pb.collection('group_messages')
           .unsubscribe('*')
           .catch(() => {})
+      if (unsubGroup) unsubGroup()
+      else
+        pb.collection('groups')
+          .unsubscribe(selectedGroup.id)
+          .catch(() => {})
     }
   }, [selectedGroup?.id])
+
+  // Carregar lista de membros ao abrir modal de membros
+  const openMembersModal = async () => {
+    if (!selectedGroup) return
+    setMembersOpen(true)
+    setLoadingMembers(true)
+    try {
+      const memberIds = Array.isArray(selectedGroup.members) ? selectedGroup.members : []
+      if (memberIds.length === 0) {
+        setGroupMemberList([])
+      } else {
+        const filterStr = memberIds.map((id) => `id='${id}'`).join(' || ')
+        const usersList = await pb.collection('users').getFullList<User>({
+          filter: filterStr,
+        })
+        setGroupMemberList(usersList)
+      }
+    } catch {
+      setGroupMemberList([])
+    } finally {
+      setLoadingMembers(false)
+    }
+  }
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -161,7 +247,6 @@ export default function GroupsPage() {
         return [...prev, msg]
       })
       setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
-      // Atualizar localmente o grupo na lista
       setGroups((prev) =>
         prev.map((g) =>
           g.id === selectedGroup.id
@@ -240,18 +325,67 @@ export default function GroupsPage() {
     }
   }
 
-  const isMember = (group: Group) => {
-    if (!user) return false
-    return Array.isArray(group.members) && group.members.includes(user.id)
+  // Ações de moderação: fixar mensagem
+  const handleTogglePin = async (message: GroupMessage) => {
+    if (!selectedGroup) return
+    const isCurrentlyPinned = selectedGroup.pinned_message === message.id
+    try {
+      const updated = await pinGroupMessage(selectedGroup.id, isCurrentlyPinned ? null : message.id)
+      setSelectedGroup((prev) =>
+        prev ? { ...prev, pinned_message: updated.pinned_message } : null,
+      )
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === updated.id ? { ...g, pinned_message: updated.pinned_message } : g,
+        ),
+      )
+      toast({
+        title: isCurrentlyPinned ? 'Mensagem desafixada' : 'Mensagem fixada no topo do grupo!',
+      })
+    } catch {
+      toast({ title: 'Erro ao atualizar mensagem fixada', variant: 'destructive' })
+    }
   }
 
-  const isOwner = (group: Group) => {
-    if (!user) return false
-    return group.owner === user.id
+  // Deletar mensagem
+  const handleDeleteMsg = async (messageId: string) => {
+    if (!selectedGroup) return
+    try {
+      await deleteGroupMessage(selectedGroup.id, messageId)
+      setMessages((prev) => prev.filter((m) => m.id !== messageId))
+      if (selectedGroup.pinned_message === messageId) {
+        setSelectedGroup((prev) => (prev ? { ...prev, pinned_message: null } : null))
+      }
+      toast({ title: 'Mensagem removida' })
+    } catch {
+      toast({ title: 'Erro ao remover mensagem', variant: 'destructive' })
+    }
   }
+
+  // Atribuir/remover cargo de moderador
+  const handleToggleMod = async (memberId: string) => {
+    if (!selectedGroup) return
+    try {
+      const updated = await toggleGroupModerator(selectedGroup.id, memberId)
+      setSelectedGroup((prev) => (prev ? { ...prev, moderators: updated.moderators } : null))
+      setGroups((prev) =>
+        prev.map((g) => (g.id === updated.id ? { ...g, moderators: updated.moderators } : g)),
+      )
+      toast({
+        title: 'Permissões atualizadas!',
+      })
+    } catch {
+      toast({ title: 'Erro ao atualizar moderador', variant: 'destructive' })
+    }
+  }
+
+  // Encontrar mensagem fixada se houver
+  const pinnedMsg = selectedGroup?.pinned_message
+    ? messages.find((m) => m.id === selectedGroup.pinned_message)
+    : null
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[920px] border-x border-zinc-200 bg-white">
+    <div className="mx-auto min-h-screen w-full max-w-[920px] border-x border-border bg-background">
       <PageHeader
         title="Grupos de Chat"
         subtitle="Converse em tempo real com outros membros nos grupos temáticos"
@@ -274,12 +408,12 @@ export default function GroupsPage() {
         {/* Painel lateral de grupos */}
         <aside
           className={cn(
-            'border-r border-zinc-200 md:col-span-5',
+            'border-r border-border md:col-span-5',
             selectedGroup ? 'hidden md:block' : 'block',
           )}
         >
-          <div className="p-3 border-b border-zinc-100 bg-zinc-50/50">
-            <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider">
+          <div className="p-3 border-b border-border bg-muted/40">
+            <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               {groups.length} {groups.length === 1 ? 'Grupo' : 'Grupos'} disponíveis
             </p>
           </div>
@@ -289,11 +423,11 @@ export default function GroupsPage() {
               <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
             </div>
           ) : groups.length === 0 ? (
-            <div className="p-6 text-center text-xs text-zinc-500">
+            <div className="p-6 text-center text-xs text-muted-foreground">
               Nenhum grupo criado ainda. Seja o primeiro!
             </div>
           ) : (
-            <div className="divide-y divide-zinc-100">
+            <div className="divide-y divide-border">
               {groups.map((g) => {
                 const member = isMember(g)
                 const isSelected = selectedGroup?.id === g.id
@@ -304,31 +438,43 @@ export default function GroupsPage() {
                     key={g.id}
                     onClick={() => setSelectedGroup(g)}
                     className={cn(
-                      'flex w-full items-start gap-3 p-3.5 text-left transition hover:bg-zinc-50',
-                      isSelected && 'bg-violet-50/70 hover:bg-violet-50',
+                      'flex w-full items-start gap-3 p-3.5 text-left transition hover:bg-muted/50',
+                      isSelected && 'bg-violet-50/70 dark:bg-violet-950/40 hover:bg-violet-50',
                     )}
                   >
                     <img
                       src={groupImageUrl(g)}
                       alt={g.name}
-                      className="h-11 w-11 rounded-full object-cover border border-zinc-200 shrink-0"
+                      className="h-11 w-11 rounded-full object-cover border border-border shrink-0"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
-                        <p className="truncate text-sm font-black text-zinc-900">{g.name}</p>
-                        <span className="flex items-center gap-1 text-[11px] font-bold text-zinc-400">
+                        <p className="truncate text-sm font-black text-foreground">{g.name}</p>
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
                           <Users2 className="h-3 w-3" />
                           {memberCount}
                         </span>
                       </div>
-                      <p className="truncate text-xs text-zinc-500">
+                      <p className="truncate text-xs text-muted-foreground">
                         {g.last_message_text || g.description || 'Nenhuma mensagem recente'}
                       </p>
-                      {member && (
-                        <span className="mt-1 inline-block rounded-full bg-emerald-100 px-2 py-0.2 text-[10px] font-bold text-emerald-700">
-                          Membro
-                        </span>
-                      )}
+                      <div className="mt-1 flex items-center gap-1">
+                        {member && (
+                          <span className="inline-block rounded-full bg-emerald-100 dark:bg-emerald-950 px-2 py-0.2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            Membro
+                          </span>
+                        )}
+                        {isOwner(g) && (
+                          <span className="inline-block rounded-full bg-amber-100 dark:bg-amber-950 px-2 py-0.2 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                            Dono
+                          </span>
+                        )}
+                        {isModerator(g) && (
+                          <span className="inline-block rounded-full bg-blue-100 dark:bg-blue-950 px-2 py-0.2 text-[10px] font-bold text-blue-700 dark:text-blue-300">
+                            Mod
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </button>
                 )
@@ -340,18 +486,18 @@ export default function GroupsPage() {
         {/* Área de Chat do grupo selecionado */}
         <main
           className={cn(
-            'flex flex-col bg-zinc-50/30 md:col-span-7',
+            'flex flex-col bg-muted/20 md:col-span-7',
             !selectedGroup ? 'hidden md:flex' : 'flex',
           )}
         >
           {selectedGroup ? (
             <>
               {/* Header do chat */}
-              <div className="flex items-center justify-between border-b border-zinc-200 bg-white p-3 shadow-sm">
+              <div className="flex items-center justify-between border-b border-border bg-card p-3 shadow-sm">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     onClick={() => setSelectedGroup(null)}
-                    className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100 md:hidden"
+                    className="rounded-full p-1.5 text-muted-foreground hover:bg-muted md:hidden"
                     title="Voltar aos grupos"
                   >
                     <ArrowLeft className="h-5 w-5" />
@@ -359,27 +505,44 @@ export default function GroupsPage() {
                   <img
                     src={groupImageUrl(selectedGroup)}
                     alt={selectedGroup.name}
-                    className="h-9 w-9 rounded-full object-cover border border-zinc-200 shrink-0"
+                    className="h-9 w-9 rounded-full object-cover border border-border shrink-0"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-zinc-900 leading-tight">
+                    <p className="truncate text-sm font-black text-foreground leading-tight">
                       {selectedGroup.name}
                     </p>
-                    <p className="text-[11px] text-zinc-500">
+                    <button
+                      onClick={openMembersModal}
+                      className="text-[11px] text-muted-foreground hover:underline text-left"
+                    >
                       {Array.isArray(selectedGroup.members) ? selectedGroup.members.length : 0}{' '}
                       participantes
-                      {isOwner(selectedGroup) && ' • Você é o criador'}
-                    </p>
+                      {isOwner(selectedGroup)
+                        ? ' • Dono'
+                        : isModerator(selectedGroup)
+                          ? ' • Moderador'
+                          : ''}
+                    </button>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={openMembersModal}
+                    className="rounded-full text-xs font-bold"
+                  >
+                    <Users2 className="mr-1 h-3.5 w-3.5" />
+                    Membros
+                  </Button>
+
                   {isMember(selectedGroup) ? (
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => handleLeave(selectedGroup)}
-                      className="rounded-full text-xs font-bold text-zinc-500 hover:text-red-600"
+                      className="rounded-full text-xs font-bold text-muted-foreground hover:text-destructive"
                     >
                       <LogOut className="mr-1 h-3.5 w-3.5" />
                       Sair
@@ -396,7 +559,33 @@ export default function GroupsPage() {
                 </div>
               </div>
 
-              {/* Mensagens */}
+              {/* Mensagem Fixada no Topo (se houver) */}
+              {pinnedMsg && (
+                <div className="flex items-center justify-between gap-2 border-b border-amber-300 bg-amber-50/90 dark:border-amber-900 dark:bg-amber-950/40 px-3 py-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Pin className="h-4 w-4 shrink-0 text-amber-600 fill-amber-600 dark:text-amber-400" />
+                    <div className="min-w-0">
+                      <p className="font-bold text-foreground truncate">
+                        Fixado por @{pinnedMsg.expand?.sender?.username || 'membro'}:
+                      </p>
+                      <p className="text-muted-foreground truncate">{pinnedMsg.text}</p>
+                    </div>
+                  </div>
+                  {canManageGroup(selectedGroup) && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleTogglePin(pinnedMsg)}
+                      className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+                      title="Desafixar"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {/* Lista de Mensagens */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
                 {loadingMessages ? (
                   <div className="grid h-48 place-items-center">
@@ -405,9 +594,9 @@ export default function GroupsPage() {
                 ) : messages.length === 0 ? (
                   <div className="grid h-48 place-items-center text-center">
                     <div className="max-w-xs space-y-1">
-                      <MessageCircle className="mx-auto h-8 w-8 text-zinc-300" />
-                      <p className="text-xs font-bold text-zinc-600">Nenhuma mensagem ainda</p>
-                      <p className="text-[11px] text-zinc-400">
+                      <MessageCircle className="mx-auto h-8 w-8 text-muted-foreground" />
+                      <p className="text-xs font-bold text-foreground">Nenhuma mensagem ainda</p>
+                      <p className="text-[11px] text-muted-foreground">
                         Envie a primeira mensagem para começar o bate-papo neste grupo!
                       </p>
                     </div>
@@ -416,44 +605,101 @@ export default function GroupsPage() {
                   messages.map((m) => {
                     const isMe = m.sender === user?.id
                     const isBlocked = blockedUserIds.has(m.sender)
-                    if (isBlocked) return null // Respeitar bloqueios existentes
+                    if (isBlocked) return null
 
                     const senderName = m.expand?.sender?.name || 'Membro'
                     const senderUsername = m.expand?.sender?.username
+                    const senderIsOwner = isOwner(selectedGroup, m.sender)
+                    const senderIsMod = isModerator(selectedGroup, m.sender)
+                    const canDelete = isMe || isOwner(selectedGroup) || isModerator(selectedGroup)
+                    const canPin = canManageGroup(selectedGroup)
+                    const isPinned = selectedGroup.pinned_message === m.id
 
                     return (
                       <div
                         key={m.id}
-                        className={cn('flex items-start gap-2', isMe && 'flex-row-reverse')}
+                        className={cn('group flex items-start gap-2', isMe && 'flex-row-reverse')}
                       >
                         {!isMe && <ProfileAvatar user={m.expand?.sender} size="sm" />}
-                        <div
-                          className={cn(
-                            'max-w-[80%] rounded-2xl p-3 shadow-xs',
-                            isMe
-                              ? 'bg-[#4d0cff] text-white rounded-tr-none'
-                              : 'bg-white text-zinc-800 border border-zinc-200 rounded-tl-none',
-                          )}
-                        >
-                          {!isMe && (
-                            <p className="mb-0.5 text-[10px] font-black text-[#4d0cff]">
-                              {senderName} {senderUsername ? `@${senderUsername}` : ''}
-                            </p>
-                          )}
-                          <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
-                            {m.text}
-                          </p>
-                          <p
+                        <div className="relative max-w-[80%]">
+                          <div
                             className={cn(
-                              'mt-1 text-right text-[9px]',
-                              isMe ? 'text-violet-200' : 'text-zinc-400',
+                              'rounded-2xl p-3 shadow-xs',
+                              isMe
+                                ? 'bg-[#4d0cff] text-white rounded-tr-none'
+                                : 'bg-card text-foreground border border-border rounded-tl-none',
+                              isPinned && 'ring-2 ring-amber-400',
                             )}
                           >
-                            {new Date(m.created).toLocaleTimeString('pt-BR', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
-                          </p>
+                            <div className="mb-0.5 flex items-center gap-1.5 flex-wrap">
+                              {!isMe && (
+                                <span className="text-[10px] font-black text-[#4d0cff]">
+                                  {senderName} {senderUsername ? `@${senderUsername}` : ''}
+                                </span>
+                              )}
+                              {/* Badges de Dono e Moderador */}
+                              {senderIsOwner && (
+                                <Badge className="bg-amber-500 hover:bg-amber-500 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
+                                  👑 Dono
+                                </Badge>
+                              )}
+                              {senderIsMod && !senderIsOwner && (
+                                <Badge className="bg-blue-600 hover:bg-blue-600 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
+                                  🛡️ Mod
+                                </Badge>
+                              )}
+                              {isPinned && (
+                                <Pin className="h-3 w-3 text-amber-500 fill-amber-500" />
+                              )}
+                            </div>
+                            <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
+                              {m.text}
+                            </p>
+                            <p
+                              className={cn(
+                                'mt-1 text-right text-[9px]',
+                                isMe ? 'text-violet-200' : 'text-muted-foreground',
+                              )}
+                            >
+                              {new Date(m.created).toLocaleTimeString('pt-BR', {
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              })}
+                            </p>
+                          </div>
+
+                          {/* Menu de ações da mensagem (fixar, remover) */}
+                          {(canPin || canDelete) && (
+                            <div
+                              className={cn(
+                                'absolute top-1 hidden group-hover:flex items-center gap-0.5 rounded-full bg-background/90 border border-border shadow-xs px-1',
+                                isMe ? '-left-16' : '-right-16',
+                              )}
+                            >
+                              {canPin && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleTogglePin(m)}
+                                  className="h-6 w-6 p-0 text-muted-foreground hover:text-amber-500"
+                                  title={isPinned ? 'Desafixar' : 'Fixar no topo'}
+                                >
+                                  <Pin className="h-3 w-3" />
+                                </Button>
+                              )}
+                              {canDelete && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleDeleteMsg(m.id)}
+                                  className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
+                                  title="Apagar mensagem"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </Button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                     )
@@ -463,7 +709,7 @@ export default function GroupsPage() {
               </div>
 
               {/* Input de mensagem */}
-              <div className="border-t border-zinc-200 bg-white p-3">
+              <div className="border-t border-border bg-card p-3">
                 {isMember(selectedGroup) ? (
                   <form onSubmit={handleSend} className="flex items-center gap-2">
                     <Input
@@ -482,8 +728,8 @@ export default function GroupsPage() {
                     </Button>
                   </form>
                 ) : (
-                  <div className="flex items-center justify-between rounded-xl bg-violet-50 p-2.5 px-3">
-                    <p className="text-xs font-bold text-zinc-700">
+                  <div className="flex items-center justify-between rounded-xl bg-violet-50 dark:bg-violet-950/40 p-2.5 px-3">
+                    <p className="text-xs font-bold text-foreground">
                       Você precisa entrar no grupo para enviar mensagens.
                     </p>
                     <Button
@@ -498,11 +744,13 @@ export default function GroupsPage() {
               </div>
             </>
           ) : (
-            <div className="grid h-full place-items-center p-8 text-center text-zinc-400">
+            <div className="grid h-full place-items-center p-8 text-center text-muted-foreground">
               <div className="space-y-2">
-                <Users2 className="mx-auto h-12 w-12 text-zinc-300" />
-                <p className="text-sm font-bold text-zinc-600">Selecione um grupo para conversar</p>
-                <p className="text-xs text-zinc-400 max-w-xs">
+                <Users2 className="mx-auto h-12 w-12 text-muted-foreground" />
+                <p className="text-sm font-bold text-foreground">
+                  Selecione um grupo para conversar
+                </p>
+                <p className="text-xs text-muted-foreground max-w-xs">
                   Participe de conversas em tempo real com toda a comunidade do Ctlabs.
                 </p>
               </div>
@@ -510,6 +758,69 @@ export default function GroupsPage() {
           )}
         </main>
       </div>
+
+      {/* Modal Gerenciar Membros / Cargos */}
+      <Dialog open={membersOpen} onOpenChange={setMembersOpen}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-black">
+              <Users2 className="h-5 w-5 text-[#4d0cff]" />
+              Membros do Grupo ({groupMemberList.length})
+            </DialogTitle>
+            <DialogDescription>
+              {isOwner(selectedGroup || ({} as any))
+                ? 'Como dono do grupo, você pode atribuir ou remover o cargo de Moderador aos membros.'
+                : 'Membros participantes deste canal.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {loadingMembers ? (
+            <div className="py-8 text-center">
+              <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#4d0cff]" />
+            </div>
+          ) : (
+            <div className="divide-y divide-border pt-2">
+              {groupMemberList.map((m) => {
+                const memberIsOwner = isOwner(selectedGroup || ({} as any), m.id)
+                const memberIsMod = isModerator(selectedGroup || ({} as any), m.id)
+                const isGroupOwnerMe = isOwner(selectedGroup || ({} as any))
+
+                return (
+                  <div key={m.id} className="flex items-center justify-between py-3">
+                    <div className="flex items-center gap-3">
+                      <ProfileAvatar user={m} size="sm" />
+                      <div>
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-xs font-bold text-foreground">{m.name}</p>
+                          {memberIsOwner && (
+                            <Badge className="bg-amber-500 text-[10px] text-white">Dono</Badge>
+                          )}
+                          {memberIsMod && !memberIsOwner && (
+                            <Badge className="bg-blue-600 text-[10px] text-white">Moderador</Badge>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">@{m.username}</p>
+                      </div>
+                    </div>
+
+                    {/* Botão de atribuir/remover cargo (apenas o dono pode) */}
+                    {isGroupOwnerMe && !memberIsOwner && (
+                      <Button
+                        size="sm"
+                        variant={memberIsMod ? 'destructive' : 'outline'}
+                        onClick={() => handleToggleMod(m.id)}
+                        className="rounded-full text-xs font-bold"
+                      >
+                        {memberIsMod ? 'Remover Mod' : 'Tornar Mod'}
+                      </Button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Modal Criar Grupo */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
@@ -526,7 +837,7 @@ export default function GroupsPage() {
 
           <form onSubmit={handleCreate} className="space-y-3.5 pt-2">
             <div className="space-y-1">
-              <label className="text-xs font-bold text-zinc-700">Nome do grupo</label>
+              <label className="text-xs font-bold text-muted-foreground">Nome do grupo</label>
               <Input
                 value={newGroupName}
                 onChange={(e) => setNewGroupName(e.target.value)}
@@ -536,7 +847,9 @@ export default function GroupsPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-zinc-700">Descrição (opcional)</label>
+              <label className="text-xs font-bold text-muted-foreground">
+                Descrição (opcional)
+              </label>
               <Textarea
                 value={newGroupDesc}
                 onChange={(e) => setNewGroupDesc(e.target.value)}
@@ -546,8 +859,10 @@ export default function GroupsPage() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-bold text-zinc-700">Foto do grupo (opcional)</label>
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 p-3 text-xs font-bold text-zinc-600 transition hover:bg-zinc-50">
+              <label className="text-xs font-bold text-muted-foreground">
+                Foto do grupo (opcional)
+              </label>
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-bold text-muted-foreground transition hover:bg-muted">
                 <ImagePlus className="h-4 w-4 text-[#4d0cff]" />
                 {newGroupImage ? newGroupImage.name : 'Escolher foto'}
                 <input
@@ -571,7 +886,7 @@ export default function GroupsPage() {
               <Button
                 type="submit"
                 disabled={creating || !newGroupName.trim()}
-                className="rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
+                className="rounded-full bg-[#4d0cff] font-bold text-white hover:bg-[#3d00dc]"
               >
                 {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Criar Grupo

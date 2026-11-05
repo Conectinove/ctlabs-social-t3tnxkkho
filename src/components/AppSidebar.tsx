@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
+import { useNotifications } from '@/contexts/NotificationsContext'
 import { Community } from '@/types'
 import { getUserCommunities } from '@/services/communities'
 import { communityImageUrl } from '@/lib/media'
@@ -44,27 +45,18 @@ const moderationItem = { label: 'Moderação', icon: ShieldCheck, href: '/modera
 export default function AppSidebar() {
   const { user, logout } = useAuth()
   const { openAuth } = useAuthDialog()
+  const { unreadNotifications, unreadMessages } = useNotifications()
   const navigate = useNavigate()
   const [communities, setCommunities] = useState<Community[]>([])
-  const [unreadMessages, setUnreadMessages] = useState(0)
 
   useEffect(() => {
     if (!user) {
       setCommunities([])
-      setUnreadMessages(0)
       return
     }
     getUserCommunities(user.id)
       .then(setCommunities)
       .catch(() => setCommunities([]))
-
-    import('@/lib/pocketbase/client').then(({ default: pbClient }) => {
-      pbClient
-        .collection('messages')
-        .getList(1, 1, { filter: `recipient='${user.id}' && read=false` })
-        .then((res) => setUnreadMessages(res.totalItems))
-        .catch(() => setUnreadMessages(0))
-    })
   }, [user])
 
   const createPost = () => {
@@ -112,11 +104,13 @@ export default function AppSidebar() {
           >
             <item.icon className="h-[19px] w-[19px]" strokeWidth={1.8} />
             {item.label}
-            {item.href === '/notificacoes' && user && (
-              <span className="ml-auto h-2 w-2 rounded-full bg-[#ff2449]" />
+            {item.href === '/notificacoes' && user && unreadNotifications > 0 && (
+              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ff2449] px-1 text-[10px] font-black text-white animate-pulse">
+                {unreadNotifications > 9 ? '9+' : unreadNotifications}
+              </span>
             )}
-            {item.href === '/conversas' && unreadMessages > 0 && (
-              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[#4d0cff] px-1 text-[10px] font-black text-white">
+            {item.href === '/conversas' && user && unreadMessages > 0 && (
+              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[#4d0cff] px-1 text-[10px] font-black text-white animate-pulse">
                 {unreadMessages > 9 ? '9+' : unreadMessages}
               </span>
             )}

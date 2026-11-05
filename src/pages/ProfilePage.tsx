@@ -10,9 +10,10 @@ import {
   UserPlus,
   UserX,
 } from 'lucide-react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
+import CreatorDashboard from '@/components/CreatorDashboard'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -57,6 +58,8 @@ export default function ProfilePage() {
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = searchParams.get('tab') || 'posts'
 
   useEffect(() => {
     setLoading(true)
@@ -297,12 +300,39 @@ export default function ProfilePage() {
         )}
       </div>
 
-      <div className="flex h-12 items-center justify-center gap-2 border-y text-sm font-black text-[#4d0cff]">
-        <Grid3X3 className="h-4 w-4" />
-        Publicações
+      {/* Abas do Perfil: Publicações e Painel do Criador (quando próprio ou criador) */}
+      <div className="flex h-12 items-center justify-center gap-6 border-y text-sm font-black">
+        <button
+          onClick={() => setSearchParams({})}
+          className={`flex h-full items-center gap-2 border-b-2 px-3 transition ${
+            activeTab === 'posts'
+              ? 'border-[#4d0cff] text-[#4d0cff]'
+              : 'border-transparent text-zinc-500 hover:text-zinc-900'
+          }`}
+        >
+          <Grid3X3 className="h-4 w-4" />
+          Publicações ({posts.length})
+        </button>
+        {own && (
+          <button
+            onClick={() => setSearchParams({ tab: 'criador' })}
+            className={`flex h-full items-center gap-2 border-b-2 px-3 transition ${
+              activeTab === 'criador'
+                ? 'border-[#4d0cff] text-[#4d0cff]'
+                : 'border-transparent text-zinc-500 hover:text-zinc-900'
+            }`}
+          >
+            <Crown className="h-4 w-4 text-amber-500" />
+            Painel do Criador
+          </button>
+        )}
       </div>
 
-      {isMutualBlocked ? (
+      {activeTab === 'criador' && own ? (
+        <div className="p-4">
+          <CreatorDashboard userId={profile.id} isOwnProfile={true} />
+        </div>
+      ) : isMutualBlocked ? (
         <div className="py-20 text-center text-sm text-zinc-400">
           Publicações ocultas devido a bloqueio ativo.
         </div>
