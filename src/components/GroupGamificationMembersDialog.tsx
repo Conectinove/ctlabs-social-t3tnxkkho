@@ -342,8 +342,11 @@ export default function GroupGamificationMembersDialog({
                                 </Badge>
                               )}
                               {role === 'vip' && (
-                                <Badge className="bg-purple-600 text-[9px] text-white px-1.5 py-0">
-                                  ⭐ VIP
+                                <Badge
+                                  className="bg-amber-400 text-zinc-950 font-black border border-amber-300 text-[9px] px-1.5 py-0 shadow-xs"
+                                  title="Benefícios VIP: nome dourado no chat, acesso ao canal VIP e destaque nos membros"
+                                >
+                                  ⭐ VIP (Destaque Dourado)
                                 </Badge>
                               )}
                               {role === 'collaborator' && (
@@ -430,7 +433,12 @@ export default function GroupGamificationMembersDialog({
                               <Badge className="bg-blue-600 text-[10px] text-white">🛡️ Mod</Badge>
                             )}
                             {role === 'vip' && (
-                              <Badge className="bg-purple-600 text-[10px] text-white">⭐ VIP</Badge>
+                              <Badge
+                                className="bg-amber-400 text-zinc-950 font-black border border-amber-300 text-[10px]"
+                                title="Benefícios VIP: nome dourado no chat, canal exclusivo e prioridade"
+                              >
+                                ⭐ VIP
+                              </Badge>
                             )}
                             {role === 'collaborator' && (
                               <Badge className="bg-emerald-600 text-[10px] text-white">

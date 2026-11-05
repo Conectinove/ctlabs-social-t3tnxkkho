@@ -287,14 +287,14 @@ export default function ProfilePage() {
                     />
                   </div>
 
-                  {/* Badge "Ctlabs OG" estilo Club sobreposto no avatar para usuários premium */}
+                  {/* Badge "VIP ⭐" sobreposto no avatar para usuários premium */}
                   {profile.is_premium && (
                     <span
-                      className="absolute -top-1 -right-1 flex items-center gap-1 rounded-full bg-amber-400 text-zinc-950 font-black text-[9px] px-2 py-0.5 shadow-sm border border-white uppercase tracking-wider"
-                      title="Membro Original Ctlabs OG"
+                      className="absolute -top-1 -right-1 flex items-center gap-1 rounded-full bg-gradient-to-r from-amber-400 to-amber-500 text-zinc-950 font-black text-[9px] px-2 py-0.5 shadow-md border-2 border-white uppercase tracking-wider"
+                      title="Membro VIP Ctlabs ⭐"
                     >
-                      <Sparkles className="h-2.5 w-2.5 fill-zinc-950" />
-                      Ctlabs OG
+                      <Star className="h-2.5 w-2.5 fill-zinc-950 stroke-zinc-950" />
+                      VIP ⭐
                     </span>
                   )}
                 </div>
@@ -383,9 +383,26 @@ export default function ProfilePage() {
               {/* NOME EM NEGRITO COM SELO DE VERIFICADO AZUL E BADGES DECORATIVOS */}
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-black text-zinc-900 tracking-tight">
-                    {profile.name || profile.username}
+                  <h1
+                    className={cn(
+                      'text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2',
+                      profile.is_premium
+                        ? 'text-amber-600 dark:text-amber-400 drop-shadow-xs'
+                        : 'text-zinc-900',
+                    )}
+                  >
+                    <span>{profile.name || profile.username}</span>
                   </h1>
+
+                  {profile.is_premium && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-xs font-black text-amber-800 shadow-2xs"
+                      title="Assinante VIP Oficial do Ctlabs"
+                    >
+                      <Star className="h-3 w-3 fill-amber-500 text-amber-600" />
+                      VIP ⭐
+                    </span>
+                  )}
 
                   {/* Selo azul de verificado com check branco como no print */}
                   {profile.verified && (

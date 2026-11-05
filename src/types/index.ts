@@ -89,6 +89,7 @@ export interface Post {
   audio?: string
   is_live_post?: boolean
   pinned?: boolean
+  scheduled_at?: string
   stream_title?: string
   stream_url?: string
   stream_platform?: string
@@ -180,6 +181,7 @@ export interface Message {
   sender: string
   recipient: string
   text: string
+  audio?: string
   read?: boolean
   created?: string
   updated?: string
@@ -369,6 +371,7 @@ export interface Group {
   collaborators?: string[]
   announcers?: string[]
   recruiters?: string[]
+  discord_webhook_url?: string
   is_paid?: boolean
   price_cents?: number
   pinned_message?: string
@@ -393,6 +396,7 @@ export interface GroupMessage {
   group: string
   sender: string
   text: string
+  audio?: string
   is_vip?: boolean
   created: string
   updated: string

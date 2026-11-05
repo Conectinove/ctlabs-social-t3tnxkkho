@@ -66,6 +66,12 @@ export const postVideoUrl = (post: Post) =>
 export const postAudioUrl = (post: Post) =>
   post.audio ? fileUrl('posts', post.id, post.audio) : ''
 
+export const messageAudioUrl = (messageId: string, filename?: string) =>
+  filename ? fileUrl('messages', messageId, filename) : ''
+
+export const groupMessageAudioUrl = (messageId: string, filename?: string) =>
+  filename ? fileUrl('group_messages', messageId, filename) : ''
+
 export const pollOptionImageUrl = (post: Post, optionIndex: number) => {
   // 1. Array poll_option_images (URLs ou nomes de arquivo)
   const list = post.poll_option_images

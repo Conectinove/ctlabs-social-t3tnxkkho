@@ -144,28 +144,48 @@ export const sendGroupMessage = async (
   groupId: string,
   text: string,
   isVip: boolean = false,
+  audioFile?: File | Blob | null,
 ): Promise<GroupMessage> => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
 
-  const message = await pb.collection('group_messages').create<GroupMessage>(
-    {
-      group: groupId,
-      sender: currentUserId,
-      text,
-      is_vip: isVip,
-    },
-    {
+  let message: GroupMessage
+
+  if (audioFile) {
+    const formData = new FormData()
+    formData.append('group', groupId)
+    formData.append('sender', currentUserId)
+    formData.append('text', text || 'Mensagem de voz 🎙️')
+    if (isVip) formData.append('is_vip', 'true')
+    const file =
+      audioFile instanceof File
+        ? audioFile
+        : new File([audioFile], 'grupo_voz.webm', { type: audioFile.type || 'audio/webm' })
+    formData.append('audio', file)
+
+    message = await pb.collection('group_messages').create<GroupMessage>(formData, {
       expand: 'sender',
-    },
-  )
+    })
+  } else {
+    message = await pb.collection('group_messages').create<GroupMessage>(
+      {
+        group: groupId,
+        sender: currentUserId,
+        text,
+        is_vip: isVip,
+      },
+      {
+        expand: 'sender',
+      },
+    )
+  }
 
   // Atualizar last_message_text e last_message_time no grupo se for mensagem geral
   if (!isVip) {
     await pb
       .collection('groups')
       .update(groupId, {
-        last_message_text: text,
+        last_message_text: text || 'Mensagem de voz 🎙️',
         last_message_time: new Date().toISOString(),
       })
       .catch(() => {})

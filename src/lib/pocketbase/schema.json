@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T22:11:08.618Z",
+  "generatedAt": "2026-11-05T22:27:23.214Z",
   "collections": [
     {
       "name": "users",
@@ -463,13 +463,20 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "scheduled_at",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_posts_author ON posts (author)",
         "CREATE INDEX idx_posts_community ON posts (community)",
         "CREATE INDEX idx_posts_group ON posts (group)",
-        "CREATE INDEX idx_posts_author_pinned ON posts (author, pinned)"
+        "CREATE INDEX idx_posts_author_pinned ON posts (author, pinned)",
+        "CREATE INDEX idx_posts_scheduled_at ON posts (scheduled_at)"
       ]
     },
     {
@@ -661,6 +668,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "audio",
+          "type": "file",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_messages_pair ON messages (sender, recipient)"]
@@ -1610,6 +1623,12 @@
           "required": false,
           "system": false,
           "collectionRef": "users"
+        },
+        {
+          "name": "discord_webhook_url",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_groups_owner ON groups (owner)"]
@@ -1662,6 +1681,12 @@
         {
           "name": "is_vip",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audio",
+          "type": "file",
           "required": false,
           "system": false
         }

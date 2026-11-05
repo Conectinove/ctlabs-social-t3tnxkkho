@@ -317,10 +317,26 @@ export default function PostCard({
             <button
               type="button"
               onClick={() => author && navigate(`/perfil/${author.id}`)}
-              className="truncate text-[15px] font-bold text-zinc-900 hover:underline"
+              className={cn(
+                'truncate text-[15px] font-bold hover:underline flex items-center gap-1',
+                author?.is_premium
+                  ? 'text-amber-600 dark:text-amber-400 font-extrabold'
+                  : 'text-zinc-900',
+              )}
             >
-              {author?.username || author?.name || 'usuário'}
+              <span>{author?.username || author?.name || 'usuário'}</span>
             </button>
+
+            {/* Selo VIP ⭐ para autores premium em todos os posts */}
+            {author?.is_premium && (
+              <span
+                className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 border border-amber-300 px-1.5 py-0.2 text-[10px] font-black text-amber-800 shadow-2xs select-none"
+                title="Membro VIP Ctlabs ⭐"
+              >
+                <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-600" />
+                VIP ⭐
+              </span>
+            )}
 
             {/* Selo verificado circular azul/roxo com check branco */}
             {author?.verified && (
@@ -338,6 +354,20 @@ export default function PostCard({
                 title="Publicação fixada no topo"
               >
                 Fixado 📌
+              </span>
+            )}
+
+            {post.scheduled_at && new Date(post.scheduled_at).getTime() > Date.now() && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700 border border-blue-200"
+                title={`Agendado para ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(post.scheduled_at))}`}
+              >
+                🕒 Agendado (
+                {new Intl.DateTimeFormat('pt-BR', {
+                  dateStyle: 'short',
+                  timeStyle: 'short',
+                }).format(new Date(post.scheduled_at))}
+                )
               </span>
             )}
 

@@ -8,17 +8,40 @@ export const getPosts = async (options?: {
   page?: number
   perPage?: number
   currentUserId?: string
+  includeScheduledForUser?: string
 }) => {
+  const nowIso = new Date().toISOString()
+  const uid = options?.currentUserId || pb.authStore.record?.id
+  const authorWhoCanSeeScheduled = options?.includeScheduledForUser || uid
+
+  // Filtro de agendamento: não exibir posts agendados para o futuro,
+  // exceto se o autor for o próprio usuário autenticado que está visualizando seus próprios posts (ex: no perfil do autor)
+  let filterWithSchedule = options?.filter || ''
+  if (!filterWithSchedule) {
+    filterWithSchedule = authorWhoCanSeeScheduled
+      ? `(scheduled_at='' || scheduled_at<='${nowIso}' || author='${authorWhoCanSeeScheduled}')`
+      : `(scheduled_at='' || scheduled_at<='${nowIso}')`
+  }
+
   const result = await pb
     .collection('posts')
     .getList<Post>(options?.page || 1, options?.perPage || 30, {
       sort: options?.sort || '-pinned,-created',
-      filter: options?.filter || '',
+      filter: filterWithSchedule,
       expand: 'author,community,repost_of,repost_of.author,repost_of.community',
     })
 
   let items = result.items
-  const uid = options?.currentUserId || pb.authStore.record?.id
+
+  // Filtro adicional no cliente para garantir que agendados para o futuro de outros autores nunca vazem
+  const nowTime = Date.now()
+  items = items.filter((p) => {
+    if (!p.scheduled_at) return true
+    const scheduledTime = new Date(p.scheduled_at).getTime()
+    if (isNaN(scheduledTime) || scheduledTime <= nowTime) return true
+    // Se ainda está no futuro, somente o autor do post pode ver
+    return Boolean(uid && p.author === uid)
+  })
 
   if (uid) {
     try {
@@ -62,6 +85,7 @@ export interface CreatePostData {
   stream_title?: string
   stream_url?: string
   stream_platform?: string
+  scheduledAt?: string | null
 }
 
 export const createPost = async (data: CreatePostData) => {
@@ -99,6 +123,7 @@ export const createPost = async (data: CreatePostData) => {
   if (data.isExclusive) formData.append('is_exclusive', 'true')
   if (data.isPaid) formData.append('is_paid', 'true')
   if (data.isPaid && data.priceCents) formData.append('price_cents', String(data.priceCents))
+  if (data.scheduledAt) formData.append('scheduled_at', data.scheduledAt)
 
   const created = await pb.collection('posts').create<Post>(formData, {
     expand: 'author,community,repost_of,repost_of.author,repost_of.community',

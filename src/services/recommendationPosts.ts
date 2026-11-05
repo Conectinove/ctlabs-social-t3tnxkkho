@@ -42,7 +42,16 @@ export const getRecommendedPosts = async (options?: {
     }
   }
 
-  return rankPosts(items, context)
+  // Filtro adicional no cliente para garantir que agendados para o futuro de outros autores nunca vazem
+  const nowTime = Date.now()
+  const filtered = items.filter((p) => {
+    if (!p.scheduled_at) return true
+    const scheduledTime = new Date(p.scheduled_at).getTime()
+    if (isNaN(scheduledTime) || scheduledTime <= nowTime) return true
+    return Boolean(currentUserId && p.author === currentUserId)
+  })
+
+  return rankPosts(filtered, context)
 }
 
 /** O usuário já desbloqueou este post pago? */

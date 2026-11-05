@@ -53,9 +53,30 @@ export const getMessages = async () => {
   return result.items
 }
 
-export const sendMessage = async (recipientId: string, text: string) => {
+export const sendMessage = async (
+  recipientId: string,
+  text: string,
+  audioFile?: File | Blob | null,
+) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
+
+  if (audioFile) {
+    const formData = new FormData()
+    formData.append('sender', currentUserId)
+    formData.append('recipient', recipientId)
+    formData.append('text', text || 'Mensagem de voz 🎙️')
+    formData.append('read', 'false')
+    const file =
+      audioFile instanceof File
+        ? audioFile
+        : new File([audioFile], 'mensagem_voz.webm', { type: audioFile.type || 'audio/webm' })
+    formData.append('audio', file)
+
+    return await pb.collection('messages').create<Message>(formData, {
+      expand: 'sender,recipient',
+    })
+  }
 
   return await pb.collection('messages').create<Message>(
     {
