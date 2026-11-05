@@ -28,6 +28,8 @@ import {
 } from 'lucide-react'
 
 type DateFilter = 'all' | 'today' | 'this_week' | 'upcoming' | 'past'
+type EventSort = 'date_asc' | 'date_desc' | 'popularity'
+type MyEventsScope = 'all' | 'created' | 'attending'
 
 const CATEGORY_OPTIONS: { id: string; label: string }[] = [
   { id: 'all', label: 'Todas as categorias' },
@@ -54,7 +56,9 @@ export default function EventsPage() {
   const [events, setEvents] = useState<EventItem[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedCategory, setSelectedCategory] = useState<string>('all')
-  const [dateFilter, setDateFilter] = useState<DateFilter>('all')
+  const [dateFilter, setDateFilter] = useState<DateFilter>('upcoming')
+  const [sortBy, setSortBy] = useState<EventSort>('date_asc')
+  const [myEventsScope, setMyEventsScope] = useState<MyEventsScope>('all')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null)
   const [attendingMap, setAttendingMap] = useState<Record<string, boolean>>({})
@@ -116,29 +120,47 @@ export default function EventsPage() {
     return { ...ev, isLive, isPast, dateObj: d }
   })
 
-  // Filtragem combinada por Categoria e por Data
-  const filteredEvents = enriched.filter((ev) => {
-    // Filtro de categoria
-    if (selectedCategory !== 'all' && ev.category !== selectedCategory) {
-      return false
-    }
+  // Filtragem combinada por Categoria, Data e Meus Eventos + Ordenação
+  const filteredEvents = enriched
+    .filter((ev) => {
+      // Filtro de categoria
+      if (selectedCategory !== 'all' && ev.category !== selectedCategory) {
+        return false
+      }
 
-    // Filtro de data
-    if (dateFilter === 'today') {
-      return ev.dateObj >= startOfToday && ev.dateObj <= endOfToday
-    }
-    if (dateFilter === 'this_week') {
-      return ev.dateObj >= startOfToday && ev.dateObj <= endOfWeek
-    }
-    if (dateFilter === 'upcoming') {
-      return ev.dateObj >= startOfToday || ev.isLive
-    }
-    if (dateFilter === 'past') {
-      return ev.isPast
-    }
+      // Filtro de "Meus eventos"
+      if (myEventsScope === 'created') {
+        if (!user || ev.creator !== user.id) return false
+      } else if (myEventsScope === 'attending') {
+        if (!user || !attendingMap[ev.id]) return false
+      }
 
-    return true // 'all'
-  })
+      // Filtro de data (hoje, esta semana, futuros/próximos, todos, passados)
+      if (dateFilter === 'today') {
+        return ev.dateObj >= startOfToday && ev.dateObj <= endOfToday
+      }
+      if (dateFilter === 'this_week') {
+        return ev.dateObj >= startOfToday && ev.dateObj <= endOfWeek
+      }
+      if (dateFilter === 'upcoming') {
+        return ev.dateObj >= startOfToday || ev.isLive
+      }
+      if (dateFilter === 'past') {
+        return ev.isPast
+      }
+
+      return true // 'all'
+    })
+    .sort((a, b) => {
+      if (sortBy === 'popularity') {
+        return (b.attendees_count || 0) - (a.attendees_count || 0)
+      }
+      if (sortBy === 'date_desc') {
+        return b.dateObj.getTime() - a.dateObj.getTime()
+      }
+      // date_asc padrão (próximos eventos primeiro)
+      return a.dateObj.getTime() - b.dateObj.getTime()
+    })
 
   const handleToggleAttendance = async (eventId: string) => {
     if (!user) {
@@ -187,10 +209,17 @@ export default function EventsPage() {
     })
   }
 
-  const hasActiveFilters = selectedCategory !== 'all' || dateFilter !== 'all'
+  const hasActiveFilters =
+    selectedCategory !== 'all' ||
+    dateFilter !== 'upcoming' ||
+    sortBy !== 'date_asc' ||
+    myEventsScope !== 'all'
+
   const resetFilters = () => {
     setSelectedCategory('all')
-    setDateFilter('all')
+    setDateFilter('upcoming')
+    setSortBy('date_asc')
+    setMyEventsScope('all')
   }
 
   return (
@@ -217,13 +246,55 @@ export default function EventsPage() {
         }
       />
 
-      {/* Barra de Filtros por Data */}
+      {/* Barra de Filtros por Escopo (Todos vs Meus Eventos) se logado */}
+      {user && (
+        <div className="flex border-b border-border bg-card/60 px-4 py-2 gap-2 overflow-x-auto no-scrollbar text-xs font-bold">
+          <span className="text-muted-foreground flex items-center pr-1 text-[11px] uppercase tracking-wider">
+            Escopo:
+          </span>
+          <button
+            onClick={() => setMyEventsScope('all')}
+            className={cn(
+              'rounded-lg px-3 py-1 transition border',
+              myEventsScope === 'all'
+                ? 'border-[#4d0cff] bg-[#4d0cff]/10 text-[#4d0cff]'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Todos os eventos
+          </button>
+          <button
+            onClick={() => setMyEventsScope('attending')}
+            className={cn(
+              'rounded-lg px-3 py-1 transition border',
+              myEventsScope === 'attending'
+                ? 'border-[#4d0cff] bg-[#4d0cff]/10 text-[#4d0cff]'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Inscrito por mim
+          </button>
+          <button
+            onClick={() => setMyEventsScope('created')}
+            className={cn(
+              'rounded-lg px-3 py-1 transition border',
+              myEventsScope === 'created'
+                ? 'border-[#4d0cff] bg-[#4d0cff]/10 text-[#4d0cff]'
+                : 'border-transparent text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Criados por mim
+          </button>
+        </div>
+      )}
+
+      {/* Barra de Filtros por Período */}
       <div className="flex border-b border-border bg-card px-2 overflow-x-auto no-scrollbar">
         {[
-          { id: 'all' as DateFilter, label: 'Todos' },
-          { id: 'upcoming' as DateFilter, label: 'Próximos' },
+          { id: 'upcoming' as DateFilter, label: 'Próximos / Futuros' },
           { id: 'today' as DateFilter, label: 'Hoje' },
           { id: 'this_week' as DateFilter, label: 'Esta Semana' },
+          { id: 'all' as DateFilter, label: 'Todos os períodos' },
           { id: 'past' as DateFilter, label: 'Encerrados' },
         ].map((tab) => (
           <button
@@ -244,8 +315,8 @@ export default function EventsPage() {
         ))}
       </div>
 
-      {/* Barra de Filtros por Categoria com chips */}
-      <div className="border-b border-border bg-muted/30 px-4 py-2.5">
+      {/* Barra de Filtros por Categoria com chips e Ordenação */}
+      <div className="border-b border-border bg-muted/30 px-4 py-3 space-y-2.5">
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
           <Filter className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           {CATEGORY_OPTIONS.map((cat) => {
@@ -267,26 +338,67 @@ export default function EventsPage() {
           })}
         </div>
 
-        {/* Resumo da contagem de resultados e botão para limpar filtros */}
-        <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-          <span>
-            {loading ? (
-              'Carregando eventos...'
-            ) : (
-              <>
-                <strong>{filteredEvents.length}</strong>{' '}
-                {filteredEvents.length === 1 ? 'evento encontrado' : 'eventos encontrados'}
-              </>
+        {/* Linha de Ordenação + Resumo de contagem */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground font-medium">Ordenar:</span>
+            <div className="inline-flex rounded-lg border border-border bg-card p-0.5 text-xs">
+              <button
+                onClick={() => setSortBy('date_asc')}
+                className={cn(
+                  'rounded-md px-2.5 py-1 font-bold transition',
+                  sortBy === 'date_asc'
+                    ? 'bg-[#4d0cff] text-white'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Mais próximos
+              </button>
+              <button
+                onClick={() => setSortBy('popularity')}
+                className={cn(
+                  'rounded-md px-2.5 py-1 font-bold transition',
+                  sortBy === 'popularity'
+                    ? 'bg-[#4d0cff] text-white'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Popularidade (Inscritos)
+              </button>
+              <button
+                onClick={() => setSortBy('date_desc')}
+                className={cn(
+                  'rounded-md px-2.5 py-1 font-bold transition',
+                  sortBy === 'date_desc'
+                    ? 'bg-[#4d0cff] text-white'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Mais distantes
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 text-muted-foreground">
+            <span>
+              {loading ? (
+                'Carregando eventos...'
+              ) : (
+                <>
+                  <strong>{filteredEvents.length}</strong>{' '}
+                  {filteredEvents.length === 1 ? 'evento' : 'eventos'}
+                </>
+              )}
+            </span>
+            {hasActiveFilters && (
+              <button
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 font-bold text-[#4d0cff] hover:underline"
+              >
+                <X className="h-3 w-3" /> Limpar filtros
+              </button>
             )}
-          </span>
-          {hasActiveFilters && (
-            <button
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1 font-bold text-[#4d0cff] hover:underline"
-            >
-              <X className="h-3 w-3" /> Limpar filtros
-            </button>
-          )}
+          </div>
         </div>
       </div>
 

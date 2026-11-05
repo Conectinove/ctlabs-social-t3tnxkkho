@@ -46,6 +46,7 @@ import {
 import { Post, SupportTicket } from '@/types'
 import SubscriptionSection from '@/components/SubscriptionSection'
 import BlockedUsersSection from '@/components/BlockedUsersSection'
+import CreatorDashboard from '@/components/CreatorDashboard'
 import PostCard from '@/components/PostCard'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
@@ -431,7 +432,9 @@ export default function SettingsPage() {
               <div className="flex items-center gap-3">
                 <Crown className="h-5 w-5 text-amber-500" />
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">Assinaturas</span>
+                  <span className="text-sm font-semibold text-foreground">
+                    Ctlabs Premium &amp; Painel do Criador
+                  </span>
                   {user?.is_premium && (
                     <Badge className="bg-amber-500 text-[10px] text-white">Premium</Badge>
                   )}
@@ -833,20 +836,32 @@ export default function SettingsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal 5: Assinaturas */}
+      {/* Modal 5: Assinaturas & Painel do Criador */}
       <Dialog
         open={activeModal === 'subscriptions'}
         onOpenChange={(o) => !o && setActiveModal(null)}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Crown className="h-5 w-5 text-amber-500" />
-              Assinaturas
+              Ctlabs Premium &amp; Painel do Criador
             </DialogTitle>
-            <DialogDescription>Gerencie sua assinatura do Ctlabs Premium.</DialogDescription>
+            <DialogDescription>
+              Gerencie seu plano VIP, acompanhe receita acumulada, métricas dos posts e compradores
+              dos seus conteúdos (simulado).
+            </DialogDescription>
           </DialogHeader>
-          <SubscriptionSection />
+
+          <div className="space-y-6 pt-2">
+            <SubscriptionSection />
+
+            {user && (
+              <div className="border-t border-border pt-6">
+                <CreatorDashboard userId={user.id} isOwnProfile />
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
 

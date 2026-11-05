@@ -9,6 +9,8 @@ import {
   pinGroupMessage,
   toggleGroupModerator,
   deleteGroupMessage,
+  removeMemberFromGroup,
+  updateGroup,
 } from '@/services/groups'
 import { getMyBlockedUsers } from '@/services/blocks'
 import { Group, GroupMessage, User } from '@/types'
@@ -52,6 +54,8 @@ import {
   Trash2,
   Users2,
   X,
+  Settings,
+  UserMinus,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 
@@ -78,6 +82,13 @@ export default function GroupsPage() {
   const [newGroupDesc, setNewGroupDesc] = useState('')
   const [newGroupImage, setNewGroupImage] = useState<File | null>(null)
   const [creating, setCreating] = useState(false)
+
+  // Estados de edição de grupo pelo dono
+  const [editOpen, setEditOpen] = useState(false)
+  const [editName, setEditName] = useState('')
+  const [editDesc, setEditDesc] = useState('')
+  const [editImage, setEditImage] = useState<File | null>(null)
+  const [savingEdit, setSavingEdit] = useState(false)
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -379,6 +390,56 @@ export default function GroupsPage() {
     }
   }
 
+  // Remover membro do grupo (dono ou moderador)
+  const handleRemoveMember = async (memberId: string, memberName: string) => {
+    if (!selectedGroup) return
+    if (!confirm(`Tem certeza que deseja remover ${memberName} do grupo?`)) return
+    try {
+      const updated = await removeMemberFromGroup(selectedGroup.id, memberId)
+      setSelectedGroup(updated)
+      setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)))
+      setGroupMemberList((prev) => prev.filter((m) => m.id !== memberId))
+      toast({ title: `${memberName} foi removido(a) do grupo.` })
+    } catch {
+      toast({ title: 'Erro ao remover membro', variant: 'destructive' })
+    }
+  }
+
+  // Abrir edição do grupo (apenas dono)
+  const openEditModal = () => {
+    if (!selectedGroup) return
+    setEditName(selectedGroup.name)
+    setEditDesc(selectedGroup.description || '')
+    setEditImage(null)
+    setEditOpen(true)
+  }
+
+  // Salvar edição do grupo
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedGroup || !editName.trim()) return
+    setSavingEdit(true)
+    try {
+      const updated = await updateGroup(selectedGroup.id, {
+        name: editName.trim(),
+        description: editDesc.trim(),
+        image: editImage || undefined,
+      })
+      setSelectedGroup(updated)
+      setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)))
+      setEditOpen(false)
+      toast({ title: 'Informações do grupo atualizadas com sucesso!' })
+    } catch (err) {
+      toast({
+        title: 'Erro ao atualizar grupo',
+        description: err instanceof Error ? err.message : '',
+        variant: 'destructive',
+      })
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
   // Encontrar mensagem fixada se houver
   const pinnedMsg = selectedGroup?.pinned_message
     ? messages.find((m) => m.id === selectedGroup.pinned_message)
@@ -527,6 +588,19 @@ export default function GroupsPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
+                  {isOwner(selectedGroup) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={openEditModal}
+                      className="rounded-full text-xs font-bold text-muted-foreground hover:text-foreground"
+                      title="Editar Informações do Grupo"
+                    >
+                      <Settings className="mr-1 h-3.5 w-3.5" />
+                      Editar
+                    </Button>
+                  )}
+
                   <Button
                     size="sm"
                     variant="outline"
@@ -803,22 +877,113 @@ export default function GroupsPage() {
                       </div>
                     </div>
 
-                    {/* Botão de atribuir/remover cargo (apenas o dono pode) */}
-                    {isGroupOwnerMe && !memberIsOwner && (
-                      <Button
-                        size="sm"
-                        variant={memberIsMod ? 'destructive' : 'outline'}
-                        onClick={() => handleToggleMod(m.id)}
-                        className="rounded-full text-xs font-bold"
-                      >
-                        {memberIsMod ? 'Remover Mod' : 'Tornar Mod'}
-                      </Button>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {/* Botão de atribuir/remover cargo (apenas o dono pode) */}
+                      {isGroupOwnerMe && !memberIsOwner && (
+                        <Button
+                          size="sm"
+                          variant={memberIsMod ? 'secondary' : 'outline'}
+                          onClick={() => handleToggleMod(m.id)}
+                          className="rounded-full text-xs font-bold h-7 px-2.5"
+                        >
+                          {memberIsMod ? 'Remover Mod' : 'Tornar Mod'}
+                        </Button>
+                      )}
+
+                      {/* Botão de remover membro (dono ou moderador podem remover, mas mods não podem remover o dono ou outros mods) */}
+                      {canManageGroup(selectedGroup || ({} as any)) &&
+                        !memberIsOwner &&
+                        m.id !== user?.id &&
+                        (!memberIsMod || isGroupOwnerMe) && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => handleRemoveMember(m.id, m.name)}
+                            className="rounded-full text-xs font-bold text-muted-foreground hover:text-destructive h-7 px-2"
+                            title="Remover membro do grupo"
+                          >
+                            <UserMinus className="h-3.5 w-3.5 mr-1" />
+                            Remover
+                          </Button>
+                        )}
+                    </div>
                   </div>
                 )
               })}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Editar Informações do Grupo (apenas dono) */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black">
+              <Settings className="h-5 w-5 text-[#4d0cff]" />
+              Editar Informações do Grupo
+            </DialogTitle>
+            <DialogDescription>
+              Atualize o nome, descrição ou foto do grupo como dono do canal.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveEdit} className="space-y-3.5 pt-2">
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground">Nome do grupo</label>
+              <Input
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Nome do canal"
+                required
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground">Descrição</label>
+              <Textarea
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                placeholder="Qual o propósito deste grupo?"
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground">
+                Alterar foto do grupo (opcional)
+              </label>
+              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border p-3 text-xs font-bold text-muted-foreground transition hover:bg-muted">
+                <ImagePlus className="h-4 w-4 text-[#4d0cff]" />
+                {editImage ? editImage.name : 'Escolher nova foto'}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setEditImage(e.target.files?.[0] || null)}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setEditOpen(false)}
+                className="rounded-full font-bold"
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="submit"
+                disabled={savingEdit || !editName.trim()}
+                className="rounded-full bg-[#4d0cff] font-bold text-white hover:bg-[#3d00dc]"
+              >
+                {savingEdit ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Salvar Alterações
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
 

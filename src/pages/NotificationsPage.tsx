@@ -22,6 +22,8 @@ import { NotificationItem } from '@/types'
 import { getNotifications, markAllNotificationsRead, markNotificationRead } from '@/services/social'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
+import { useNotifications } from '@/contexts/NotificationsContext'
+import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { timeAgo } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
@@ -32,26 +34,84 @@ type FilterTab = 'all' | 'interactions' | 'communities' | 'revenue' | 'followers
 export default function NotificationsPage() {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
+  const { refreshCounts } = useNotifications()
   const [items, setItems] = useState<NotificationItem[]>([])
   const [loading, setLoading] = useState(true)
   const [markingAll, setMarkingAll] = useState(false)
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
   const navigate = useNavigate()
 
+  const loadNotifications = async (showLoading = false) => {
+    if (!user) return
+    if (showLoading) setLoading(true)
+    try {
+      const data = await getNotifications()
+      setItems(data)
+    } finally {
+      if (showLoading) setLoading(false)
+    }
+  }
+
   useEffect(() => {
     if (!user) {
       setLoading(false)
       return
     }
-    getNotifications()
-      .then(setItems)
-      .finally(() => setLoading(false))
-  }, [user])
+    loadNotifications(true)
+
+    // Realtime listener para novas notificações na página
+    let unsub: (() => void) | null = null
+    pb.collection('notifications')
+      .subscribe<NotificationItem>('*', async (e) => {
+        if (e.record.user === user.id) {
+          // Se for nova notificação, busca expand ou recarrega
+          if (e.action === 'create') {
+            try {
+              const fullRecord = await pb
+                .collection('notifications')
+                .getOne<NotificationItem>(e.record.id, {
+                  expand: 'actor,post,community',
+                })
+              setItems((prev) => {
+                if (prev.some((n) => n.id === fullRecord.id)) return prev
+                return [fullRecord, ...prev]
+              })
+            } catch {
+              loadNotifications(false)
+            }
+          } else if (e.action === 'update') {
+            setItems((prev) => prev.map((n) => (n.id === e.record.id ? { ...n, ...e.record } : n)))
+          } else if (e.action === 'delete') {
+            setItems((prev) => prev.filter((n) => n.id !== e.record.id))
+          }
+          refreshCounts()
+        }
+      })
+      .then((u) => {
+        unsub = u
+      })
+      .catch(() => {})
+
+    // Polling de backup a cada 4 segundos caso WebSockets estejam instáveis
+    const pollInterval = setInterval(() => {
+      loadNotifications(false)
+    }, 4000)
+
+    return () => {
+      if (unsub) unsub()
+      else
+        pb.collection('notifications')
+          .unsubscribe('*')
+          .catch(() => {})
+      clearInterval(pollInterval)
+    }
+  }, [user?.id])
 
   const openItem = async (item: NotificationItem) => {
     if (!item.read) {
       await markNotificationRead(item.id)
       setItems((p) => p.map((n) => (n.id === item.id ? { ...n, read: true } : n)))
+      refreshCounts()
     }
     if (item.post) {
       navigate(`/post/${item.post}`)
@@ -68,6 +128,7 @@ export default function NotificationsPage() {
     try {
       await markAllNotificationsRead(user.id)
       setItems((prev) => prev.map((n) => ({ ...n, read: true })))
+      refreshCounts()
     } finally {
       setMarkingAll(false)
     }

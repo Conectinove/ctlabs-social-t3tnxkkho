@@ -45,6 +45,14 @@ export const NotificationsProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     refreshCounts()
+    if (!user) return
+
+    // Polling de backup a cada 5 segundos para garantir contagens sempre frescas
+    const interval = setInterval(() => {
+      refreshCounts()
+    }, 5000)
+
+    return () => clearInterval(interval)
   }, [user?.id])
 
   // Subscrições realtime para notificações e mensagens privadas

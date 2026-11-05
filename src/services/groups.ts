@@ -7,6 +7,27 @@ export interface CreateGroupData {
   image?: File
 }
 
+export interface UpdateGroupData {
+  name?: string
+  description?: string
+  image?: File
+}
+
+/** Atualizar dados do grupo (nome, descrição, imagem) — pelo dono */
+export const updateGroup = async (groupId: string, data: UpdateGroupData): Promise<Group> => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  const formData = new FormData()
+  if (data.name !== undefined) formData.append('name', data.name)
+  if (data.description !== undefined) formData.append('description', data.description)
+  if (data.image) formData.append('image', data.image)
+
+  return await pb.collection('groups').update<Group>(groupId, formData, {
+    expand: 'owner,pinned_message,pinned_message.sender',
+  })
+}
+
 /** Cria um novo grupo */
 export const createGroup = async (data: CreateGroupData): Promise<Group> => {
   const currentUserId = pb.authStore.record?.id
