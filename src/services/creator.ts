@@ -1,11 +1,38 @@
 import pb from '@/lib/pocketbase/client'
 
+export interface CreatorPostMetricItem {
+  id: string
+  title: string
+  content?: string
+  image?: string
+  created: string
+  likes: number
+  comments: number
+  shares: number
+  views: number
+  engagement: number
+  isPaid?: boolean
+  priceCents?: number
+}
+
+export interface CreatorDailyActivity {
+  dayLabel: string // ex: "01/Nov" ou "Seg"
+  fullDate: string
+  likes: number
+  comments: number
+  posts: number
+  totalActivity: number
+}
+
 export interface CreatorPostStats {
   totalPosts: number
   totalViews: number
   totalLikes: number
   totalComments: number
   totalShares: number
+  topPost: CreatorPostMetricItem | null
+  topThreePosts: CreatorPostMetricItem[]
+  dailyActivity: CreatorDailyActivity[]
 }
 
 export interface CreatorRevenueSummary {
@@ -48,11 +75,32 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   let totalComments = 0
   let totalShares = 0
   let totalViews = 0
+  const postMetricsList: CreatorPostMetricItem[] = []
+
+  // Mapa para os últimos 7 dias de atividade
+  const now = new Date()
+  const last7Days: CreatorDailyActivity[] = []
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now)
+    d.setDate(now.getDate() - i)
+    const dayLabel = d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
+    const fullDate = d.toISOString().slice(0, 10)
+    last7Days.push({
+      dayLabel,
+      fullDate,
+      likes: 0,
+      comments: 0,
+      posts: 0,
+      totalActivity: 0,
+    })
+  }
 
   try {
     const myAllPosts = await pb.collection('posts').getFullList({
       filter: `author='${creatorId}'`,
-      fields: 'id,title,likes_count,comments_count,shares_count,price_cents,is_paid,created',
+      fields:
+        'id,title,content,image,likes_count,comments_count,shares_count,price_cents,is_paid,created',
+      sort: '-created',
     })
     totalPosts = myAllPosts.length
     for (const p of myAllPosts) {
@@ -62,12 +110,45 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
       totalLikes += l
       totalComments += c
       totalShares += s
-      // Visualizações no Ctlabs: estimativa consolidada com base no alcance de likes, comentários e compartilhamentos
-      totalViews += Math.max(1, l * 8 + c * 12 + s * 15 + 20)
+      const views = Math.max(1, l * 8 + c * 12 + s * 15 + 20)
+      totalViews += views
+      const engagement = l + c * 2 + s * 3
+
+      postMetricsList.push({
+        id: p.id,
+        title: p.title || p.content?.slice(0, 60) || 'Publicação',
+        content: p.content,
+        image: p.image,
+        created: p.created,
+        likes: l,
+        comments: c,
+        shares: s,
+        views,
+        engagement,
+        isPaid: Boolean(p.is_paid),
+        priceCents: p.price_cents,
+      })
+
+      // Mapear atividade por dia se estiver dentro dos últimos 7 dias
+      if (p.created) {
+        const postDate = p.created.slice(0, 10)
+        const dayEntry = last7Days.find((day) => day.fullDate === postDate)
+        if (dayEntry) {
+          dayEntry.posts += 1
+          dayEntry.likes += l
+          dayEntry.comments += c
+          dayEntry.totalActivity += 1 + l + c
+        }
+      }
     }
   } catch (err) {
     console.warn('Erro ao carregar estatísticas de posts do criador:', err)
   }
+
+  // Ordenar por engajamento (likes + comentários*2 + shares*3)
+  postMetricsList.sort((a, b) => b.engagement - a.engagement)
+  const topPost = postMetricsList.length > 0 ? postMetricsList[0] : null
+  const topThreePosts = postMetricsList.slice(0, 3)
 
   // 1. Gorjetas
   try {
@@ -212,6 +293,9 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
       totalLikes,
       totalComments,
       totalShares,
+      topPost,
+      topThreePosts,
+      dailyActivity: last7Days,
     },
     transactions,
   }

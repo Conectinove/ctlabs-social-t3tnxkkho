@@ -8,17 +8,21 @@ import {
   createGroup,
   pinGroupMessage,
   toggleGroupModerator,
+  setMemberRole,
   deleteGroupMessage,
   removeMemberFromGroup,
   updateGroup,
 } from '@/services/groups'
 import { getMyBlockedUsers } from '@/services/blocks'
-import { Group, GroupMessage, User } from '@/types'
+import { Group, GroupMessage, GroupRole, User } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import PageHeader from '@/components/PageHeader'
 import ProfileAvatar from '@/components/ProfileAvatar'
+import GroupCheckoutDialog from '@/components/GroupCheckoutDialog'
+import GroupPaymentsDialog from '@/components/GroupPaymentsDialog'
+import { formatBRL } from '@/lib/monetization'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -56,6 +60,12 @@ import {
   X,
   Settings,
   UserMinus,
+  Star,
+  PenTool,
+  Search,
+  DollarSign,
+  Receipt,
+  Crown,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 
@@ -81,6 +91,8 @@ export default function GroupsPage() {
   const [newGroupName, setNewGroupName] = useState('')
   const [newGroupDesc, setNewGroupDesc] = useState('')
   const [newGroupImage, setNewGroupImage] = useState<File | null>(null)
+  const [newGroupIsPaid, setNewGroupIsPaid] = useState(false)
+  const [newGroupPrice, setNewGroupPrice] = useState('')
   const [creating, setCreating] = useState(false)
 
   // Estados de edição de grupo pelo dono
@@ -88,7 +100,17 @@ export default function GroupsPage() {
   const [editName, setEditName] = useState('')
   const [editDesc, setEditDesc] = useState('')
   const [editImage, setEditImage] = useState<File | null>(null)
+  const [editIsPaid, setEditIsPaid] = useState(false)
+  const [editPrice, setEditPrice] = useState('')
   const [savingEdit, setSavingEdit] = useState(false)
+
+  // Modais de Checkout & Pagantes de Grupo Pago
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [checkoutTargetGroup, setCheckoutTargetGroup] = useState<Group | null>(null)
+  const [paymentsOpen, setPaymentsOpen] = useState(false)
+
+  // Busca instantânea de membros
+  const [memberSearchQuery, setMemberSearchQuery] = useState('')
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -123,6 +145,27 @@ export default function GroupsPage() {
     const uid = userId || user?.id
     if (!uid) return false
     return Array.isArray(group.moderators) && group.moderators.includes(uid)
+  }
+
+  const isVip = (group: Group, userId?: string) => {
+    const uid = userId || user?.id
+    if (!uid) return false
+    return Array.isArray(group.vips) && group.vips.includes(uid)
+  }
+
+  const isCollaborator = (group: Group, userId?: string) => {
+    const uid = userId || user?.id
+    if (!uid) return false
+    return Array.isArray(group.collaborators) && group.collaborators.includes(uid)
+  }
+
+  const getMemberRole = (group: Group, userId: string): GroupRole => {
+    if (group.owner === userId) return 'owner'
+    if (Array.isArray(group.moderators) && group.moderators.includes(userId)) return 'moderator'
+    if (Array.isArray(group.vips) && group.vips.includes(userId)) return 'vip'
+    if (Array.isArray(group.collaborators) && group.collaborators.includes(userId))
+      return 'collaborator'
+    return 'member'
   }
 
   const canManageGroup = (group: Group, userId?: string) => {
@@ -220,6 +263,7 @@ export default function GroupsPage() {
   // Carregar lista de membros ao abrir modal de membros
   const openMembersModal = async () => {
     if (!selectedGroup) return
+    setMemberSearchQuery('')
     setMembersOpen(true)
     setLoadingMembers(true)
     try {
@@ -281,6 +325,14 @@ export default function GroupsPage() {
       openAuth('login')
       return
     }
+
+    // Se for grupo pago e o usuário não for o dono, abrir checkout simulado
+    if (group.is_paid && group.owner !== user.id) {
+      setCheckoutTargetGroup(group)
+      setCheckoutOpen(true)
+      return
+    }
+
     try {
       const updated = await joinGroup(group.id)
       setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)))
@@ -311,12 +363,27 @@ export default function GroupsPage() {
       return
     }
 
+    const priceCents = newGroupIsPaid
+      ? Math.round(parseFloat(newGroupPrice.replace(',', '.') || '0') * 100)
+      : 0
+
+    if (newGroupIsPaid && priceCents <= 0) {
+      toast({
+        title: 'Preço inválido',
+        description: 'Informe um valor maior que zero para o grupo pago.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setCreating(true)
     try {
       const g = await createGroup({
         name: newGroupName.trim(),
         description: newGroupDesc.trim() || undefined,
         image: newGroupImage || undefined,
+        is_paid: newGroupIsPaid,
+        price_cents: priceCents,
       })
       setGroups((prev) => [g, ...prev])
       setSelectedGroup(g)
@@ -324,6 +391,8 @@ export default function GroupsPage() {
       setNewGroupName('')
       setNewGroupDesc('')
       setNewGroupImage(null)
+      setNewGroupIsPaid(false)
+      setNewGroupPrice('')
       toast({ title: 'Grupo criado com sucesso!' })
     } catch (err) {
       toast({
@@ -373,20 +442,32 @@ export default function GroupsPage() {
     }
   }
 
-  // Atribuir/remover cargo de moderador
-  const handleToggleMod = async (memberId: string) => {
+  // Atribuir/promover/rebaixar cargo (apenas dono)
+  const handleChangeRole = async (
+    memberId: string,
+    role: 'moderator' | 'vip' | 'collaborator' | 'member',
+  ) => {
     if (!selectedGroup) return
     try {
-      const updated = await toggleGroupModerator(selectedGroup.id, memberId)
-      setSelectedGroup((prev) => (prev ? { ...prev, moderators: updated.moderators } : null))
-      setGroups((prev) =>
-        prev.map((g) => (g.id === updated.id ? { ...g, moderators: updated.moderators } : g)),
-      )
+      const updated = await setMemberRole(selectedGroup.id, memberId, role)
+      setSelectedGroup(updated)
+      setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)))
+      const roleLabels = {
+        moderator: 'Moderador 🛡️',
+        vip: 'VIP ⭐',
+        collaborator: 'Colaborador ✏️',
+        member: 'Membro',
+      }
       toast({
-        title: 'Permissões atualizadas!',
+        title: 'Cargo atualizado com sucesso!',
+        description: `Novo papel definido para ${roleLabels[role]}.`,
       })
-    } catch {
-      toast({ title: 'Erro ao atualizar moderador', variant: 'destructive' })
+    } catch (err) {
+      toast({
+        title: 'Erro ao atualizar cargo',
+        description: err instanceof Error ? err.message : '',
+        variant: 'destructive',
+      })
     }
   }
 
@@ -411,6 +492,12 @@ export default function GroupsPage() {
     setEditName(selectedGroup.name)
     setEditDesc(selectedGroup.description || '')
     setEditImage(null)
+    setEditIsPaid(!!selectedGroup.is_paid)
+    setEditPrice(
+      selectedGroup.price_cents
+        ? (selectedGroup.price_cents / 100).toFixed(2).replace('.', ',')
+        : '',
+    )
     setEditOpen(true)
   }
 
@@ -418,12 +505,28 @@ export default function GroupsPage() {
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedGroup || !editName.trim()) return
+
+    const priceCents = editIsPaid
+      ? Math.round(parseFloat(editPrice.replace(',', '.') || '0') * 100)
+      : 0
+
+    if (editIsPaid && priceCents <= 0) {
+      toast({
+        title: 'Preço inválido',
+        description: 'Informe um valor maior que zero para o grupo pago.',
+        variant: 'destructive',
+      })
+      return
+    }
+
     setSavingEdit(true)
     try {
       const updated = await updateGroup(selectedGroup.id, {
         name: editName.trim(),
         description: editDesc.trim(),
         image: editImage || undefined,
+        is_paid: editIsPaid,
+        price_cents: priceCents,
       })
       setSelectedGroup(updated)
       setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)))
@@ -511,15 +614,27 @@ export default function GroupsPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-1">
                         <p className="truncate text-sm font-black text-foreground">{g.name}</p>
-                        <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
-                          <Users2 className="h-3 w-3" />
-                          {memberCount}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {g.is_paid && (
+                            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[10px] font-bold px-1.5 py-0 h-4">
+                              {formatBRL(g.price_cents || 0)}
+                            </Badge>
+                          )}
+                          <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+                            <Users2 className="h-3 w-3" />
+                            {memberCount}
+                          </span>
+                        </div>
                       </div>
                       <p className="truncate text-xs text-muted-foreground">
                         {g.last_message_text || g.description || 'Nenhuma mensagem recente'}
                       </p>
-                      <div className="mt-1 flex items-center gap-1">
+                      <div className="mt-1 flex items-center gap-1 flex-wrap">
+                        {g.is_paid && (
+                          <span className="inline-block rounded-full bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                            💰 Grupo pago
+                          </span>
+                        )}
                         {member && (
                           <span className="inline-block rounded-full bg-emerald-100 dark:bg-emerald-950 px-2 py-0.2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                             Membro
@@ -527,12 +642,22 @@ export default function GroupsPage() {
                         )}
                         {isOwner(g) && (
                           <span className="inline-block rounded-full bg-amber-100 dark:bg-amber-950 px-2 py-0.2 text-[10px] font-bold text-amber-700 dark:text-amber-300">
-                            Dono
+                            👑 Dono
                           </span>
                         )}
                         {isModerator(g) && (
                           <span className="inline-block rounded-full bg-blue-100 dark:bg-blue-950 px-2 py-0.2 text-[10px] font-bold text-blue-700 dark:text-blue-300">
-                            Mod
+                            🛡️ Mod
+                          </span>
+                        )}
+                        {isVip(g) && (
+                          <span className="inline-block rounded-full bg-purple-100 dark:bg-purple-950 px-2 py-0.2 text-[10px] font-bold text-purple-700 dark:text-purple-300">
+                            ⭐ VIP
+                          </span>
+                        )}
+                        {isCollaborator(g) && (
+                          <span className="inline-block rounded-full bg-emerald-100 dark:bg-emerald-950 px-2 py-0.2 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            ✏️ Colab
                           </span>
                         )}
                       </div>
@@ -569,9 +694,16 @@ export default function GroupsPage() {
                     className="h-9 w-9 rounded-full object-cover border border-border shrink-0"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-black text-foreground leading-tight">
-                      {selectedGroup.name}
-                    </p>
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-black text-foreground leading-tight">
+                        {selectedGroup.name}
+                      </p>
+                      {selectedGroup.is_paid && (
+                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-[10px] font-bold px-1.5 py-0 h-4">
+                          Grupo pago • {formatBRL(selectedGroup.price_cents || 0)}
+                        </Badge>
+                      )}
+                    </div>
                     <button
                       onClick={openMembersModal}
                       className="text-[11px] text-muted-foreground hover:underline text-left"
@@ -579,15 +711,33 @@ export default function GroupsPage() {
                       {Array.isArray(selectedGroup.members) ? selectedGroup.members.length : 0}{' '}
                       participantes
                       {isOwner(selectedGroup)
-                        ? ' • Dono'
+                        ? ' • Dono 👑'
                         : isModerator(selectedGroup)
-                          ? ' • Moderador'
-                          : ''}
+                          ? ' • Moderador 🛡️'
+                          : isVip(selectedGroup)
+                            ? ' • VIP ⭐'
+                            : isCollaborator(selectedGroup)
+                              ? ' • Colaborador ✏️'
+                              : ''}
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                  {/* Botão Ver Pagantes para o Dono do Grupo Pago */}
+                  {isOwner(selectedGroup) && selectedGroup.is_paid && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setPaymentsOpen(true)}
+                      className="rounded-full text-xs font-bold text-amber-600 border-amber-300 dark:border-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                      title="Ver pagantes e faturamento acumulado"
+                    >
+                      <Receipt className="mr-1 h-3.5 w-3.5 text-amber-600" />
+                      Pagantes
+                    </Button>
+                  )}
+
                   {isOwner(selectedGroup) && (
                     <Button
                       size="sm"
@@ -625,9 +775,16 @@ export default function GroupsPage() {
                     <Button
                       size="sm"
                       onClick={() => handleJoin(selectedGroup)}
-                      className="rounded-full bg-[#4d0cff] font-bold text-xs hover:bg-[#3d00dc]"
+                      className="rounded-full bg-[#4d0cff] font-bold text-xs hover:bg-[#3d00dc] text-white"
                     >
-                      Entrar no Grupo
+                      {selectedGroup.is_paid ? (
+                        <>
+                          <DollarSign className="mr-1 h-3.5 w-3.5" />
+                          Entrar por {formatBRL(selectedGroup.price_cents || 0)}
+                        </>
+                      ) : (
+                        'Entrar no Grupo'
+                      )}
                     </Button>
                   )}
                 </div>
@@ -683,8 +840,11 @@ export default function GroupsPage() {
 
                     const senderName = m.expand?.sender?.name || 'Membro'
                     const senderUsername = m.expand?.sender?.username
-                    const senderIsOwner = isOwner(selectedGroup, m.sender)
-                    const senderIsMod = isModerator(selectedGroup, m.sender)
+                    const senderRole = getMemberRole(selectedGroup, m.sender)
+                    const senderIsOwner = senderRole === 'owner'
+                    const senderIsMod = senderRole === 'moderator'
+                    const senderIsVip = senderRole === 'vip'
+                    const senderIsColab = senderRole === 'collaborator'
                     const canDelete = isMe || isOwner(selectedGroup) || isModerator(selectedGroup)
                     const canPin = canManageGroup(selectedGroup)
                     const isPinned = selectedGroup.pinned_message === m.id
@@ -711,15 +871,25 @@ export default function GroupsPage() {
                                   {senderName} {senderUsername ? `@${senderUsername}` : ''}
                                 </span>
                               )}
-                              {/* Badges de Dono e Moderador */}
+                              {/* Badges de Cargos: Dono, Mod, VIP, Colaborador */}
                               {senderIsOwner && (
                                 <Badge className="bg-amber-500 hover:bg-amber-500 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
                                   👑 Dono
                                 </Badge>
                               )}
-                              {senderIsMod && !senderIsOwner && (
+                              {senderIsMod && (
                                 <Badge className="bg-blue-600 hover:bg-blue-600 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
                                   🛡️ Mod
+                                </Badge>
+                              )}
+                              {senderIsVip && (
+                                <Badge className="bg-purple-600 hover:bg-purple-600 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
+                                  ⭐ VIP
+                                </Badge>
+                              )}
+                              {senderIsColab && (
+                                <Badge className="bg-emerald-600 hover:bg-emerald-600 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
+                                  ✏️ Colaborador
                                 </Badge>
                               )}
                               {isPinned && (
@@ -803,15 +973,26 @@ export default function GroupsPage() {
                   </form>
                 ) : (
                   <div className="flex items-center justify-between rounded-xl bg-violet-50 dark:bg-violet-950/40 p-2.5 px-3">
-                    <p className="text-xs font-bold text-foreground">
-                      Você precisa entrar no grupo para enviar mensagens.
-                    </p>
+                    <div className="min-w-0 pr-2">
+                      <p className="text-xs font-bold text-foreground">
+                        {selectedGroup.is_paid
+                          ? `Este é um grupo exclusivo pago (${formatBRL(selectedGroup.price_cents || 0)}).`
+                          : 'Você precisa entrar no grupo para enviar mensagens.'}
+                      </p>
+                      {selectedGroup.is_paid && (
+                        <p className="text-[11px] text-muted-foreground">
+                          Cobrança simulada • Pagamento único para acesso ilimitado ao chat.
+                        </p>
+                      )}
+                    </div>
                     <Button
                       size="sm"
                       onClick={() => handleJoin(selectedGroup)}
-                      className="rounded-full bg-[#4d0cff] font-bold text-xs"
+                      className="rounded-full bg-[#4d0cff] font-bold text-xs shrink-0 text-white"
                     >
-                      Entrar agora
+                      {selectedGroup.is_paid
+                        ? `Pagar ${formatBRL(selectedGroup.price_cents || 0)}`
+                        : 'Entrar agora'}
                     </Button>
                   </div>
                 )}
@@ -835,7 +1016,7 @@ export default function GroupsPage() {
 
       {/* Modal Gerenciar Membros / Cargos */}
       <Dialog open={membersOpen} onOpenChange={setMembersOpen}>
-        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-md max-h-[85vh] flex flex-col p-6">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base font-black">
               <Users2 className="h-5 w-5 text-[#4d0cff]" />
@@ -843,75 +1024,172 @@ export default function GroupsPage() {
             </DialogTitle>
             <DialogDescription>
               {isOwner(selectedGroup || ({} as any))
-                ? 'Como dono do grupo, você pode atribuir ou remover o cargo de Moderador aos membros.'
+                ? 'Como dono, atribua cargos (Moderador 🛡️, VIP ⭐, Colaborador ✏️) ou gerencie os membros.'
                 : 'Membros participantes deste canal.'}
             </DialogDescription>
           </DialogHeader>
 
-          {loadingMembers ? (
-            <div className="py-8 text-center">
-              <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#4d0cff]" />
-            </div>
-          ) : (
-            <div className="divide-y divide-border pt-2">
-              {groupMemberList.map((m) => {
-                const memberIsOwner = isOwner(selectedGroup || ({} as any), m.id)
-                const memberIsMod = isModerator(selectedGroup || ({} as any), m.id)
-                const isGroupOwnerMe = isOwner(selectedGroup || ({} as any))
+          {/* Campo de Busca Instantânea de Membros */}
+          <div className="relative pt-2">
+            <Search className="absolute left-3 top-5 h-4 w-4 text-muted-foreground" />
+            <Input
+              value={memberSearchQuery}
+              onChange={(e) => setMemberSearchQuery(e.target.value)}
+              placeholder="Buscar por nome ou @username..."
+              className="pl-9 text-xs rounded-xl"
+            />
+          </div>
+
+          <div className="flex-1 overflow-y-auto min-h-0 pt-2">
+            {loadingMembers ? (
+              <div className="py-8 text-center">
+                <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#4d0cff]" />
+              </div>
+            ) : (
+              (() => {
+                const query = memberSearchQuery.trim().toLowerCase()
+                const filteredMembers = groupMemberList.filter((m) => {
+                  if (!query) return true
+                  const nameMatch = (m.name || '').toLowerCase().includes(query)
+                  const userMatch = (m.username || '').toLowerCase().includes(query)
+                  return nameMatch || userMatch
+                })
+
+                if (filteredMembers.length === 0) {
+                  return (
+                    <div className="py-8 text-center">
+                      <p className="text-xs font-bold text-foreground">Nenhum membro encontrado</p>
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        Tente buscar por outro nome ou username.
+                      </p>
+                    </div>
+                  )
+                }
 
                 return (
-                  <div key={m.id} className="flex items-center justify-between py-3">
-                    <div className="flex items-center gap-3">
-                      <ProfileAvatar user={m} size="sm" />
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-bold text-foreground">{m.name}</p>
-                          {memberIsOwner && (
-                            <Badge className="bg-amber-500 text-[10px] text-white">Dono</Badge>
-                          )}
-                          {memberIsMod && !memberIsOwner && (
-                            <Badge className="bg-blue-600 text-[10px] text-white">Moderador</Badge>
-                          )}
+                  <div className="divide-y divide-border">
+                    {filteredMembers.map((m) => {
+                      const group = selectedGroup || ({} as any)
+                      const role = getMemberRole(group, m.id)
+                      const memberIsOwner = role === 'owner'
+                      const memberIsMod = role === 'moderator'
+                      const isGroupOwnerMe = isOwner(group)
+
+                      return (
+                        <div key={m.id} className="flex items-center justify-between py-3 gap-2">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <ProfileAvatar user={m} size="sm" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <p className="text-xs font-bold text-foreground truncate">
+                                  {m.name}
+                                </p>
+                                {memberIsOwner && (
+                                  <Badge className="bg-amber-500 text-[10px] text-white">
+                                    👑 Dono
+                                  </Badge>
+                                )}
+                                {role === 'moderator' && (
+                                  <Badge className="bg-blue-600 text-[10px] text-white">
+                                    🛡️ Mod
+                                  </Badge>
+                                )}
+                                {role === 'vip' && (
+                                  <Badge className="bg-purple-600 text-[10px] text-white">
+                                    ⭐ VIP
+                                  </Badge>
+                                )}
+                                {role === 'collaborator' && (
+                                  <Badge className="bg-emerald-600 text-[10px] text-white">
+                                    ✏️ Colab
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-muted-foreground truncate">
+                                @{m.username}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {/* Menu de Cargos do Dono */}
+                            {isGroupOwnerMe && !memberIsOwner && (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="rounded-full text-xs font-bold h-7 px-2.5"
+                                  >
+                                    Cargo
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                  align="end"
+                                  className="w-44 text-xs font-medium"
+                                >
+                                  <DropdownMenuItem
+                                    onClick={() => handleChangeRole(m.id, 'moderator')}
+                                    className={cn(
+                                      role === 'moderator' && 'font-bold text-blue-600',
+                                    )}
+                                  >
+                                    <Shield className="mr-2 h-3.5 w-3.5 text-blue-600" />
+                                    Moderador 🛡️
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleChangeRole(m.id, 'vip')}
+                                    className={cn(role === 'vip' && 'font-bold text-purple-600')}
+                                  >
+                                    <Star className="mr-2 h-3.5 w-3.5 text-purple-600" />
+                                    VIP ⭐
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleChangeRole(m.id, 'collaborator')}
+                                    className={cn(
+                                      role === 'collaborator' && 'font-bold text-emerald-600',
+                                    )}
+                                  >
+                                    <PenTool className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+                                    Colaborador ✏️
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleChangeRole(m.id, 'member')}
+                                    className={cn(
+                                      role === 'member' && 'font-bold text-muted-foreground',
+                                    )}
+                                  >
+                                    <Users2 className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+                                    Membro comum
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )}
+
+                            {/* Botão de remover membro (dono ou moderador, mas mods não podem remover dono nem mods) */}
+                            {canManageGroup(group) &&
+                              !memberIsOwner &&
+                              m.id !== user?.id &&
+                              (!memberIsMod || isGroupOwnerMe) && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleRemoveMember(m.id, m.name)}
+                                  className="rounded-full text-xs font-bold text-muted-foreground hover:text-destructive h-7 px-2"
+                                  title="Remover membro do grupo"
+                                >
+                                  <UserMinus className="h-3.5 w-3.5" />
+                                </Button>
+                              )}
+                          </div>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">@{m.username}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      {/* Botão de atribuir/remover cargo (apenas o dono pode) */}
-                      {isGroupOwnerMe && !memberIsOwner && (
-                        <Button
-                          size="sm"
-                          variant={memberIsMod ? 'secondary' : 'outline'}
-                          onClick={() => handleToggleMod(m.id)}
-                          className="rounded-full text-xs font-bold h-7 px-2.5"
-                        >
-                          {memberIsMod ? 'Remover Mod' : 'Tornar Mod'}
-                        </Button>
-                      )}
-
-                      {/* Botão de remover membro (dono ou moderador podem remover, mas mods não podem remover o dono ou outros mods) */}
-                      {canManageGroup(selectedGroup || ({} as any)) &&
-                        !memberIsOwner &&
-                        m.id !== user?.id &&
-                        (!memberIsMod || isGroupOwnerMe) && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleRemoveMember(m.id, m.name)}
-                            className="rounded-full text-xs font-bold text-muted-foreground hover:text-destructive h-7 px-2"
-                            title="Remover membro do grupo"
-                          >
-                            <UserMinus className="h-3.5 w-3.5 mr-1" />
-                            Remover
-                          </Button>
-                        )}
-                    </div>
+                      )
+                    })}
                   </div>
                 )
-              })}
-            </div>
-          )}
+              })()
+            )}
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -963,6 +1241,49 @@ export default function GroupsPage() {
                   className="hidden"
                 />
               </label>
+            </div>
+
+            {/* Configuração de Grupo Pago na Edição */}
+            <div className="rounded-xl border border-border p-3 space-y-2 bg-muted/30">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editIsPaid}
+                  onChange={(e) => setEditIsPaid(e.target.checked)}
+                  className="rounded border-border text-[#4d0cff] focus:ring-[#4d0cff]"
+                />
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <DollarSign className="h-3.5 w-3.5 text-amber-500" />
+                  Grupo pago (cobrança simulada)
+                </span>
+              </label>
+
+              {editIsPaid && (
+                <div className="space-y-1.5 pt-1">
+                  <label className="text-[11px] font-bold text-muted-foreground">
+                    Valor de entrada (R$)
+                  </label>
+                  <Input
+                    type="text"
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(e.target.value)}
+                    placeholder="Ex.: 15,00"
+                    className="text-xs"
+                  />
+                  <div className="flex gap-1.5 pt-1">
+                    {['5,00', '10,00', '20,00', '50,00'].map((val) => (
+                      <button
+                        type="button"
+                        key={val}
+                        onClick={() => setEditPrice(val)}
+                        className="rounded-md border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        R$ {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -1039,6 +1360,49 @@ export default function GroupsPage() {
               </label>
             </div>
 
+            {/* Configuração de Grupo Pago na Criação */}
+            <div className="rounded-xl border border-border p-3 space-y-2 bg-muted/30">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newGroupIsPaid}
+                  onChange={(e) => setNewGroupIsPaid(e.target.checked)}
+                  className="rounded border-border text-[#4d0cff] focus:ring-[#4d0cff]"
+                />
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <DollarSign className="h-3.5 w-3.5 text-amber-500" />
+                  Grupo pago (cobrança simulada)
+                </span>
+              </label>
+
+              {newGroupIsPaid && (
+                <div className="space-y-1.5 pt-1">
+                  <label className="text-[11px] font-bold text-muted-foreground">
+                    Valor de entrada (R$)
+                  </label>
+                  <Input
+                    type="text"
+                    value={newGroupPrice}
+                    onChange={(e) => setNewGroupPrice(e.target.value)}
+                    placeholder="Ex.: 10,00"
+                    className="text-xs"
+                  />
+                  <div className="flex gap-1.5 pt-1">
+                    {['5,00', '10,00', '20,00', '50,00'].map((val) => (
+                      <button
+                        type="button"
+                        key={val}
+                        onClick={() => setNewGroupPrice(val)}
+                        className="rounded-md border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        R$ {val}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <Button
                 type="button"
@@ -1060,6 +1424,28 @@ export default function GroupsPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      {/* Checkout Simulado de Grupo Pago */}
+      {checkoutTargetGroup && (
+        <GroupCheckoutDialog
+          group={checkoutTargetGroup}
+          open={checkoutOpen}
+          onOpenChange={setCheckoutOpen}
+          onSuccess={(updatedGroup) => {
+            setGroups((prev) => prev.map((g) => (g.id === updatedGroup.id ? updatedGroup : g)))
+            setSelectedGroup(updatedGroup)
+          }}
+        />
+      )}
+
+      {/* Modal de Pagantes para o Dono do Grupo */}
+      {selectedGroup && (
+        <GroupPaymentsDialog
+          group={selectedGroup}
+          open={paymentsOpen}
+          onOpenChange={setPaymentsOpen}
+        />
+      )}
     </div>
   )
 }

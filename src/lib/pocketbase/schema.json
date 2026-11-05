@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T20:23:11.694Z",
+  "generatedAt": "2026-11-05T20:34:01.054Z",
   "collections": [
     {
       "name": "users",
@@ -1481,6 +1481,32 @@
           "required": false,
           "system": false,
           "collectionRef": "users"
+        },
+        {
+          "name": "is_paid",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "vips",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "collaborators",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": ["CREATE INDEX idx_groups_owner ON groups (owner)"]
@@ -1676,6 +1702,58 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_support_tickets_user ON support_tickets (user)"]
+    },
+    {
+      "name": "group_payments",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (user = @request.auth.id || group.owner = @request.auth.id)",
+        "view": "@request.auth.id != '' && (user = @request.auth.id || group.owner = @request.auth.id)",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "group",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "groups"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "amount_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_group_payments_group_user ON group_payments (group, user)",
+        "CREATE INDEX idx_group_payments_group ON group_payments (group)",
+        "CREATE INDEX idx_group_payments_user ON group_payments (user)"
+      ]
     }
   ]
 }

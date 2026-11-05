@@ -95,16 +95,23 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
       </div>
 
       {/* Seção 1: Métricas dos Próprios Posts */}
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-black text-foreground uppercase tracking-wide">
-            Desempenho dos Meus Posts
-          </h3>
+          <div>
+            <h3 className="text-sm font-black text-foreground uppercase tracking-wide">
+              Desempenho &amp; Métricas de Posts
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              Análise de atividade dos últimos 7 dias, post com melhor desempenho e ranking de
+              engajamento
+            </p>
+          </div>
           <Badge variant="outline" className="text-xs font-bold">
             {summary.postStats?.totalPosts || 0} posts publicados
           </Badge>
         </div>
 
+        {/* Cards principais de números */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {/* Visualizações estimadas */}
           <Card className="rounded-2xl border-border bg-card shadow-xs">
@@ -168,6 +175,280 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">Reposts e envios</p>
             </CardContent>
+          </Card>
+        </div>
+
+        {/* Gráfico de Barras CSS/SVG dos últimos 7 dias */}
+        <Card className="rounded-2xl border-border bg-card shadow-xs p-5">
+          <div className="flex items-center justify-between pb-4 border-b border-border">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-[#4d0cff]" />
+              <div>
+                <h4 className="text-sm font-black text-foreground">Atividade nos Últimos 7 Dias</h4>
+                <p className="text-[11px] text-muted-foreground">
+                  Curtidas e comentários registrados em publicações recentes
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 text-xs font-bold">
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="h-2.5 w-2.5 rounded-full bg-[#4d0cff]" /> Curtidas
+              </span>
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <span className="h-2.5 w-2.5 rounded-full bg-blue-400" /> Comentários
+              </span>
+            </div>
+          </div>
+
+          {/* Container do gráfico em SVG/CSS */}
+          <div className="pt-6">
+            {(() => {
+              const days = summary.postStats?.dailyActivity || []
+              const maxVal = Math.max(
+                5,
+                ...days.map((d) => Math.max(d.likes, d.comments, d.totalActivity)),
+              )
+
+              return (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-7 gap-2 sm:gap-4 h-36 items-end border-b border-border pb-2 px-1">
+                    {days.map((day, idx) => {
+                      const likesHeight = Math.max(
+                        day.likes > 0 ? 8 : 4,
+                        Math.round((day.likes / maxVal) * 100),
+                      )
+                      const commentsHeight = Math.max(
+                        day.comments > 0 ? 8 : 4,
+                        Math.round((day.comments / maxVal) * 100),
+                      )
+                      const hasData = day.likes > 0 || day.comments > 0 || day.posts > 0
+
+                      return (
+                        <div
+                          key={idx}
+                          className="group relative flex flex-col items-center justify-end h-full gap-1"
+                        >
+                          {/* Tooltip no hover */}
+                          <div className="pointer-events-none absolute -top-12 z-20 hidden group-hover:flex flex-col items-center rounded-lg bg-zinc-900 px-2.5 py-1 text-[10px] text-white shadow-md">
+                            <span className="font-bold">{day.dayLabel}</span>
+                            <span>
+                              {day.likes} curtidas • {day.comments} coments
+                            </span>
+                          </div>
+
+                          <div className="flex items-end justify-center gap-1 w-full max-w-[36px] h-full">
+                            {/* Barra de curtidas */}
+                            <div
+                              style={{ height: `${likesHeight}%` }}
+                              className={`w-full rounded-t-md transition-all duration-300 ${
+                                day.likes > 0
+                                  ? 'bg-[#4d0cff] group-hover:bg-[#3d00dc]'
+                                  : 'bg-muted/60'
+                              }`}
+                            />
+                            {/* Barra de comentários */}
+                            <div
+                              style={{ height: `${commentsHeight}%` }}
+                              className={`w-full rounded-t-md transition-all duration-300 ${
+                                day.comments > 0
+                                  ? 'bg-blue-400 group-hover:bg-blue-500'
+                                  : 'bg-muted/40'
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {/* Rótulos dos dias abaixo */}
+                  <div className="grid grid-cols-7 gap-2 sm:gap-4 px-1 pt-1">
+                    {days.map((day, idx) => (
+                      <div key={idx} className="text-center">
+                        <span className="text-[10px] sm:text-xs font-bold text-muted-foreground block">
+                          {day.dayLabel}
+                        </span>
+                        {day.posts > 0 && (
+                          <span className="text-[9px] text-[#4d0cff] font-bold block">
+                            {day.posts} {day.posts === 1 ? 'post' : 'posts'}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })()}
+          </div>
+        </Card>
+
+        {/* Destaque do Melhor Post & Top 3 Posts Comparativos */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* Post Destaque (melhor desempenho) */}
+          <Card className="rounded-2xl border-border bg-card shadow-xs p-5 lg:col-span-5 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between pb-3 border-b border-border">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-amber-500" />
+                  <h4 className="text-xs font-black uppercase text-foreground tracking-wide">
+                    Post em Destaque (Top 1)
+                  </h4>
+                </div>
+                <Badge className="bg-amber-500 hover:bg-amber-500 text-white font-bold text-[10px] px-2 py-0">
+                  Melhor Desempenho
+                </Badge>
+              </div>
+
+              {summary.postStats?.topPost ? (
+                <div className="pt-4 space-y-3">
+                  <div className="flex gap-3 items-start">
+                    {summary.postStats.topPost.image ? (
+                      <img
+                        src={
+                          summary.postStats.topPost.image.startsWith('http')
+                            ? summary.postStats.topPost.image
+                            : `${import.meta.env.VITE_POCKETBASE_URL || ''}/api/files/posts/${summary.postStats.topPost.id}/${summary.postStats.topPost.image}`
+                        }
+                        alt={summary.postStats.topPost.title}
+                        className="h-16 w-16 rounded-xl object-cover border border-border shrink-0 bg-muted"
+                      />
+                    ) : (
+                      <div className="h-16 w-16 rounded-xl bg-violet-100 dark:bg-violet-950 flex items-center justify-center shrink-0 border border-violet-200 dark:border-violet-800">
+                        <FileText className="h-7 w-7 text-[#4d0cff]" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-black text-foreground line-clamp-2 leading-snug">
+                        {summary.postStats.topPost.title}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground mt-1">
+                        Publicado em{' '}
+                        {new Date(summary.postStats.topPost.created).toLocaleDateString('pt-BR', {
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                        {summary.postStats.topPost.isPaid && (
+                          <span className="ml-1.5 text-emerald-600 font-bold">
+                            • Post Pago ({formatBRL(summary.postStats.topPost.priceCents || 0)})
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Números do post destaque */}
+                  <div className="grid grid-cols-3 gap-2 pt-2">
+                    <div className="rounded-xl bg-muted/50 p-2.5 text-center">
+                      <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-rose-500">
+                        <Heart className="h-3.5 w-3.5 fill-rose-500/20" />
+                        <span>Curtidas</span>
+                      </div>
+                      <p className="mt-1 text-base font-black text-foreground">
+                        {summary.postStats.topPost.likes}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-muted/50 p-2.5 text-center">
+                      <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-blue-500">
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Comentários</span>
+                      </div>
+                      <p className="mt-1 text-base font-black text-foreground">
+                        {summary.postStats.topPost.comments}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-muted/50 p-2.5 text-center">
+                      <div className="flex items-center justify-center gap-1 text-[11px] font-bold text-emerald-500">
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Views</span>
+                      </div>
+                      <p className="mt-1 text-base font-black text-foreground">
+                        {summary.postStats.topPost.views}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="py-8 text-center text-xs text-muted-foreground">
+                  Nenhum post publicado com métricas até o momento.
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {/* Top 3 posts por engajamento com mini-barras comparativas */}
+          <Card className="rounded-2xl border-border bg-card shadow-xs p-5 lg:col-span-7">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <div className="flex items-center gap-2">
+                <Crown className="h-4 w-4 text-[#4d0cff]" />
+                <h4 className="text-xs font-black uppercase text-foreground tracking-wide">
+                  Top 3 Posts por Engajamento
+                </h4>
+              </div>
+              <span className="text-[11px] font-bold text-muted-foreground">
+                Comparativo de performance
+              </span>
+            </div>
+
+            {!summary.postStats?.topThreePosts || summary.postStats.topThreePosts.length === 0 ? (
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                Nenhum post disponível para ranking.
+              </div>
+            ) : (
+              <div className="divide-y divide-border pt-2 space-y-3">
+                {(() => {
+                  const maxEngagement = Math.max(
+                    1,
+                    summary.postStats.topThreePosts[0]?.engagement || 1,
+                  )
+                  return summary.postStats.topThreePosts.map((post, idx) => {
+                    const percent = Math.max(8, Math.round((post.engagement / maxEngagement) * 100))
+                    return (
+                      <div key={post.id} className="pt-3 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-black ${
+                                idx === 0
+                                  ? 'bg-amber-500 text-white'
+                                  : idx === 1
+                                    ? 'bg-zinc-300 dark:bg-zinc-700 text-zinc-800 dark:text-zinc-200'
+                                    : 'bg-amber-800/20 text-amber-800 dark:text-amber-400'
+                              }`}
+                            >
+                              #{idx + 1}
+                            </span>
+                            <span className="text-xs font-bold text-foreground truncate max-w-[260px] sm:max-w-xs">
+                              {post.title}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground shrink-0 font-medium">
+                            <span>❤️ {post.likes}</span>
+                            <span>💬 {post.comments}</span>
+                            <span className="font-bold text-foreground">
+                              Score: {post.engagement}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Mini-barra comparativa */}
+                        <div className="w-full bg-muted rounded-full h-2 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-500 ${
+                              idx === 0
+                                ? 'bg-gradient-to-r from-[#4d0cff] to-violet-400'
+                                : idx === 1
+                                  ? 'bg-blue-500'
+                                  : 'bg-emerald-500'
+                            }`}
+                            style={{ width: `${percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })
+                })()}
+              </div>
+            )}
           </Card>
         </div>
       </div>

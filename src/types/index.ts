@@ -311,6 +311,21 @@ export interface EventAttendee {
   }
 }
 
+export type GroupRole = 'owner' | 'moderator' | 'vip' | 'collaborator' | 'member'
+
+export interface GroupPayment {
+  id: string
+  group: string
+  user: string
+  amount_cents: number
+  created: string
+  updated?: string
+  expand?: {
+    user?: User
+    group?: Group
+  }
+}
+
 export interface Group {
   id: string
   owner: string
@@ -319,6 +334,10 @@ export interface Group {
   image?: string
   members?: string[]
   moderators?: string[]
+  vips?: string[]
+  collaborators?: string[]
+  is_paid?: boolean
+  price_cents?: number
   pinned_message?: string
   last_message_text?: string
   last_message_time?: string
@@ -328,6 +347,8 @@ export interface Group {
     owner?: User
     members?: User[]
     moderators?: User[]
+    vips?: User[]
+    collaborators?: User[]
     pinned_message?: GroupMessage
   }
 }

@@ -5,15 +5,19 @@ export interface CreateGroupData {
   name: string
   description?: string
   image?: File
+  is_paid?: boolean
+  price_cents?: number
 }
 
 export interface UpdateGroupData {
   name?: string
   description?: string
   image?: File
+  is_paid?: boolean
+  price_cents?: number
 }
 
-/** Atualizar dados do grupo (nome, descrição, imagem) — pelo dono */
+/** Atualizar dados do grupo (nome, descrição, imagem, cobrança) — pelo dono */
 export const updateGroup = async (groupId: string, data: UpdateGroupData): Promise<Group> => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
@@ -21,6 +25,8 @@ export const updateGroup = async (groupId: string, data: UpdateGroupData): Promi
   const formData = new FormData()
   if (data.name !== undefined) formData.append('name', data.name)
   if (data.description !== undefined) formData.append('description', data.description)
+  if (data.is_paid !== undefined) formData.append('is_paid', data.is_paid ? 'true' : 'false')
+  if (data.price_cents !== undefined) formData.append('price_cents', String(data.price_cents))
   if (data.image) formData.append('image', data.image)
 
   return await pb.collection('groups').update<Group>(groupId, formData, {
@@ -38,6 +44,11 @@ export const createGroup = async (data: CreateGroupData): Promise<Group> => {
   formData.append('name', data.name)
   formData.append('description', data.description || '')
   formData.append('members', currentUserId) // dono já é membro inicial
+  formData.append('moderators', currentUserId)
+  formData.append('is_paid', data.is_paid ? 'true' : 'false')
+  if (data.price_cents !== undefined) {
+    formData.append('price_cents', String(data.price_cents))
+  }
   if (data.image) formData.append('image', data.image)
 
   return await pb.collection('groups').create<Group>(formData, {
@@ -166,6 +177,46 @@ export const pinGroupMessage = async (
     )
 }
 
+/**
+ * Atualizar cargo do membro no grupo (moderador, VIP, colaborador ou membro comum).
+ * Apenas o dono pode alterar papéis.
+ */
+export const setMemberRole = async (
+  groupId: string,
+  memberId: string,
+  role: 'moderator' | 'vip' | 'collaborator' | 'member',
+): Promise<Group> => {
+  const group = await pb.collection('groups').getOne<Group>(groupId)
+  let mods = Array.isArray(group.moderators) ? [...group.moderators] : []
+  let vips = Array.isArray(group.vips) ? [...group.vips] : []
+  let collabs = Array.isArray(group.collaborators) ? [...group.collaborators] : []
+
+  // Dono nunca perde cargo de moderação
+  if (memberId !== group.owner) {
+    mods = mods.filter((id) => id !== memberId)
+  }
+  vips = vips.filter((id) => id !== memberId)
+  collabs = collabs.filter((id) => id !== memberId)
+
+  if (role === 'moderator') {
+    if (!mods.includes(memberId)) mods.push(memberId)
+  } else if (role === 'vip') {
+    if (!vips.includes(memberId)) vips.push(memberId)
+  } else if (role === 'collaborator') {
+    if (!collabs.includes(memberId)) collabs.push(memberId)
+  }
+
+  return await pb.collection('groups').update<Group>(
+    groupId,
+    {
+      moderators: mods,
+      vips,
+      collaborators: collabs,
+    },
+    { expand: 'owner' },
+  )
+}
+
 /** Atribuir ou remover cargo de moderador (somente dono) */
 export const toggleGroupModerator = async (groupId: string, memberId: string): Promise<Group> => {
   const group = await pb.collection('groups').getOne<Group>(groupId)
@@ -176,6 +227,69 @@ export const toggleGroupModerator = async (groupId: string, memberId: string): P
   return await pb
     .collection('groups')
     .update<Group>(groupId, { moderators: newMods }, { expand: 'owner' })
+}
+
+/**
+ * Registra pagamento simulado de entrada em grupo pago e insere o usuário nos membros do grupo
+ */
+export const purchaseGroupAccess = async (groupId: string): Promise<Group> => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  const group = await pb.collection('groups').getOne<Group>(groupId)
+  const priceCents = group.price_cents || 0
+
+  // 1. Criar registro de group_payments se ainda não existir
+  try {
+    await pb.collection('group_payments').create({
+      group: groupId,
+      user: currentUserId,
+      amount_cents: priceCents,
+    })
+  } catch (err: any) {
+    console.warn('Registro de pagamento de grupo existente ou aviso:', err)
+  }
+
+  // 2. Adicionar aos membros do grupo
+  const members = Array.isArray(group.members) ? [...group.members] : []
+  if (!members.includes(currentUserId)) {
+    members.push(currentUserId)
+    return await pb.collection('groups').update<Group>(groupId, { members }, { expand: 'owner' })
+  }
+  return group
+}
+
+/**
+ * Verifica se o usuário atual já pagou pelo acesso ao grupo
+ */
+export const hasPurchasedGroup = async (groupId: string, userId?: string): Promise<boolean> => {
+  const uid = userId || pb.authStore.record?.id
+  if (!uid) return false
+  try {
+    const list = await pb.collection('group_payments').getList(1, 1, {
+      filter: `group='${groupId}' && user='${uid}'`,
+    })
+    return list.items.length > 0
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Lista os pagantes do grupo (apenas o dono pode ver)
+ */
+export const getGroupPayments = async (groupId: string): Promise<any[]> => {
+  try {
+    const list = await pb.collection('group_payments').getFullList({
+      filter: `group='${groupId}'`,
+      expand: 'user',
+      sort: '-created',
+    })
+    return list
+  } catch (err) {
+    console.warn('Erro ao buscar pagantes do grupo:', err)
+    return []
+  }
 }
 
 /** Deletar mensagem do grupo (autor, dono do grupo ou moderador) */
