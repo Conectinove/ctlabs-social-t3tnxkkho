@@ -75,6 +75,7 @@ export interface Post {
   is_exclusive?: boolean
   is_paid?: boolean
   price_cents?: number
+  group?: string
   audio?: string
   is_live_post?: boolean
   stream_title?: string
@@ -369,10 +370,28 @@ export interface GroupMessage {
   group: string
   sender: string
   text: string
+  is_vip?: boolean
   created: string
   updated: string
   expand?: {
     sender?: User
+  }
+}
+
+export type GroupMemberLevel = 'Iniciante' | 'Ativo' | 'Destaque' | 'Lenda'
+
+export interface GroupMemberPoints {
+  id: string
+  group: string
+  user: string
+  points: number
+  level?: GroupMemberLevel | string
+  reason?: string
+  created?: string
+  updated?: string
+  expand?: {
+    user?: User
+    group?: Group
   }
 }
 

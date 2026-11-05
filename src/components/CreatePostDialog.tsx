@@ -59,13 +59,15 @@ const AUDIO_ACCEPT =
 export default function CreatePostDialog({
   open,
   onOpenChange,
-  onCreated,
+  onSuccess,
   communityId,
+  groupId,
 }: {
   open: boolean
-  onOpenChange: (value: boolean) => void
-  onCreated: (post: Post) => void
+  onOpenChange: (open: boolean) => void
+  onSuccess?: () => void
   communityId?: string
+  groupId?: string
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -327,6 +329,7 @@ export default function CreatePostDialog({
         isPaid,
         priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
         community: communityId,
+        group: groupId,
         is_live_post: livePost,
         stream_title: streamTitle,
         stream_url: streamUrl,

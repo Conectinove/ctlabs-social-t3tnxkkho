@@ -57,6 +57,7 @@ export interface CreatePostData {
   isPaid?: boolean
   priceCents?: number
   community?: string
+  group?: string
   is_live_post?: boolean
   stream_title?: string
   stream_url?: string
@@ -73,6 +74,7 @@ export const createPost = async (data: CreatePostData) => {
   if (data.title) formData.append('title', data.title)
   if (data.repost_of) formData.append('repost_of', data.repost_of)
   if (data.community) formData.append('community', data.community)
+  if (data.group) formData.append('group', data.group)
   if (data.is_live_post) formData.append('is_live_post', 'true')
   if (data.stream_title) formData.append('stream_title', data.stream_title)
   if (data.stream_url) formData.append('stream_url', data.stream_url)

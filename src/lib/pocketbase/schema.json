@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T20:45:13.267Z",
+  "generatedAt": "2026-11-05T20:59:44.304Z",
   "collections": [
     {
       "name": "users",
@@ -413,11 +413,19 @@
           "required": false,
           "system": false,
           "collectionRef": "posts"
+        },
+        {
+          "name": "group",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "groups"
         }
       ],
       "indexes": [
         "CREATE INDEX idx_posts_author ON posts (author)",
-        "CREATE INDEX idx_posts_community ON posts (community)"
+        "CREATE INDEX idx_posts_community ON posts (community)",
+        "CREATE INDEX idx_posts_group ON posts (group)"
       ]
     },
     {
@@ -1569,9 +1577,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "is_vip",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
-      "indexes": ["CREATE INDEX idx_group_messages_group ON group_messages (group, created)"]
+      "indexes": [
+        "CREATE INDEX idx_group_messages_group ON group_messages (group, created)",
+        "CREATE INDEX idx_group_messages_vip ON group_messages (group, is_vip, created)"
+      ]
     },
     {
       "name": "saved_posts",
@@ -1767,6 +1784,69 @@
         "CREATE UNIQUE INDEX idx_group_payments_group_user ON group_payments (group, user)",
         "CREATE INDEX idx_group_payments_group ON group_payments (group)",
         "CREATE INDEX idx_group_payments_user ON group_payments (user)"
+      ]
+    },
+    {
+      "name": "group_member_points",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != '' && (user = @request.auth.id || group.owner = @request.auth.id)"
+      },
+      "fields": [
+        {
+          "name": "group",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "groups"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "points",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "level",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_group_member_points_gu ON group_member_points (group, user)",
+        "CREATE INDEX idx_group_member_points_group ON group_member_points (group, points)"
       ]
     }
   ]

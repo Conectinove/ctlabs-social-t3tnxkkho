@@ -14,7 +14,15 @@ import {
   updateGroup,
 } from '@/services/groups'
 import { getMyBlockedUsers } from '@/services/blocks'
-import { Group, GroupMessage, GroupRole, User } from '@/types'
+import { Group, GroupMessage, GroupRole, GroupMemberPoints, User } from '@/types'
+import {
+  getGroupMemberPointsList,
+  calculateMemberLevel,
+  LEVEL_BADGES,
+  awardGroupPoints,
+} from '@/services/groupGamification'
+import GroupGamificationMembersDialog from '@/components/GroupGamificationMembersDialog'
+import GroupPostsFeed from '@/components/GroupPostsFeed'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
@@ -68,6 +76,9 @@ import {
   Crown,
   Mic,
   Megaphone,
+  Trophy,
+  Lock,
+  Newspaper,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 
@@ -113,6 +124,10 @@ export default function GroupsPage() {
 
   // Busca instantânea de membros
   const [memberSearchQuery, setMemberSearchQuery] = useState('')
+
+  // Abas do Grupo: 'chat' | 'vip_chat' | 'posts'
+  const [channelTab, setChannelTab] = useState<'chat' | 'vip_chat' | 'posts'>('chat')
+  const [groupPointsList, setGroupPointsList] = useState<GroupMemberPoints[]>([])
 
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
@@ -193,11 +208,31 @@ export default function GroupsPage() {
     return Array.isArray(group.members) && group.members.includes(user.id)
   }
 
-  // Carregar mensagens quando um grupo for selecionado
+  // Carregar pontos do grupo
+  const loadGroupPoints = async (groupId: string) => {
+    try {
+      const list = await getGroupMemberPointsList(groupId)
+      setGroupPointsList(list)
+    } catch {
+      setGroupPointsList([])
+    }
+  }
+
+  // Carregar mensagens quando um grupo for selecionado ou mudar de canal (chat vs vip_chat)
   useEffect(() => {
     if (!selectedGroup) return
+
+    // Carregar pontuações do grupo
+    loadGroupPoints(selectedGroup.id)
+
+    // Se estiver na aba posts, não busca mensagens
+    if (channelTab === 'posts') {
+      return
+    }
+
+    const isVipChannel = channelTab === 'vip_chat'
     setLoadingMessages(true)
-    getGroupMessages(selectedGroup.id)
+    getGroupMessages(selectedGroup.id, isVipChannel)
       .then((msgs) => {
         setMessages(msgs)
         setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)

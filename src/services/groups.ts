@@ -125,18 +125,26 @@ export const removeMemberFromGroup = async (groupId: string, memberId: string): 
   )
 }
 
-/** Lista mensagens de um grupo */
-export const getGroupMessages = async (groupId: string): Promise<GroupMessage[]> => {
+/** Lista mensagens de um grupo (geral ou vip) */
+export const getGroupMessages = async (
+  groupId: string,
+  isVip: boolean = false,
+): Promise<GroupMessage[]> => {
+  const vipFilter = isVip ? `is_vip=true` : `is_vip=false || is_vip=null`
   const res = await pb.collection('group_messages').getList<GroupMessage>(1, 100, {
-    filter: `group='${groupId}'`,
+    filter: `group='${groupId}' && (${vipFilter})`,
     sort: 'created',
     expand: 'sender',
   })
   return res.items
 }
 
-/** Envia mensagem no grupo e atualiza o resumo do grupo */
-export const sendGroupMessage = async (groupId: string, text: string): Promise<GroupMessage> => {
+/** Envia mensagem no grupo e atualiza o resumo do grupo (suporta canal VIP) */
+export const sendGroupMessage = async (
+  groupId: string,
+  text: string,
+  isVip: boolean = false,
+): Promise<GroupMessage> => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
 
@@ -145,20 +153,23 @@ export const sendGroupMessage = async (groupId: string, text: string): Promise<G
       group: groupId,
       sender: currentUserId,
       text,
+      is_vip: isVip,
     },
     {
       expand: 'sender',
     },
   )
 
-  // Atualizar last_message_text e last_message_time no grupo
-  await pb
-    .collection('groups')
-    .update(groupId, {
-      last_message_text: text,
-      last_message_time: new Date().toISOString(),
-    })
-    .catch(() => {})
+  // Atualizar last_message_text e last_message_time no grupo se for mensagem geral
+  if (!isVip) {
+    await pb
+      .collection('groups')
+      .update(groupId, {
+        last_message_text: text,
+        last_message_time: new Date().toISOString(),
+      })
+      .catch(() => {})
+  }
 
   return message
 }
