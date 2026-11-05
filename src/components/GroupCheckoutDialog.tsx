@@ -16,6 +16,8 @@ import { purchaseGroupAccess } from '@/services/groups'
 import { formatBRL } from '@/lib/monetization'
 import { groupImageUrl } from '@/lib/media'
 import { CheckCircle2, DollarSign, Loader2, ShieldCheck, Users2 } from 'lucide-react'
+import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
+import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
 
 interface GroupCheckoutDialogProps {
   group: Group | null
@@ -35,7 +37,11 @@ export default function GroupCheckoutDialog({
   const { toast } = useToast()
   const [submitting, setSubmitting] = useState(false)
   const [step, setStep] = useState<'resumo' | 'confirmar' | 'concluido'>('resumo')
-  const [card, setCard] = useState('4242 4242 4242 4242')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
+    method: 'pix',
+    isReady: true,
+  })
 
   if (!group) return null
 
@@ -46,19 +52,32 @@ export default function GroupCheckoutDialog({
       openAuth('login')
       return
     }
+    if (!paymentDetails.isReady) {
+      toast({
+        title: 'Atenção',
+        description: 'Verifique os dados do pagamento antes de prosseguir.',
+        variant: 'destructive',
+      })
+      return
+    }
     setSubmitting(true)
     try {
-      const updated = await purchaseGroupAccess(group.id)
+      if (paymentMethod === 'ctlabs_cash') {
+        await debitCtlabsCashBalance(priceCents, user.id)
+      }
+      const updated = await purchaseGroupAccess(group.id, {
+        paymentMethod,
+      })
       setStep('concluido')
       toast({
         title: 'Acesso liberado!',
         description: `Você agora faz parte do grupo "${group.name}".`,
       })
       onSuccess?.(updated)
-    } catch (err) {
+    } catch (err: any) {
       toast({
         title: 'Erro no checkout do grupo',
-        description: err instanceof Error ? err.message : '',
+        description: err?.message || '',
         variant: 'destructive',
       })
     } finally {
@@ -140,27 +159,18 @@ export default function GroupCheckoutDialog({
           </div>
         ) : step === 'confirmar' ? (
           <div className="space-y-4 pt-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-muted-foreground">
-                Número do cartão (simulação)
-              </label>
-              <Input
-                value={card}
-                onChange={(e) => setCard(e.target.value.replace(/[^\d ]/g, '').slice(0, 19))}
-                placeholder="0000 0000 0000 0000"
-                inputMode="numeric"
-              />
-            </div>
-
             <div className="flex items-center justify-between rounded-xl border border-border p-3 text-xs">
-              <span className="text-muted-foreground">Valor a debitar (simulado):</span>
+              <span className="text-muted-foreground">Valor de acesso único:</span>
               <span className="text-base font-black text-[#4d0cff]">{formatBRL(priceCents)}</span>
             </div>
 
-            <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-500" />
-              Ambiente de testes • Nenhuma cobrança monetária real será efetuada.
-            </p>
+            <PaymentMethodSelector
+              amountCents={priceCents}
+              selectedMethod={paymentMethod}
+              onSelectMethod={setPaymentMethod}
+              onDetailsChange={setPaymentDetails}
+              disabled={submitting}
+            />
 
             <div className="flex gap-2">
               <Button
@@ -172,7 +182,7 @@ export default function GroupCheckoutDialog({
               </Button>
               <Button
                 onClick={handleConfirm}
-                disabled={submitting}
+                disabled={submitting || !paymentDetails.isReady}
                 className="flex-1 rounded-full bg-[#4d0cff] font-bold text-white hover:bg-[#3d00dc]"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar e Entrar'}

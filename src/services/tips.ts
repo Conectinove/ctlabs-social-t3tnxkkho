@@ -5,19 +5,26 @@ export interface SendTipData {
   creatorId: string
   postId?: string
   amountCents: number
+  paymentMethod?: string
 }
 
 /** Valores pré-definidos de gorjeta (ilustrativos — sem cobrança real). */
 export const TIP_PRESETS_CENTS = [500, 1000, 2500]
 
 /** Registra uma gorjeta simulada (nenhuma cobrança real é processada). */
-export const sendTip = async ({ creatorId, postId, amountCents }: SendTipData) => {
+export const sendTip = async ({
+  creatorId,
+  postId,
+  amountCents,
+  paymentMethod = 'pix',
+}: SendTipData) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
   if (currentUserId === creatorId) throw new Error('Você não pode gorjetar seu próprio post')
   const created = await pb.collection('tips').create<Tip>({
     sender: currentUserId,
     creator: creatorId,
+    payment_method: paymentMethod,
     ...(postId ? { post: postId } : {}),
     amount_cents: Math.max(1, Math.round(amountCents)),
   })

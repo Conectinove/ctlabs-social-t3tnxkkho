@@ -51,6 +51,7 @@ export interface CreatorRevenueSummary {
     buyerName: string
     amountCents: number
     created: string
+    paymentMethod?: string
   }[]
 }
 
@@ -170,6 +171,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
         buyerName: `@${senderName}`,
         amountCents: amt,
         created: t.created,
+        paymentMethod: (t as any).payment_method || 'pix',
       })
     }
   } catch (err) {
@@ -203,6 +205,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
             buyerName: `@${buyerName}`,
             amountCents: amt,
             created: p.created,
+            paymentMethod: (p as any).payment_method || 'pix',
           })
         }
       }
@@ -238,6 +241,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
             buyerName: `@${buyerName}`,
             amountCents: amt,
             created: bp.created,
+            paymentMethod: (bp as any).payment_method || 'pix',
           })
         }
       }

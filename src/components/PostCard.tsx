@@ -26,6 +26,8 @@ import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, toggleLike } from '@/services/posts'
 import { hasPurchasedPost, purchasePost } from '@/services/recommendationPosts'
 import { getBundlesForPost } from '@/services/bundles'
+import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
+import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
 import { checkIsPostSaved, savePost, unsavePost } from '@/services/preferences'
 import BundleCheckoutDialog from '@/components/BundleCheckoutDialog'
 import {
@@ -83,6 +85,11 @@ export default function PostCard({
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [checkoutStep, setCheckoutStep] = useState<'resumo' | 'confirmar' | 'concluido'>('resumo')
   const [card, setCard] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
+    method: 'pix',
+    isReady: true,
+  })
   const [submitting, setSubmitting] = useState(false)
   const [articleExpanded, setArticleExpanded] = useState(false)
   const [postBundles, setPostBundles] = useState<PostBundle[]>([])
@@ -232,15 +239,27 @@ export default function PostCard({
   }
 
   const confirmUnlock = async () => {
+    if (!paymentDetails.isReady) {
+      toast({
+        title: 'Atenção',
+        description: 'Verifique os dados do pagamento antes de prosseguir.',
+        variant: 'destructive',
+      })
+      return
+    }
     setSubmitting(true)
     try {
-      await purchasePost(post.id, post.price_cents || 0)
+      const price = post.price_cents || 0
+      if (paymentMethod === 'ctlabs_cash' && user?.id) {
+        await debitCtlabsCashBalance(price, user.id)
+      }
+      await purchasePost(post.id, price, { paymentMethod })
       setPurchased(true)
       setCheckoutStep('concluido')
-    } catch {
+    } catch (err: any) {
       toast({
         title: 'Não foi possível concluir o desbloqueio',
-        description: 'Tente novamente.',
+        description: err?.message || 'Tente novamente.',
         variant: 'destructive',
       })
     } finally {
@@ -760,21 +779,21 @@ export default function PostCard({
           )}
           {checkoutStep === 'confirmar' && (
             <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-zinc-600">
-                  Número do cartão (apenas demonstração)
-                </label>
-                <Input
-                  value={card}
-                  onChange={(e) => setCard(e.target.value.replace(/[^\d ]/g, '').slice(0, 19))}
-                  placeholder="0000 0000 0000 0000"
-                  inputMode="numeric"
-                />
+              <div className="flex items-center justify-between rounded-xl border border-zinc-200 p-3 text-xs">
+                <span className="text-zinc-500">Valor do post:</span>
+                <span className="font-black text-[#4d0cff] text-sm">
+                  {formatBRL(post.price_cents || 0)}
+                </span>
               </div>
-              <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                Desbloqueio simulado — nenhum pagamento real é feito.
-              </p>
+
+              <PaymentMethodSelector
+                amountCents={post.price_cents || 0}
+                selectedMethod={paymentMethod}
+                onSelectMethod={setPaymentMethod}
+                onDetailsChange={setPaymentDetails}
+                disabled={submitting}
+              />
+
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -785,7 +804,7 @@ export default function PostCard({
                 </Button>
                 <Button
                   onClick={confirmUnlock}
-                  disabled={submitting || card.replace(/\D/g, '').length < 12}
+                  disabled={submitting || !paymentDetails.isReady}
                   className="flex-1 rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
                 >
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar'}

@@ -10,11 +10,14 @@ export interface UserTransaction {
     | 'bundle_purchase'
     | 'bundle_sale'
     | 'order'
+    | 'subscription'
+    | 'group_payment'
   title: string
   description: string
   amountCents: number
   isPositive: boolean
   created: string
+  paymentMethod?: string
 }
 
 /**
@@ -45,6 +48,7 @@ export async function getUserTransactions(userId: string): Promise<UserTransacti
         amountCents: t.amount_cents || 0,
         isPositive: false,
         created: t.created,
+        paymentMethod: (t as any).payment_method || 'pix',
       })
     }
 
@@ -65,15 +69,16 @@ export async function getUserTransactions(userId: string): Promise<UserTransacti
         amountCents: t.amount_cents || 0,
         isPositive: true,
         created: t.created,
+        paymentMethod: (t as any).payment_method || 'pix',
       })
     }
 
-    // 3. Compras de posts (tabela purchases)
+    // 3. Compras de posts (tabelas post_purchases e purchases)
     try {
-      const purchases = await pb.collection('purchases').getFullList({
+      const purchases = await pb.collection('post_purchases').getFullList({
         filter: `buyer='${userId}'`,
         sort: '-created',
-        expand: 'post,post.author',
+        expand: 'post',
       })
       for (const p of purchases) {
         const postTitle = (p.expand as any)?.post?.title || 'Post exclusivo'
@@ -82,9 +87,10 @@ export async function getUserTransactions(userId: string): Promise<UserTransacti
           type: 'post_purchase',
           title: `Desbloqueio de post`,
           description: postTitle,
-          amountCents: (p as any).price_cents || (p.expand as any)?.post?.price_cents || 0,
+          amountCents: (p as any).price_cents || 0,
           isPositive: false,
           created: p.created,
+          paymentMethod: (p as any).payment_method || 'pix',
         })
       }
     } catch {
@@ -108,6 +114,7 @@ export async function getUserTransactions(userId: string): Promise<UserTransacti
           amountCents: (b as any).price_cents || 0,
           isPositive: false,
           created: b.created,
+          paymentMethod: (b as any).payment_method || 'pix',
         })
       }
     } catch {
@@ -128,9 +135,55 @@ export async function getUserTransactions(userId: string): Promise<UserTransacti
           type: 'order',
           title: `Compra Marketplace`,
           description: prod,
-          amountCents: (o as any).total_cents || 0,
+          amountCents: (o as any).price_cents || (o as any).total_cents || 0,
           isPositive: false,
           created: o.created,
+          paymentMethod: (o as any).payment_method || 'pix',
+        })
+      }
+    } catch {
+      // ignore
+    }
+    // 6. Assinaturas ativas (subscriptions)
+    try {
+      const subs = await pb.collection('subscriptions').getFullList({
+        filter: `user='${userId}'`,
+        sort: '-created',
+      })
+      for (const s of subs) {
+        transactions.push({
+          id: `sub-${s.id}`,
+          type: 'subscription',
+          title: `Assinatura Premium`,
+          description: s.plan || 'Ctlabs Premium',
+          amountCents: (s as any).price_cents || 1990,
+          isPositive: false,
+          created: s.created,
+          paymentMethod: (s as any).payment_method || 'pix',
+        })
+      }
+    } catch {
+      // ignore
+    }
+
+    // 7. Pagamentos de grupos (group_payments)
+    try {
+      const gPayments = await pb.collection('group_payments').getFullList({
+        filter: `user='${userId}'`,
+        sort: '-created',
+        expand: 'group',
+      })
+      for (const gp of gPayments) {
+        const gName = (gp.expand as any)?.group?.name || 'Grupo VIP'
+        transactions.push({
+          id: `group-pay-${gp.id}`,
+          type: 'group_payment',
+          title: `Acesso a Grupo`,
+          description: gName,
+          amountCents: gp.amount_cents || 0,
+          isPositive: false,
+          created: gp.created,
+          paymentMethod: (gp as any).payment_method || 'pix',
         })
       }
     } catch {

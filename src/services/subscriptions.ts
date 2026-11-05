@@ -56,17 +56,19 @@ export const checkIsCreatorSubscriber = async (
 export const subscribe = async (
   userId: string,
   creatorId?: string,
-  planDetails?: { title?: string; priceCents?: number },
+  planDetails?: { title?: string; priceCents?: number; paymentMethod?: string },
 ) => {
   const existing = await getSubscription(userId)
   const planName = planDetails?.title || PREMIUM_PLAN.name
   const price = planDetails?.priceCents ?? PREMIUM_PLAN.priceCents
+  const paymentMethod = planDetails?.paymentMethod || 'pix'
 
   if (existing) {
     await pb.collection('subscriptions').update<Subscription>(existing.id, {
       active: true,
       plan: planName,
       price_cents: price,
+      payment_method: paymentMethod,
       ...(creatorId ? { creator: creatorId } : {}),
     })
   } else {
@@ -75,6 +77,7 @@ export const subscribe = async (
       plan: planName,
       price_cents: price,
       active: true,
+      payment_method: paymentMethod,
       ...(creatorId ? { creator: creatorId } : {}),
     })
   }

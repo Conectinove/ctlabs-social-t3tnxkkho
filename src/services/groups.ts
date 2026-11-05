@@ -253,7 +253,10 @@ export const toggleGroupModerator = async (groupId: string, memberId: string): P
 /**
  * Registra pagamento simulado de entrada em grupo pago e insere o usuário nos membros do grupo
  */
-export const purchaseGroupAccess = async (groupId: string): Promise<Group> => {
+export const purchaseGroupAccess = async (
+  groupId: string,
+  paymentMethod: string = 'pix',
+): Promise<Group> => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
 
@@ -266,6 +269,7 @@ export const purchaseGroupAccess = async (groupId: string): Promise<Group> => {
       group: groupId,
       user: currentUserId,
       amount_cents: priceCents,
+      payment_method: paymentMethod,
     })
   } catch (err: any) {
     console.warn('Registro de pagamento de grupo existente ou aviso:', err)

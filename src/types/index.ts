@@ -25,6 +25,8 @@ export interface User {
   subscription_benefits?: string[] | string
   subscription_cover?: string
   creator_community?: string
+  /** Saldo simulado do usuário na Carteira Ctlabs Cash em centavos */
+  ctlabs_cash?: number
   created?: string
   updated?: string
   expand?: {
@@ -121,6 +123,7 @@ export interface Subscription {
   price_cents?: number
   active?: boolean
   creator?: string
+  payment_method?: PaymentMethodType | string
   created?: string
   updated?: string
   expand?: {
@@ -208,21 +211,22 @@ export interface Order {
   product: string
   seller: string
   price_cents?: number
+  payment_method?: PaymentMethodType | string
   created?: string
   updated?: string
   expand?: {
-    product?: Product
     buyer?: User
+    product?: Product
     seller?: User
   }
 }
-
 export interface Tip {
   id: string
   sender: string
   creator: string
   post?: string
   amount_cents: number
+  payment_method?: PaymentMethodType | string
   created?: string
   updated?: string
   expand?: {
@@ -255,11 +259,14 @@ export interface WishItem {
   }
 }
 
+export type PaymentMethodType = 'pix' | 'credit_card' | 'boleto' | 'paypal' | 'ctlabs_cash'
+
 export interface PostPurchase {
   id: string
   post: string
   buyer: string
   price_cents?: number
+  payment_method?: PaymentMethodType | string
   created?: string
   updated?: string
 }
@@ -284,6 +291,7 @@ export interface BundlePurchase {
   bundle: string
   buyer: string
   price_cents?: number
+  payment_method?: PaymentMethodType | string
   created?: string
   updated?: string
   expand?: {
@@ -340,6 +348,7 @@ export interface GroupPayment {
   group: string
   user: string
   amount_cents: number
+  payment_method?: PaymentMethodType | string
   created: string
   updated?: string
   expand?: {

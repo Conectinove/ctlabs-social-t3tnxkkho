@@ -15,6 +15,8 @@ import { PostBundle } from '@/types'
 import { getBundleCheckoutDetails, purchaseBundle } from '@/services/bundles'
 import { formatBRL } from '@/lib/monetization'
 import { CheckCircle2, Layers, Loader2, ShieldCheck, Sparkles } from 'lucide-react'
+import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
+import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
 
 interface BundleCheckoutDialogProps {
   bundle: PostBundle | null
@@ -35,6 +37,11 @@ export default function BundleCheckoutDialog({
   const [loadingDetails, setLoadingDetails] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [step, setStep] = useState<'resumo' | 'confirmar' | 'concluido'>('resumo')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
+    method: 'pix',
+    isReady: true,
+  })
   const [card, setCard] = useState('4242 4242 4242 4242')
   const [details, setDetails] = useState<{
     alreadyPurchasedPostIds: string[]
@@ -64,26 +71,38 @@ export default function BundleCheckoutDialog({
       openAuth('login')
       return
     }
+    if (!paymentDetails.isReady) {
+      toast({
+        title: 'Atenção',
+        description: 'Verifique os dados do pagamento antes de prosseguir.',
+        variant: 'destructive',
+      })
+      return
+    }
     setSubmitting(true)
     try {
-      await purchaseBundle(bundle.id, details.finalPriceCents)
+      if (paymentMethod === 'ctlabs_cash') {
+        await debitCtlabsCashBalance(details.finalPriceCents, user.id)
+      }
+      await purchaseBundle(bundle.id, user.id, details.finalPriceCents, {
+        paymentMethod,
+      })
       setStep('concluido')
       toast({
-        title: 'Pacote adquirido!',
-        description: 'Todos os posts deste combo foram desbloqueados para você.',
+        title: 'Pacote desbloqueado!',
+        description: `Você agora tem acesso aos ${bundle.posts.length} posts do combo.`,
       })
-      onPurchased?.()
-    } catch (err) {
+      onSuccess?.()
+    } catch (err: any) {
       toast({
-        title: 'Erro no checkout',
-        description: err instanceof Error ? err.message : '',
+        title: 'Não foi possível concluir a compra',
+        description: err?.message || 'Tente novamente.',
         variant: 'destructive',
       })
     } finally {
       setSubmitting(false)
     }
   }
-
   const hasDeduction = details.discountCents > 0
 
   return (
@@ -155,27 +174,21 @@ export default function BundleCheckoutDialog({
           </div>
         ) : step === 'confirmar' ? (
           <div className="space-y-4 pt-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-bold text-zinc-600">
-                Número do cartão (simulação)
-              </label>
-              <Input
-                value={card}
-                onChange={(e) => setCard(e.target.value.replace(/[^\d ]/g, '').slice(0, 19))}
-                placeholder="0000 0000 0000 0000"
-                inputMode="numeric"
-              />
-            </div>
             <div className="flex items-center justify-between rounded-xl border p-3 text-xs">
-              <span className="text-zinc-500">Valor simulado:</span>
-              <span className="font-black text-[#4d0cff]">
+              <span className="text-zinc-500 font-medium">Valor total do combo:</span>
+              <span className="font-black text-[#4d0cff] text-sm">
                 {formatBRL(details.finalPriceCents)}
               </span>
             </div>
-            <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-              Desbloqueio simulado — nenhum pagamento real é feito.
-            </p>
+
+            <PaymentMethodSelector
+              amountCents={details.finalPriceCents}
+              selectedMethod={paymentMethod}
+              onSelectMethod={setPaymentMethod}
+              onDetailsChange={setPaymentDetails}
+              disabled={submitting}
+            />
+
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -186,7 +199,7 @@ export default function BundleCheckoutDialog({
               </Button>
               <Button
                 onClick={handleConfirm}
-                disabled={submitting}
+                disabled={submitting || !paymentDetails.isReady}
                 className="flex-1 rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
               >
                 {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar Compra'}

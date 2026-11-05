@@ -60,13 +60,18 @@ export const hasPurchasedPost = async (postId: string) => {
 }
 
 /** Registra a compra simulada de um post pago. */
-export const purchasePost = async (postId: string, priceCents: number) => {
+export const purchasePost = async (
+  postId: string,
+  priceCents: number,
+  paymentMethod: string = 'pix',
+) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
   const created = await pb.collection('post_purchases').create({
     post: postId,
     buyer: currentUserId,
     price_cents: priceCents,
+    payment_method: paymentMethod,
   })
 
   // Notificar o autor do post comprado

@@ -22,6 +22,8 @@ import { timeAgo } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
 import { Product } from '@/types'
+import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
+import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
 
 type Step = 'resumo' | 'confirmar' | 'concluido'
 
@@ -36,6 +38,11 @@ export default function ProductDetailPage() {
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [step, setStep] = useState<Step>('resumo')
   const [card, setCard] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
+    method: 'pix',
+    isReady: true,
+  })
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -57,14 +64,27 @@ export default function ProductDetailPage() {
 
   const confirm = async () => {
     if (!product) return
+    if (!paymentDetails.isReady) {
+      toast({
+        title: 'Atenção',
+        description: 'Verifique os dados do pagamento antes de prosseguir.',
+        variant: 'destructive',
+      })
+      return
+    }
     setSubmitting(true)
     try {
-      await createOrder(product.id, product.seller, product.price_cents)
+      if (paymentMethod === 'ctlabs_cash' && user?.id) {
+        await debitCtlabsCashBalance(product.price_cents, user.id)
+      }
+      await createOrder(product.id, product.seller, product.price_cents, {
+        paymentMethod,
+      })
       setStep('concluido')
-    } catch {
+    } catch (err: any) {
       toast({
         title: 'Não foi possível concluir o pedido',
-        description: 'Tente novamente.',
+        description: err?.message || 'Tente novamente.',
         variant: 'destructive',
       })
     } finally {
@@ -210,25 +230,19 @@ export default function ProductDetailPage() {
 
           {step === 'confirmar' && (
             <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-zinc-600">
-                  Número do cartão (apenas demonstração)
-                </label>
-                <Input
-                  value={card}
-                  onChange={(e) => setCard(e.target.value.replace(/[^\d ]/g, '').slice(0, 19))}
-                  placeholder="0000 0000 0000 0000"
-                  inputMode="numeric"
-                />
-              </div>
               <div className="flex items-center justify-between rounded-2xl bg-zinc-50 p-3 text-sm">
-                <span className="font-semibold text-zinc-600">Total</span>
+                <span className="font-semibold text-zinc-600">Total do pedido</span>
                 <span className="font-black text-[#4d0cff]">{formatBRL(product.price_cents)}</span>
               </div>
-              <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                Compra simulada — nenhum pagamento real é feito.
-              </p>
+
+              <PaymentMethodSelector
+                amountCents={product.price_cents}
+                selectedMethod={paymentMethod}
+                onSelectMethod={setPaymentMethod}
+                onDetailsChange={setPaymentDetails}
+                disabled={submitting}
+              />
+
               <div className="flex gap-2">
                 <Button
                   variant="outline"
@@ -239,7 +253,7 @@ export default function ProductDetailPage() {
                 </Button>
                 <Button
                   onClick={confirm}
-                  disabled={submitting || card.replace(/\D/g, '').length < 12}
+                  disabled={submitting || !paymentDetails.isReady}
                   className="flex-1 rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
                 >
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar pedido'}

@@ -14,6 +14,9 @@ import { sendTip } from '@/services/tips'
 import { formatBRL, getCustomTipPresetsCents } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
 import { User } from '@/types'
+import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
+import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
+import { useAuth } from '@/contexts/AuthContext'
 
 type Step = 'valor' | 'confirmar' | 'concluido'
 
@@ -32,10 +35,15 @@ export default function TipDialog({
   onTipSent?: (amountCents: number) => void
 }) {
   const { toast } = useToast()
+  const { user } = useAuth()
   const [step, setStep] = useState<Step>('valor')
   const [amountCents, setAmountCents] = useState<number | null>(null)
   const [custom, setCustom] = useState('')
-  const [card, setCard] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
+    method: 'pix',
+    isReady: true,
+  })
   const [submitting, setSubmitting] = useState(false)
 
   const username = creator?.username || creator?.name || 'criador'
@@ -56,15 +64,31 @@ export default function TipDialog({
 
   const confirm = async () => {
     if (!creator) return
+    if (!paymentDetails.isReady) {
+      toast({
+        title: 'Atenção',
+        description: 'Verifique os dados do pagamento antes de prosseguir.',
+        variant: 'destructive',
+      })
+      return
+    }
     setSubmitting(true)
     try {
-      await sendTip({ creatorId: creator.id, postId, amountCents: effectiveCents })
+      if (paymentMethod === 'ctlabs_cash' && user?.id) {
+        await debitCtlabsCashBalance(effectiveCents, user.id)
+      }
+      await sendTip({
+        creatorId: creator.id,
+        postId,
+        amountCents: effectiveCents,
+        paymentMethod,
+      })
       setStep('concluido')
       onTipSent?.(effectiveCents)
-    } catch {
+    } catch (err: any) {
       toast({
         title: 'Não foi possível enviar a gorjeta',
-        description: 'Tente novamente.',
+        description: err?.message || 'Tente novamente.',
         variant: 'destructive',
       })
     } finally {
@@ -138,21 +162,15 @@ export default function TipDialog({
               <span className="font-bold text-zinc-600">Gorjeta para @{username}</span>
               <span className="font-black text-[#4d0cff]">{formatBRL(effectiveCents || 0)}</span>
             </div>
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-zinc-600">
-                Número do cartão (apenas demonstração)
-              </label>
-              <Input
-                value={card}
-                onChange={(e) => setCard(e.target.value.replace(/[^\d ]/g, '').slice(0, 19))}
-                placeholder="0000 0000 0000 0000"
-                inputMode="numeric"
-              />
-            </div>
-            <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-              Gorjeta simulada — nenhum pagamento real é feito.
-            </p>
+
+            <PaymentMethodSelector
+              amountCents={effectiveCents}
+              selectedMethod={paymentMethod}
+              onSelectMethod={setPaymentMethod}
+              onDetailsChange={setPaymentDetails}
+              disabled={submitting}
+            />
+
             <div className="flex gap-2">
               <Button
                 variant="outline"
@@ -163,10 +181,10 @@ export default function TipDialog({
               </Button>
               <Button
                 onClick={confirm}
-                disabled={submitting || card.replace(/\D/g, '').length < 12}
+                disabled={submitting || !paymentDetails.isReady}
                 className="flex-1 rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
               >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar'}
+                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar Gorjeta'}
               </Button>
             </div>
           </div>

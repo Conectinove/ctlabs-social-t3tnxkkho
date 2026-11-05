@@ -15,6 +15,8 @@ import { User, Post } from '@/types'
 import { subscribe, unsubscribe } from '@/services/subscriptions'
 import { formatBRL, PREMIUM_PLAN } from '@/lib/monetization'
 import { avatarUrl, bannerUrl, postImageUrl, postVideoUrl } from '@/lib/media'
+import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
+import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
 import {
   Check,
   CheckCircle2,
@@ -53,7 +55,11 @@ export default function CreatorSubscriptionDialog({
 
   const [step, setStep] = useState<'info' | 'checkout' | 'concluido'>('info')
   const [submitting, setSubmitting] = useState(false)
-  const [card, setCard] = useState('4242 4242 4242 4242')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
+    method: 'pix',
+    isReady: true,
+  })
 
   if (!creator) return null
 
@@ -104,11 +110,23 @@ export default function CreatorSubscriptionDialog({
       openAuth('login')
       return
     }
+    if (!paymentDetails.isReady) {
+      toast({
+        title: 'Atenção',
+        description: 'Verifique os dados do pagamento antes de prosseguir.',
+        variant: 'destructive',
+      })
+      return
+    }
     setSubmitting(true)
     try {
+      if (paymentMethod === 'ctlabs_cash') {
+        await debitCtlabsCashBalance(priceCents, user.id)
+      }
       await subscribe(user.id, creator.id, {
         title,
         priceCents,
+        paymentMethod,
       })
       await refreshUser()
       setStep('concluido')
@@ -117,10 +135,10 @@ export default function CreatorSubscriptionDialog({
         description: `Você agora é assinante oficial de @${creator.username}. Todos os conteúdos exclusivos foram liberados.`,
       })
       onSuccess?.()
-    } catch (err) {
+    } catch (err: any) {
       toast({
         title: 'Não foi possível assinar',
-        description: err instanceof Error ? err.message : '',
+        description: err?.message || '',
         variant: 'destructive',
       })
     } finally {
@@ -386,37 +404,13 @@ export default function CreatorSubscriptionDialog({
                 </p>
               </div>
 
-              <div className="space-y-3 rounded-2xl border border-zinc-200 p-4">
-                <div className="flex items-center gap-2 text-xs font-black text-zinc-700">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  <span>Método de Pagamento (Simulado)</span>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-zinc-500">Número do Cartão</label>
-                  <Input
-                    value={card}
-                    onChange={(e) => setCard(e.target.value)}
-                    placeholder="4242 4242 4242 4242"
-                    className="mt-1 font-mono text-xs rounded-xl"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-[11px] font-bold text-zinc-500">Validade</label>
-                    <Input defaultValue="12/29" className="mt-1 font-mono text-xs rounded-xl" />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-bold text-zinc-500">CVC</label>
-                    <Input defaultValue="999" className="mt-1 font-mono text-xs rounded-xl" />
-                  </div>
-                </div>
-
-                <p className="text-[10px] text-zinc-400">
-                  Ambiente de testes do Ctlabs — nenhum débito financeiro será realizado.
-                </p>
-              </div>
+              <PaymentMethodSelector
+                amountCents={priceCents}
+                selectedMethod={paymentMethod}
+                onSelectMethod={setPaymentMethod}
+                onDetailsChange={setPaymentDetails}
+                disabled={submitting}
+              />
 
               <div className="flex gap-2 pt-2">
                 <Button
@@ -431,8 +425,8 @@ export default function CreatorSubscriptionDialog({
                 <button
                   type="button"
                   onClick={handleConfirmSubscribe}
-                  disabled={submitting}
-                  className="flex-1 h-10 rounded-full bg-[#00ba51] hover:bg-[#009e44] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-1.5"
+                  disabled={submitting || !paymentDetails.isReady}
+                  className="flex-1 h-10 rounded-full bg-[#00ba51] hover:bg-[#009e44] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {submitting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

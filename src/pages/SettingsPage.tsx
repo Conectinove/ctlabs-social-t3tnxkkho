@@ -36,6 +36,13 @@ import pb from '@/lib/pocketbase/client'
 import { formatBRL, getCustomTipPresetsCents, saveCustomTipPresetsCents } from '@/lib/monetization'
 import { getUserTransactions, getClubCashBalance, UserTransaction } from '@/services/transactions'
 import {
+  getCtlabsCashBalance,
+  creditCtlabsCashBalance,
+  getPaymentMethodLabel,
+  PaymentMethodType,
+} from '@/services/payments'
+import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
+import {
   getSavedPosts,
   unsavePost,
   getHiddenPosts,
@@ -77,6 +84,7 @@ export default function SettingsPage() {
     | null
     | 'account'
     | 'creator'
+    | 'ctlabs_cash_wallet'
     | 'payment_methods'
     | 'transactions'
     | 'subscriptions'
@@ -121,7 +129,18 @@ export default function SettingsPage() {
   const [profileBio, setProfileBio] = useState(user?.bio || '')
   const [savingProfile, setSavingProfile] = useState(false)
 
-  // Carregar saldo ClubCash
+  // Estado para Carteira Ctlabs Cash
+  const [ctlabsCashCents, setCtlabsCashCents] = useState<number>(0)
+  const [loadingCtlabsCash, setLoadingCtlabsCash] = useState(false)
+  const [rechargeAmountCents, setRechargeAmountCents] = useState<number>(5000)
+  const [rechargeMethod, setRechargeMethod] = useState<PaymentMethodType>('pix')
+  const [rechargeDetails, setRechargeDetails] = useState<PaymentDetails>({
+    method: 'pix',
+    isReady: true,
+  })
+  const [recharging, setRecharging] = useState(false)
+
+  // Carregar saldo ClubCash e Ctlabs Cash
   useEffect(() => {
     if (user?.id) {
       setLoadingCash(true)
@@ -129,8 +148,43 @@ export default function SettingsPage() {
         .then(setClubCash)
         .catch(() => setClubCash(0))
         .finally(() => setLoadingCash(false))
+
+      setLoadingCtlabsCash(true)
+      getCtlabsCashBalance(user.id)
+        .then(setCtlabsCashCents)
+        .catch(() => setCtlabsCashCents(0))
+        .finally(() => setLoadingCtlabsCash(false))
     }
   }, [user?.id])
+
+  const handleRechargeWallet = async () => {
+    if (!user?.id) return
+    if (!rechargeDetails.isReady) {
+      toast({
+        title: 'Atenção',
+        description: 'Complete as informações do pagamento para continuar.',
+        variant: 'destructive',
+      })
+      return
+    }
+    setRecharging(true)
+    try {
+      const newBalance = await creditCtlabsCashBalance(rechargeAmountCents, user.id)
+      setCtlabsCashCents(newBalance)
+      toast({
+        title: 'Recarga simulada concluída!',
+        description: `Adicionado ${formatBRL(rechargeAmountCents)} à sua Carteira Ctlabs Cash via ${getPaymentMethodLabel(rechargeMethod)}.`,
+      })
+    } catch {
+      toast({
+        title: 'Erro na recarga',
+        description: 'Não foi possível adicionar saldo agora.',
+        variant: 'destructive',
+      })
+    } finally {
+      setRecharging(false)
+    }
+  }
 
   // Inicializar inputs de gorjeta com os valores salvos
   useEffect(() => {
@@ -298,31 +352,29 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-2xl px-4 py-6">
       {/* Topo do print: Card de Saldo ClubCash + Conquistas */}
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* Card Saldo ClubCash */}
+        {/* Card Saldo Ctlabs Cash (Carteira) */}
         <div className="flex items-center justify-between rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-[#4d0cff]/10 text-[#4d0cff]">
-              <Coins className="h-6 w-6" />
+            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500/10 text-emerald-600">
+              <Wallet className="h-6 w-6" />
             </div>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Meu Saldo ClubCash
+                Carteira Ctlabs Cash
               </p>
               <div className="flex items-baseline gap-1.5">
                 <span className="text-2xl font-black text-foreground">
-                  {loadingCash ? '…' : clubCash}
+                  {loadingCtlabsCash ? '…' : formatBRL(ctlabsCashCents)}
                 </span>
-                <span className="text-xs font-semibold text-muted-foreground">ClubCash</span>
               </div>
             </div>
           </div>
           <Button
             size="sm"
-            variant="outline"
-            onClick={openTransactions}
-            className="rounded-full text-xs font-bold"
+            onClick={() => setActiveModal('ctlabs_cash_wallet')}
+            className="rounded-full bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700"
           >
-            Extrato
+            Recarregar
           </Button>
         </div>
 
@@ -398,16 +450,36 @@ export default function SettingsPage() {
         {/* SEÇÃO 2: PAGAMENTO */}
         <div className="space-y-1">
           <h2 className="px-3 text-xs font-black uppercase tracking-wider text-muted-foreground">
-            Pagamento
+            Pagamento &amp; Carteira
           </h2>
           <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm divide-y divide-border">
+            <button
+              onClick={() => setActiveModal('ctlabs_cash_wallet')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Wallet className="h-5 w-5 text-emerald-600" />
+                <div>
+                  <span className="text-sm font-semibold text-foreground">
+                    Carteira Ctlabs Cash
+                  </span>
+                  <span className="ml-2 text-xs font-black text-emerald-600">
+                    {formatBRL(ctlabsCashCents)}
+                  </span>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
             <button
               onClick={() => setActiveModal('payment_methods')}
               className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
             >
               <div className="flex items-center gap-3">
                 <CreditCard className="h-5 w-5 text-muted-foreground" />
-                <span className="text-sm font-semibold text-foreground">Métodos de Pagamento</span>
+                <span className="text-sm font-semibold text-foreground">
+                  Métodos de Pagamento Disponíveis
+                </span>
               </div>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>
@@ -738,6 +810,99 @@ export default function SettingsPage() {
         </DialogContent>
       </Dialog>
 
+      {/* Modal: Carteira Ctlabs Cash */}
+      <Dialog
+        open={activeModal === 'ctlabs_cash_wallet'}
+        onOpenChange={(o) => !o && setActiveModal(null)}
+      >
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Wallet className="h-5 w-5 text-emerald-600" />
+              Carteira Ctlabs Cash
+            </DialogTitle>
+            <DialogDescription>
+              Saldo simulado para desbloquear posts, pacotes, gorjetas e grupos com 1 clique.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-gradient-to-br from-emerald-500/15 via-emerald-500/5 to-transparent p-4 border border-emerald-500/30">
+              <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">
+                Saldo Disponível
+              </p>
+              <div className="mt-1 flex items-baseline justify-between">
+                <span className="text-3xl font-black text-foreground">
+                  {formatBRL(ctlabsCashCents)}
+                </span>
+                <Badge
+                  variant="outline"
+                  className="border-emerald-500/40 text-emerald-600 font-bold"
+                >
+                  Simulado
+                </Badge>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-muted-foreground">
+                Selecione o valor para recarga:
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { label: 'R$ 20', cents: 2000 },
+                  { label: 'R$ 50', cents: 5000 },
+                  { label: 'R$ 100', cents: 10000 },
+                ].map((p) => (
+                  <Button
+                    key={p.cents}
+                    type="button"
+                    variant={rechargeAmountCents === p.cents ? 'default' : 'outline'}
+                    onClick={() => setRechargeAmountCents(p.cents)}
+                    className={cn(
+                      'rounded-xl font-bold text-xs h-10',
+                      rechargeAmountCents === p.cents &&
+                        'bg-emerald-600 hover:bg-emerald-700 text-white',
+                    )}
+                  >
+                    {p.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-muted-foreground">Pagar recarga com:</label>
+              <PaymentMethodSelector
+                amountCents={rechargeAmountCents}
+                selectedMethod={rechargeMethod}
+                onSelectMethod={setRechargeMethod}
+                onDetailsChange={setRechargeDetails}
+                disabled={recharging}
+                hideCtlabsCashOption
+              />
+            </div>
+
+            <div className="flex gap-2 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setActiveModal(null)}
+                className="flex-1 rounded-full font-bold"
+              >
+                Fechar
+              </Button>
+              <Button
+                onClick={handleRechargeWallet}
+                disabled={recharging || !rechargeDetails.isReady}
+                className="flex-1 rounded-full bg-emerald-600 font-bold hover:bg-emerald-700 text-white"
+              >
+                {recharging ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar Recarga'}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Modal 3: Métodos de Pagamento */}
       <Dialog
         open={activeModal === 'payment_methods'}
@@ -750,29 +915,101 @@ export default function SettingsPage() {
               Métodos de Pagamento
             </DialogTitle>
             <DialogDescription>
-              Ambiente de pagamentos simulados do Ctlabs Social.
+              Opções aceitas no Ctlabs Social (todas em ambiente simulado).
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-dashed border-border p-4 text-center">
-              <div className="mx-auto mb-2 grid h-10 w-10 place-items-center rounded-full bg-muted">
-                <CreditCard className="h-5 w-5 text-muted-foreground" />
+          <div className="space-y-3">
+            <div className="rounded-xl border border-border p-3 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-teal-500/10 text-teal-600 font-black text-xs">
+                  PIX
+                </span>
+                <div>
+                  <p className="text-xs font-bold">Pix</p>
+                  <p className="text-[11px] text-muted-foreground">QR code e chave copia-e-cola</p>
+                </div>
               </div>
-              <p className="text-sm font-bold text-foreground">Cartão Simulado Ativo</p>
-              <p className="text-xs text-muted-foreground">
-                •••• •••• •••• 4242 (Ambiente Sandbox)
-              </p>
+              <Badge variant="outline" className="text-[10px]">
+                Instantâneo
+              </Badge>
             </div>
+
+            <div className="rounded-xl border border-border p-3 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-500/10 text-blue-600 font-black text-xs">
+                  CC
+                </span>
+                <div>
+                  <p className="text-xs font-bold">Cartão de Crédito</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Visa, Mastercard, Elo, Amex até 12x
+                  </p>
+                </div>
+              </div>
+              <Badge variant="outline" className="text-[10px]">
+                Até 12x
+              </Badge>
+            </div>
+
+            <div className="rounded-xl border border-border p-3 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-amber-500/10 text-amber-600 font-black text-xs">
+                  BOL
+                </span>
+                <div>
+                  <p className="text-xs font-bold">Boleto Bancário</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Código de barras e linha digitável
+                  </p>
+                </div>
+              </div>
+              <Badge variant="outline" className="text-[10px]">
+                Simulado
+              </Badge>
+            </div>
+
+            <div className="rounded-xl border border-border p-3 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-indigo-500/10 text-indigo-600 font-black text-xs">
+                  PP
+                </span>
+                <div>
+                  <p className="text-xs font-bold">PayPal</p>
+                  <p className="text-[11px] text-muted-foreground">Fluxo expresso internacional</p>
+                </div>
+              </div>
+              <Badge variant="outline" className="text-[10px]">
+                Expresso
+              </Badge>
+            </div>
+
+            <div className="rounded-xl border border-border p-3 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 font-black text-xs">
+                  C$
+                </span>
+                <div>
+                  <p className="text-xs font-bold">Ctlabs Cash</p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Saldo da carteira com 1 clique
+                  </p>
+                </div>
+              </div>
+              <Badge variant="outline" className="text-[10px] text-emerald-600">
+                Saldo: {formatBRL(ctlabsCashCents)}
+              </Badge>
+            </div>
+
             <div className="rounded-xl bg-muted p-3 text-xs text-muted-foreground leading-relaxed">
-              💡 <strong>Como funciona:</strong> Nesta versão não há cobrança em dinheiro real.
-              Qualquer número de cartão aceito no checkout de posts ou gorjetas simula a transação e
-              alimenta seu extrato e saldo ClubCash.
+              💡 <strong>Cobranças simuladas:</strong> Nenhuma cobrança real é efetuada em cartões
+              ou contas bancárias. O ambiente registra transações para alimentar seu extrato e o
+              painel do criador.
             </div>
             <Button
               onClick={() => setActiveModal(null)}
               className="w-full rounded-full bg-[#4d0cff] text-white hover:bg-[#3d00dc]"
             >
-              Entendido
+              Fechar
             </Button>
           </div>
         </DialogContent>
@@ -810,7 +1047,14 @@ export default function SettingsPage() {
                   className="flex items-center justify-between rounded-xl border border-border p-3 transition hover:bg-muted/40"
                 >
                   <div>
-                    <p className="text-sm font-bold text-foreground">{tx.title}</p>
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-bold text-foreground">{tx.title}</p>
+                      {tx.paymentMethod && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          {getPaymentMethodLabel(tx.paymentMethod)}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-muted-foreground">{tx.description}</p>
                     <span className="text-[10px] text-muted-foreground">
                       {new Date(tx.created).toLocaleDateString('pt-BR', {
@@ -820,6 +1064,7 @@ export default function SettingsPage() {
                         hour: '2-digit',
                         minute: '2-digit',
                       })}
+                      {tx.paymentMethod ? ` · via ${getPaymentMethodLabel(tx.paymentMethod)}` : ''}
                     </span>
                   </div>
                   <span

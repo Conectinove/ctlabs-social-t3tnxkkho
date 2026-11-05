@@ -58,13 +58,20 @@ export const deleteProduct = async (productId: string) => {
 }
 
 /** Registra um pedido simulado (sem cobrança real). */
-export const createOrder = async (productId: string, sellerId: string, priceCents: number) => {
+export const createOrder = async (
+  productId: string,
+  sellerId: string,
+  priceCents: number,
+  paymentMethod: string = 'pix',
+) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
+
   return await pb.collection('orders').create<Order>({
     buyer: currentUserId,
     product: productId,
     seller: sellerId,
     price_cents: priceCents,
+    payment_method: paymentMethod,
   })
 }

@@ -116,7 +116,11 @@ export const getBundleCheckoutDetails = async (bundle: PostBundle) => {
  * 2. Desbloqueia automaticamente TODOS os posts do pacote criando registros em post_purchases
  * 3. Envia notificação ao autor do pacote com o valor pago
  */
-export const purchaseBundle = async (bundleId: string, paidPriceCents: number) => {
+export const purchaseBundle = async (
+  bundleId: string,
+  paidPriceCents: number,
+  paymentMethod: string = 'pix',
+) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
 
@@ -129,6 +133,7 @@ export const purchaseBundle = async (bundleId: string, paidPriceCents: number) =
     bundle: bundleId,
     buyer: currentUserId,
     price_cents: paidPriceCents,
+    payment_method: paymentMethod,
   })
 
   // 2. Desbloquear todos os posts para o comprador em lote
