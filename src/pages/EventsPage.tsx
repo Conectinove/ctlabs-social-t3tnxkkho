@@ -18,7 +18,12 @@ import {
   cancelEvent,
   checkIsAttending,
   getEventTicketsRevenue,
+  checkHasEventReminder,
+  toggleEventReminder,
+  checkAndNotifyEventReminders,
 } from '@/services/events'
+import EventChatDialog from '@/components/EventChatDialog'
+import { Bell, BellOff, MessageSquare, Eye } from 'lucide-react'
 import { eventImageUrl } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
@@ -75,8 +80,10 @@ export default function EventsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null)
   const [attendingMap, setAttendingMap] = useState<Record<string, boolean>>({})
+  const [remindersMap, setRemindersMap] = useState<Record<string, boolean>>({})
   const [checkoutEvent, setCheckoutEvent] = useState<EventItem | null>(null)
   const [watchingEvent, setWatchingEvent] = useState<EventItem | null>(null)
+  const [chatEvent, setChatEvent] = useState<EventItem | null>(null)
   const [ticketsRevenue, setTicketsRevenue] = useState<{ totalCents: number; paidCount: number }>({
     totalCents: 0,
     paidCount: 0,
@@ -88,22 +95,52 @@ export default function EventsPage() {
       const items = await getEvents()
       setEvents(items)
       if (user) {
-        const map: Record<string, boolean> = {}
+        const attMap: Record<string, boolean> = {}
+        const remMap: Record<string, boolean> = {}
         await Promise.all(
           items.map(async (ev) => {
-            const isAtt = await checkIsAttending(ev.id)
-            map[ev.id] = isAtt
+            const [isAtt, isRem] = await Promise.all([
+              checkIsAttending(ev.id),
+              checkHasEventReminder(ev.id),
+            ])
+            attMap[ev.id] = isAtt
+            remMap[ev.id] = isRem
           }),
         )
-        setAttendingMap(map)
+        setAttendingMap(attMap)
+        setRemindersMap(remMap)
         getEventTicketsRevenue(user.id)
           .then(setTicketsRevenue)
           .catch(() => {})
+        checkAndNotifyEventReminders().catch(() => {})
       }
     } catch {
       setEvents([])
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleToggleReminder = async (ev: EventItem) => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    try {
+      const res = await toggleEventReminder(ev.id)
+      setRemindersMap((prev) => ({ ...prev, [ev.id]: res.reminded }))
+      toast({
+        title: res.reminded ? 'Lembrete ativado!' : 'Lembrete removido',
+        description: res.reminded
+          ? `Você receberá uma notificação quando "${ev.title}" começar.`
+          : 'Você não receberá lembrete para este evento.',
+      })
+    } catch {
+      toast({
+        title: 'Erro ao configurar lembrete',
+        description: 'Tente novamente.',
+        variant: 'destructive',
+      })
     }
   }
 
@@ -302,6 +339,92 @@ export default function EventsPage() {
           <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shrink-0">
             <TrendingUp className="mr-1 h-3.5 w-3.5" /> Monetização Ativa
           </Badge>
+        </div>
+      )}
+
+      {/* Destaque "AO VIVO AGORA" no topo da página de eventos */}
+      {enriched.some((ev) => (ev.isLive || ev.is_live_stream) && !ev.is_cancelled) && (
+        <div className="mx-4 my-3 rounded-2xl border border-red-300 dark:border-red-900 bg-gradient-to-br from-red-500/10 via-red-500/5 to-transparent p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-3 w-3 relative">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-red-600"></span>
+              </span>
+              <h3 className="text-xs font-black uppercase tracking-wider text-red-600 dark:text-red-400">
+                Ao Vivo Agora
+              </h3>
+            </div>
+            <span className="text-[11px] text-muted-foreground font-semibold">
+              Transmissões em andamento
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {enriched
+              .filter((ev) => (ev.isLive || ev.is_live_stream) && !ev.is_cancelled)
+              .map((liveEv) => {
+                const isAttending = Boolean(attendingMap[liveEv.id])
+                // Espectadores estimados: calculado por participantes + seed decorativa
+                const estimatedViewers = Math.max(12, (liveEv.attendees_count || 0) * 8 + 15)
+
+                return (
+                  <div
+                    key={liveEv.id}
+                    className="rounded-xl border border-red-200/80 dark:border-red-900/60 bg-card p-3 shadow-xs flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <Badge className="bg-red-600 text-white text-[10px] font-black px-2 py-0.5 animate-pulse">
+                          <Radio className="mr-1 h-3 w-3 inline" /> AO VIVO
+                        </Badge>
+                        <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+                          <Eye className="h-3 w-3 text-red-500" />
+                          {estimatedViewers} assistindo (est.)
+                        </span>
+                      </div>
+                      <h4 className="text-xs font-bold text-foreground line-clamp-1">
+                        {liveEv.title}
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground line-clamp-2 mt-1">
+                        {liveEv.description || 'Sem descrição'}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-2 pt-2 border-t border-border">
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          onClick={() => setWatchingEvent(liveEv)}
+                          className="h-7 rounded-full bg-red-600 hover:bg-red-700 text-white font-bold text-[11px] px-3"
+                        >
+                          <Play className="mr-1 h-3 w-3 fill-white" /> Assistir
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setChatEvent(liveEv)}
+                          className="h-7 rounded-full text-[11px] font-bold px-2.5 gap-1"
+                        >
+                          <MessageSquare className="h-3 w-3 text-[#4d0cff]" /> Chat
+                        </Button>
+                      </div>
+
+                      {!isAttending && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleToggleAttendance(liveEv)}
+                          className="h-7 text-[11px] font-bold text-[#4d0cff] hover:bg-violet-50 px-2"
+                        >
+                          Participar
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+          </div>
         </div>
       )}
 
@@ -694,6 +817,46 @@ export default function EventsPage() {
                         </Button>
                       )}
 
+                      {/* Botão Chat do Evento */}
+                      {!isCancelled && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setChatEvent(ev)}
+                          className="rounded-full font-bold text-xs gap-1.5"
+                        >
+                          <MessageSquare className="h-3.5 w-3.5 text-[#4d0cff]" />
+                          Chat
+                        </Button>
+                      )}
+
+                      {/* Botão Avise-me para eventos futuros */}
+                      {!isCancelled && !ev.isLive && !ev.isPast && (
+                        <Button
+                          size="sm"
+                          variant={remindersMap[ev.id] ? 'secondary' : 'outline'}
+                          onClick={() => handleToggleReminder(ev)}
+                          className={cn(
+                            'rounded-full font-bold text-xs gap-1.5 transition',
+                            remindersMap[ev.id]
+                              ? 'bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-200 border-amber-300'
+                              : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          {remindersMap[ev.id] ? (
+                            <>
+                              <BellOff className="h-3.5 w-3.5 text-amber-600" />
+                              Lembrete Ativo
+                            </>
+                          ) : (
+                            <>
+                              <Bell className="h-3.5 w-3.5 text-amber-500" />
+                              Avise-me
+                            </>
+                          )}
+                        </Button>
+                      )}
+
                       {ev.link && (
                         <a
                           href={ev.link}
@@ -759,6 +922,18 @@ export default function EventsPage() {
         open={!!watchingEvent}
         onOpenChange={(op) => !op && setWatchingEvent(null)}
         event={watchingEvent}
+      />
+
+      <EventChatDialog
+        open={!!chatEvent}
+        onOpenChange={(op) => !op && setChatEvent(null)}
+        event={chatEvent}
+        isAttending={Boolean(chatEvent && attendingMap[chatEvent.id])}
+        onJoinEvent={() => {
+          if (chatEvent) {
+            handleToggleAttendance(chatEvent)
+          }
+        }}
       />
     </div>
   )

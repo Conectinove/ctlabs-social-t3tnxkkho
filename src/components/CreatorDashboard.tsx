@@ -29,6 +29,7 @@ import { getCreatorRevenueSummary, CreatorRevenueSummary } from '@/services/crea
 import { getSupportersLeaderboard, SupporterLeaderboardItem } from '@/services/tips'
 import { calculateCreatorBadges } from '@/services/creatorBadges'
 import { CreatorBadgeStatus } from '@/types'
+import CreatorGoalsAndCouponsSection from '@/components/CreatorGoalsAndCouponsSection'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -191,6 +192,9 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
           </div>
         </div>
       </div>
+
+      {/* Metas Mensais e Cupons Promocionais */}
+      <CreatorGoalsAndCouponsSection creatorId={creatorId} monthlyTotalCents={summary.totalCents} />
 
       {/* Conquistas e Badges de Criador com Progresso */}
       <div className="rounded-3xl border border-border bg-card p-6 shadow-xs">

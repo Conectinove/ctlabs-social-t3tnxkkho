@@ -64,11 +64,15 @@ export default function PostCard({
   onMetricsChange,
   isAuthorFollowed,
   onFollowToggleChange,
+  recommendationReason,
+  onMutedTopic,
 }: {
   post: Post
   onMetricsChange?: (id: string, patch: Partial<Post>) => void
   isAuthorFollowed?: boolean
   onFollowToggleChange?: (authorId: string, isFollowing: boolean) => void
+  recommendationReason?: string | null
+  onMutedTopic?: (topic: string) => void
 }) {
   const author = post.expand?.author
   const { user } = useAuth()
@@ -285,6 +289,14 @@ export default function PostCard({
 
   return (
     <article className="border-b border-zinc-100 bg-white px-4 py-3.5 sm:px-6 transition hover:bg-zinc-50/20">
+      {/* Seção discreta "Porque você está vendo isso" */}
+      {recommendationReason && (
+        <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-violet-600 dark:text-violet-400 bg-violet-50/70 dark:bg-violet-950/20 rounded-lg px-2.5 py-1 w-fit">
+          <Sparkles className="h-3 w-3 text-violet-500" />
+          <span>{recommendationReason}</span>
+        </div>
+      )}
+
       {/* 1. CABEÇALHO DO CARD (estilo prints do Club) */}
       <header className="flex items-center gap-3">
         {/* Avatar circular com badge "+" de seguir no canto inferior direito/esquerdo */}
@@ -434,6 +446,7 @@ export default function PostCard({
             onPostDeleted={(pId) => {
               onMetricsChange?.(pId, { is_hidden_by_block: true } as any)
             }}
+            onMutedTopic={onMutedTopic}
           />
         </div>
       </header>

@@ -17,6 +17,9 @@ import { formatBRL, PREMIUM_PLAN } from '@/lib/monetization'
 import { avatarUrl, bannerUrl, postImageUrl, postVideoUrl } from '@/lib/media'
 import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
 import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
+import { validateCoupon, calculateDiscount, recordCouponUsage } from '@/services/couponsAndGoals'
+import { pb } from '@/lib/pocketbase/client'
+import { Gift, Tag, UserCheck } from 'lucide-react'
 import {
   Check,
   CheckCircle2,
@@ -62,6 +65,18 @@ export default function CreatorSubscriptionDialog({
     method: 'pix',
     isReady: true,
   })
+
+  // Cupons & Presente de Assinatura
+  const [couponCodeInput, setCouponCodeInput] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState<any>(null)
+  const [couponError, setCouponError] = useState('')
+  const [validatingCoupon, setValidatingCoupon] = useState(false)
+
+  const [isGift, setIsGift] = useState(false)
+  const [giftRecipientUsername, setGiftRecipientUsername] = useState('')
+  const [giftRecipientUser, setGiftRecipientUser] = useState<User | null>(null)
+  const [checkingRecipient, setCheckingRecipient] = useState(false)
+  const [giftMessage, setGiftMessage] = useState('')
 
   // Suporte a múltiplos Tiers
   let parsedTiers: CreatorSubscriptionTier[] = []
@@ -129,9 +144,78 @@ export default function CreatorSubscriptionDialog({
     setStep('checkout')
   }
 
+  // Validar cupom
+  const handleApplyCoupon = async () => {
+    if (!couponCodeInput.trim()) return
+    setValidatingCoupon(true)
+    setCouponError('')
+    try {
+      const res = await validateCoupon(creator.id, couponCodeInput, 'tier')
+      if (res.valid && res.coupon) {
+        setAppliedCoupon(res.coupon)
+        toast({
+          title: 'Cupom aplicado!',
+          description: `Desconto de ${
+            res.coupon.discount_type === 'percent'
+              ? `${res.coupon.discount_value}%`
+              : formatBRL(res.coupon.discount_value)
+          } ativado.`,
+        })
+      } else {
+        setAppliedCoupon(null)
+        setCouponError(res.message || 'Cupom inválido')
+      }
+    } finally {
+      setValidatingCoupon(false)
+    }
+  }
+
+  // Buscar usuário presenteado
+  const handleCheckRecipient = async () => {
+    const clean = giftRecipientUsername.replace('@', '').trim().toLowerCase()
+    if (!clean) return
+    setCheckingRecipient(true)
+    try {
+      const records = await pb.collection('users').getList<User>(1, 1, {
+        filter: `username="${clean}"`,
+      })
+      if (records.items.length) {
+        if (records.items[0].id === user?.id) {
+          toast({
+            title: 'Você não pode presentear a si mesmo',
+            variant: 'destructive',
+          })
+          setGiftRecipientUser(null)
+          return
+        }
+        setGiftRecipientUser(records.items[0])
+      } else {
+        setGiftRecipientUser(null)
+        toast({
+          title: 'Usuário não encontrado',
+          description: `@${clean} não existe no Ctlabs Social.`,
+          variant: 'destructive',
+        })
+      }
+    } finally {
+      setCheckingRecipient(false)
+    }
+  }
+
+  const discountCalc = calculateDiscount(priceCents, appliedCoupon)
+  const finalPriceCents = discountCalc.finalCents
+
   const handleConfirmSubscribe = async () => {
     if (!user) {
       openAuth('login')
+      return
+    }
+    if (isGift && !giftRecipientUser) {
+      toast({
+        title: 'Selecione quem receberá o presente',
+        description: 'Digite o @ do usuário destinatário e clique em verificar.',
+        variant: 'destructive',
+      })
       return
     }
     if (!paymentDetails.isReady) {
@@ -144,26 +228,52 @@ export default function CreatorSubscriptionDialog({
     }
     setSubmitting(true)
     try {
+      const subscriberTargetId = isGift && giftRecipientUser ? giftRecipientUser.id : user.id
+
       if (paymentMethod === 'ctlabs_cash') {
-        await debitCtlabsCashBalance(priceCents, user.id)
+        await debitCtlabsCashBalance(finalPriceCents, user.id)
       }
-      await subscribe(user.id, creator.id, {
+      await subscribe(subscriberTargetId, creator.id, {
         title,
-        priceCents,
+        priceCents: finalPriceCents,
         paymentMethod,
         tierId: selectedTier?.id,
         tierName: selectedTier?.name,
       })
+
+      if (appliedCoupon) {
+        await recordCouponUsage(appliedCoupon.id)
+      }
+
+      // Se for presente, criar notificação para o presenteado
+      if (isGift && giftRecipientUser) {
+        try {
+          await pb.collection('notifications').create({
+            user: giftRecipientUser.id,
+            actor: user.id,
+            type: 'gift',
+            message: `@${user.username} presenteou você com uma assinatura de @${creator.username}!${
+              giftMessage ? ` Mensagem: "${giftMessage}"` : ''
+            }`,
+            read: false,
+          })
+        } catch {
+          /* intentionally ignored */
+        }
+      }
+
       await refreshUser()
       setStep('concluido')
       toast({
-        title: 'Assinatura confirmada!',
-        description: `Você agora é assinante oficial de @${creator.username}. Todos os conteúdos exclusivos foram liberados.`,
+        title: isGift ? 'Presente enviado com sucesso!' : 'Assinatura confirmada!',
+        description: isGift
+          ? `@${giftRecipientUser?.username} agora tem a assinatura ativa!`
+          : `Você agora é assinante oficial de @${creator.username}. Todos os conteúdos exclusivos foram liberados.`,
       })
       onSuccess?.()
     } catch (err: any) {
       toast({
-        title: 'Não foi possível assinar',
+        title: 'Não foi possível concluir',
         description: err?.message || '',
         variant: 'destructive',
       })
@@ -455,13 +565,29 @@ export default function CreatorSubscriptionDialog({
                     Cancelar assinatura
                   </Button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={handleStartCheckout}
-                    className="w-full h-12 rounded-full bg-[#00ba51] hover:bg-[#009e44] text-white font-black text-base shadow-md transition transform active:scale-98 flex items-center justify-center gap-2"
-                  >
-                    <span>Assinar</span>
-                  </button>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsGift(false)
+                        handleStartCheckout()
+                      }}
+                      className="w-full h-12 rounded-full bg-[#00ba51] hover:bg-[#009e44] text-white font-black text-base shadow-md transition transform active:scale-98 flex items-center justify-center gap-2"
+                    >
+                      <span>Assinar para mim</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsGift(true)
+                        handleStartCheckout()
+                      }}
+                      className="w-full h-10 rounded-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
+                    >
+                      <Gift className="h-3.5 w-3.5" />
+                      <span>Presentear assinatura para um amigo</span>
+                    </button>
+                  </div>
                 )}
 
                 <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-2 text-[10px] text-amber-800 flex items-center justify-center gap-1.5">
@@ -479,21 +605,148 @@ export default function CreatorSubscriptionDialog({
 
           {step === 'checkout' && (
             <div className="space-y-4 pt-1">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+              {/* Opção de Presente */}
+              <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-violet-900 flex items-center gap-1.5">
+                    <Gift className="h-3.5 w-3.5 text-violet-600" />
+                    Tipo da Assinatura:
+                  </span>
+                  <div className="flex gap-1 bg-white/80 p-0.5 rounded-lg border border-violet-200">
+                    <button
+                      type="button"
+                      onClick={() => setIsGift(false)}
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-md transition ${
+                        !isGift ? 'bg-violet-600 text-white' : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      Para mim
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsGift(true)}
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-md transition ${
+                        isGift ? 'bg-violet-600 text-white' : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      Presentear
+                    </button>
+                  </div>
+                </div>
+
+                {isGift && (
+                  <div className="space-y-2 pt-1 border-t border-violet-200/60">
+                    <p className="text-[11px] text-violet-800">
+                      Quem receberá o acesso exclusivo de @{creator.username}?
+                    </p>
+                    <div className="flex gap-1.5">
+                      <Input
+                        value={giftRecipientUsername}
+                        onChange={(e) => {
+                          setGiftRecipientUsername(e.target.value)
+                          setGiftRecipientUser(null)
+                        }}
+                        placeholder="@username do amigo"
+                        className="h-9 text-xs bg-white"
+                      />
+                      <Button
+                        type="button"
+                        onClick={handleCheckRecipient}
+                        disabled={checkingRecipient || !giftRecipientUsername.trim()}
+                        className="h-9 text-xs bg-violet-600 hover:bg-violet-700 text-white shrink-0"
+                      >
+                        {checkingRecipient ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          'Verificar'
+                        )}
+                      </Button>
+                    </div>
+
+                    {giftRecipientUser && (
+                      <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                        <span className="flex items-center gap-1.5 font-bold">
+                          <UserCheck className="h-3.5 w-3.5 text-emerald-600" />@
+                          {giftRecipientUser.username} ({giftRecipientUser.name || 'Sem nome'})
+                        </span>
+                        <span className="text-[10px] text-emerald-600 font-semibold">
+                          Confirmado ✓
+                        </span>
+                      </div>
+                    )}
+
+                    <Input
+                      value={giftMessage}
+                      onChange={(e) => setGiftMessage(e.target.value)}
+                      placeholder="Mensagem de carinho (opcional)"
+                      className="h-8 text-[11px] bg-white"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Resumo da Assinatura e Cupom */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5">
                 <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">
                   Resumo da assinatura
                 </p>
-                <div className="flex justify-between items-baseline mt-2">
+                <div className="flex justify-between items-baseline">
                   <span className="font-black text-sm text-zinc-900">{title}</span>
-                  <span className="font-black text-emerald-700">{priceFormatted}/mês</span>
+                  <div className="text-right">
+                    {appliedCoupon ? (
+                      <div>
+                        <span className="text-xs text-zinc-400 line-through mr-1.5">
+                          {priceFormatted}
+                        </span>
+                        <span className="font-black text-emerald-700">
+                          {formatBRL(finalPriceCents)}/mês
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="font-black text-emerald-700">{priceFormatted}/mês</span>
+                    )}
+                  </div>
                 </div>
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  Apoio direto a @{creator.username} com acesso liberado a todo acervo exclusivo.
-                </p>
+
+                {/* Campo de Cupom de Desconto */}
+                <div className="pt-1 border-t border-emerald-200/60">
+                  <div className="flex gap-1.5">
+                    <div className="relative flex-1">
+                      <Tag className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-400" />
+                      <Input
+                        value={couponCodeInput}
+                        onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                        placeholder="Cupom de desconto"
+                        className="h-8 pl-8 text-xs bg-white uppercase font-mono"
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      onClick={handleApplyCoupon}
+                      disabled={validatingCoupon || !couponCodeInput.trim()}
+                      variant="outline"
+                      className="h-8 text-xs font-bold border-emerald-300 text-emerald-800 hover:bg-emerald-100"
+                    >
+                      {validatingCoupon ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Aplicar'}
+                    </Button>
+                  </div>
+                  {couponError && (
+                    <p className="text-[10px] text-red-600 mt-1 font-medium">{couponError}</p>
+                  )}
+                  {appliedCoupon && (
+                    <p className="text-[10px] text-emerald-700 mt-1 font-bold flex items-center gap-1">
+                      <Check className="h-3 w-3" />
+                      Cupom {appliedCoupon.code} aplicado: -
+                      {appliedCoupon.discount_type === 'percent'
+                        ? `${appliedCoupon.discount_value}%`
+                        : formatBRL(appliedCoupon.discount_value)}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <PaymentMethodSelector
-                amountCents={priceCents}
+                amountCents={finalPriceCents}
                 selectedMethod={paymentMethod}
                 onSelectMethod={setPaymentMethod}
                 onDetailsChange={setPaymentDetails}
@@ -513,13 +766,15 @@ export default function CreatorSubscriptionDialog({
                 <button
                   type="button"
                   onClick={handleConfirmSubscribe}
-                  disabled={submitting || !paymentDetails.isReady}
+                  disabled={submitting || !paymentDetails.isReady || (isGift && !giftRecipientUser)}
                   className="flex-1 h-10 rounded-full bg-[#00ba51] hover:bg-[#009e44] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-1.5 disabled:opacity-50"
                 >
                   {submitting ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <span>Confirmar {priceFormatted}</span>
+                    <span>
+                      {isGift ? 'Presentear' : 'Confirmar'} {formatBRL(finalPriceCents)}
+                    </span>
                   )}
                 </button>
               </div>

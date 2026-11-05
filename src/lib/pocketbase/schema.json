@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T23:22:44.091Z",
+  "generatedAt": "2026-11-05T23:45:29.167Z",
   "collections": [
     {
       "name": "users",
@@ -157,6 +157,12 @@
         {
           "name": "subscription_tiers",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "monthly_revenue_goal_cents",
+          "type": "number",
           "required": false,
           "system": false
         }
@@ -853,6 +859,19 @@
         {
           "name": "tier_name",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "gifted_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "is_gift",
+          "type": "bool",
           "required": false,
           "system": false
         }
@@ -2077,6 +2096,185 @@
         "CREATE UNIQUE INDEX idx_creator_badges_user_key ON creator_badges (user, badge_key)",
         "CREATE INDEX idx_creator_badges_user ON creator_badges (user)"
       ]
+    },
+    {
+      "name": "creator_coupons",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && creator = @request.auth.id",
+        "update": "@request.auth.id != '' && creator = @request.auth.id",
+        "delete": "@request.auth.id != '' && creator = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "discount_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["percent", "fixed_cents"]
+        },
+        {
+          "name": "discount_value",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "usage_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "max_uses",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "expires_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_creator_coupons_creator_code ON creator_coupons (creator, code)",
+        "CREATE INDEX idx_creator_coupons_code ON creator_coupons (code)"
+      ]
+    },
+    {
+      "name": "event_reminders",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "event",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "events"
+        },
+        {
+          "name": "notified",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_event_reminders_user_event ON event_reminders (user, event)"
+      ]
+    },
+    {
+      "name": "event_messages",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "event",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "events"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_event_messages_event ON event_messages (event)"]
     }
   ]
 }

@@ -28,6 +28,7 @@ export interface User {
   creator_community?: string
   /** Saldo simulado do usuário na Carteira Ctlabs Cash em centavos */
   ctlabs_cash?: number
+  monthly_revenue_goal_cents?: number
   created?: string
   updated?: string
   expand?: {
@@ -128,11 +129,49 @@ export interface Subscription {
   payment_method?: PaymentMethodType | string
   tier_id?: string
   tier_name?: string
+  gifted_by?: string
+  is_gift?: boolean
   created?: string
   updated?: string
   expand?: {
     user?: User
     creator?: User
+    gifted_by?: User
+  }
+}
+
+export interface CreatorCoupon {
+  id: string
+  creator: string
+  code: string
+  discount_type: 'percent' | 'fixed_cents'
+  discount_value: number
+  active: boolean
+  usage_count: number
+  max_uses?: number
+  expires_at?: string
+  created?: string
+  updated?: string
+}
+
+export interface EventReminder {
+  id: string
+  user: string
+  event: string
+  notified: boolean
+  created?: string
+  updated?: string
+}
+
+export interface EventMessage {
+  id: string
+  event: string
+  user: string
+  content: string
+  created?: string
+  updated?: string
+  expand?: {
+    user?: User
   }
 }
 
@@ -485,6 +524,8 @@ export type NotificationType =
   | 'poll_vote'
   | 'repost'
   | 'subscription'
+  | 'subscription_gift'
+  | 'event_live'
   | 'community_post'
   | 'community_member_joined'
   | 'bundle_purchase'
@@ -524,15 +565,24 @@ export type CreatorBadgeKey =
   | 'multiformat'
   | 'popular_post'
   | 'patron'
+  | 'streak_master'
+  | 'commentator'
+  | 'collector'
+  | 'faithful_community'
+  | 'reposter'
+  | 'influencer'
+
+export type CreatorBadgeTier = 'bronze' | 'prata' | 'ouro'
 
 export interface CreatorBadgeDefinition {
   key: CreatorBadgeKey
   title: string
   description: string
   icon: string // emoji ou nome
-  category: 'posts' | 'followers' | 'community' | 'media' | 'stream' | 'monetization'
+  category: 'posts' | 'followers' | 'community' | 'media' | 'stream' | 'monetization' | 'engagement'
   target: number
   unit: string
+  tier?: CreatorBadgeTier
 }
 
 export interface CreatorBadgeStatus extends CreatorBadgeDefinition {

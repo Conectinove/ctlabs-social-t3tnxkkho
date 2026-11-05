@@ -15,6 +15,12 @@ import { cn } from '@/lib/utils'
 import { Post, User as UserType, Community } from '@/types'
 import { getPosts, withPollData } from '@/services/posts'
 import { getRecommendedPosts } from '@/services/recommendationPosts'
+import {
+  getRecommendationContext,
+  getRecommendationReason,
+  RecommendationContext,
+} from '@/services/recommendation'
+import { getSmartCreatorSuggestions, CreatorSuggestion } from '@/services/creatorSuggestions'
 import { getCommunities } from '@/services/communities'
 import CommunityOnboardingCard from '@/components/CommunityOnboardingCard'
 import { getUsers, toggleFollow, getFollowingIds } from '@/services/users'
@@ -43,6 +49,13 @@ const Index = () => {
   const [trendingTags, setTrendingTags] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [composeOpen, setComposeOpen] = useState(false)
+  const [recContext, setRecContext] = useState<RecommendationContext>({
+    followingIds: [],
+    joinedCommunityIds: [],
+    interactedAuthorIds: [],
+    interactedTags: [],
+  })
+  const [similarCreators, setSimilarCreators] = useState<CreatorSuggestion[]>([])
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const navigate = useNavigate()
@@ -50,12 +63,16 @@ const Index = () => {
   const load = async () => {
     setLoading(true)
     try {
-      const [items, following, suggested, comms] = await Promise.all([
+      const [items, following, suggested, comms, rContext, smartSuggs] = await Promise.all([
         getRecommendedPosts(),
         user ? getFollowingIds(user.id) : Promise.resolve([]),
         getUsers({ limit: 6 }).catch(() => [] as UserType[]),
         getCommunities(4).catch(() => [] as Community[]),
+        getRecommendationContext(user?.id),
+        getSmartCreatorSuggestions(user?.id, 3).catch(() => [] as CreatorSuggestion[]),
       ])
+      setRecContext(rContext)
+      setSimilarCreators(smartSuggs)
       const pollMap = await withPollData(items, user?.id)
       setPosts(
         items.map((post) => {
@@ -211,8 +228,82 @@ const Index = () => {
             onMetricsChange={updatePost}
             isAuthorFollowed={followingIds.includes(post.author)}
             onFollowToggleChange={handleFollowChange}
+            recommendationReason={
+              activeTab === 'for-you' ? getRecommendationReason(post, recContext) : null
+            }
+            onMutedTopic={() => load()}
           />
         ))}
+
+      {/* Sugestões de "Criadores parecidos": Se você curte @X, talvez curta @Y */}
+      {!loading &&
+        activeTab === 'for-you' &&
+        visiblePosts.length > 0 &&
+        similarCreators.length > 0 && (
+          <div className="border-b border-zinc-100 bg-gradient-to-br from-violet-50/40 via-white to-violet-50/20 p-4 sm:p-5">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#4d0cff] flex items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Criadores parecidos para você
+                </h3>
+                <p className="text-[11px] text-zinc-500 mt-0.5">
+                  Perfis com temas e comunidades em comum que você ainda não segue
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {similarCreators.map((item) => {
+                const isFollowing = followingIds.includes(item.user.id)
+                return (
+                  <div
+                    key={item.user.id}
+                    className="rounded-2xl border border-zinc-200/80 bg-white p-3 flex flex-col justify-between shadow-2xs hover:border-[#4d0cff]/40 transition"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <ProfileAvatar user={item.user} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/perfil/${item.user.id}`)}
+                          className="truncate text-xs font-bold text-zinc-900 hover:underline block text-left w-full"
+                        >
+                          {item.user.name}
+                        </button>
+                        <p className="truncate text-[10px] text-zinc-500">@{item.user.username}</p>
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-zinc-500 mt-2 line-clamp-1 italic">
+                      {item.reason}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!user) {
+                          openAuth('login')
+                          return
+                        }
+                        const res = await toggleFollow(item.user.id)
+                        handleFollowChange(item.user.id, res.following)
+                      }}
+                      className={cn(
+                        'mt-2.5 w-full rounded-full py-1 text-xs font-bold transition text-center',
+                        isFollowing
+                          ? 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                          : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc]',
+                      )}
+                    >
+                      {isFollowing ? 'Seguindo' : 'Seguir'}
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
       {!loading && !visiblePosts.length && (
         <div className="p-4 sm:p-6 space-y-6">
           <EmptyState

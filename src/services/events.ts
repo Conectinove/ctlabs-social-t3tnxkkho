@@ -126,6 +126,122 @@ export const getEvents = async (options?: {
   return res.items
 }
 
+/** Verifica se o usuário tem lembrete ativo para o evento */
+export const checkHasEventReminder = async (eventId: string): Promise<boolean> => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) return false
+  try {
+    await pb
+      .collection('event_reminders')
+      .getFirstListItem(`event='${eventId}' && user='${currentUserId}'`)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Toggle lembrete "Avise-me" de evento */
+export const toggleEventReminder = async (eventId: string): Promise<{ reminded: boolean }> => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  try {
+    const existing = await pb
+      .collection('event_reminders')
+      .getFirstListItem(`event='${eventId}' && user='${currentUserId}'`)
+    await pb.collection('event_reminders').delete(existing.id)
+    return { reminded: false }
+  } catch {
+    await pb.collection('event_reminders').create({
+      event: eventId,
+      user: currentUserId,
+      notified: false,
+    })
+    return { reminded: true }
+  }
+}
+
+/** Processa lembretes pendentes de eventos que já começaram ou estão ao vivo */
+export const checkAndNotifyEventReminders = async (): Promise<void> => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) return
+  try {
+    const reminders = await pb.collection('event_reminders').getFullList<{
+      id: string
+      event: string
+      user: string
+      notified: boolean
+      expand?: { event?: EventItem }
+    }>({
+      filter: `user='${currentUserId}' && notified=false`,
+      expand: 'event',
+    })
+
+    const now = new Date().toISOString()
+    for (const rem of reminders) {
+      const ev = rem.expand?.event
+      if (!ev) continue
+      const isLive = Boolean(ev.is_live || ev.is_live_stream)
+      const hasStarted = ev.start_date && ev.start_date <= now
+
+      if (isLive || hasStarted) {
+        // Criar notificação para o usuário
+        await pb
+          .collection('notifications')
+          .create({
+            user: currentUserId,
+            actor: ev.creator || currentUserId,
+            type: 'event_reminder',
+            post: '',
+            read: false,
+          })
+          .catch(() => {})
+
+        // Marcar lembrete como notificado
+        await pb
+          .collection('event_reminders')
+          .update(rem.id, { notified: true })
+          .catch(() => {})
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Mensagens do chat do evento */
+export const getEventMessages = async (eventId: string): Promise<EventChatMessage[]> => {
+  try {
+    const res = await pb.collection('event_messages').getList<EventChatMessage>(1, 100, {
+      filter: `event='${eventId}'`,
+      sort: 'created',
+      expand: 'user',
+    })
+    return res.items
+  } catch {
+    return []
+  }
+}
+
+/** Enviar mensagem no chat do evento */
+export const sendEventMessage = async (
+  eventId: string,
+  message: string,
+): Promise<EventChatMessage> => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  const created = await pb.collection('event_messages').create<EventChatMessage>({
+    event: eventId,
+    user: currentUserId,
+    message: message.trim(),
+  })
+
+  return pb.collection('event_messages').getOne<EventChatMessage>(created.id, {
+    expand: 'user',
+  })
+}
+
 /** Compra simulada de ingresso de evento */
 export async function purchaseEventTicket(
   eventId: string,

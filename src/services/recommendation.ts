@@ -19,12 +19,53 @@ export interface RecommendationContext {
   followingIds: string[]
   /** ids das comunidades de que o usuário participa (vazio ⇒ sem histórico) */
   joinedCommunityIds: string[]
-  /** ids dos autores com quem o usuário interagiu (curtiu/comentou) */
+  /** ids das autores com quem o usuário interagiu (curtiu/comentou) */
   interactedAuthorIds: string[]
   /** tags/hashtags com que o usuário interagiu */
   interactedTags: string[]
+  /** tags/temas silenciados pelo usuário ("Menos disso") */
+  mutedTopics?: string[]
 }
 
+/** Chave de armazenamento local para preferências de "Menos disso" (tópicos/hashtags silenciados) */
+export const MUTED_TOPICS_STORAGE_KEY = 'ctlabs_feed_muted_topics'
+
+export interface MutedTopicEntry {
+  topic: string
+  expiresAt: number // timestamp
+}
+
+export const getMutedTopics = (): string[] => {
+  try {
+    const raw = localStorage.getItem(MUTED_TOPICS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed: MutedTopicEntry[] = JSON.parse(raw)
+    const now = Date.now()
+    const valid = parsed.filter((entry) => entry.expiresAt > now)
+    if (valid.length !== parsed.length) {
+      localStorage.setItem(MUTED_TOPICS_STORAGE_KEY, JSON.stringify(valid))
+    }
+    return valid.map((v) => v.topic.toLowerCase())
+  } catch {
+    return []
+  }
+}
+
+export const muteTopicFor7Days = (topic: string): void => {
+  try {
+    const normalized = topic.trim().toLowerCase()
+    if (!normalized) return
+    const current = getMutedTopics()
+    const raw = localStorage.getItem(MUTED_TOPICS_STORAGE_KEY)
+    const entries: MutedTopicEntry[] = raw ? JSON.parse(raw) : []
+    const filtered = entries.filter((e) => e.topic.toLowerCase() !== normalized)
+    const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000 // 7 dias
+    filtered.push({ topic: normalized, expiresAt })
+    localStorage.setItem(MUTED_TOPICS_STORAGE_KEY, JSON.stringify(filtered))
+  } catch {
+    /* ignore */
+  }
+}
 /** Peso do engajamento: cada comentário vale 2 curtidas. */
 export const COMMENT_WEIGHT = 2
 /** Bônus dominante por seguir o autor (posts de quem você segue aparecem antes dos de estranhos). */
@@ -38,10 +79,29 @@ const HASHTAG_BOOST = 30
 /** Empurrão de recência (apenas no modo só-engajamento). */
 const RECENCY_BOOST = 12
 
-const recencyBonus = (post: { created?: string }) => {
-  const age = Date.now() - new Date(post.created || 0).getTime()
-  const hours = Math.max(0, age / 3600000)
-  return RECENCY_BOOST / (1 + hours / 24)
+/**
+ * Cálculo de recência e decaimento:
+ * - Últimas 24h ganham boost forte (+40 a +20)
+ * - Até 7 dias ganham pontuação moderada
+ * - Mais de 7 dias decaem acentuadamente (-50)
+ */
+export const calculateRecencyModifier = (post: { created?: string }) => {
+  const ageMs = Date.now() - new Date(post.created || 0).getTime()
+  const hours = Math.max(0, ageMs / 3600000)
+
+  if (hours <= 24) {
+    // Boost de recência de últimas 24h: de +40 decaindo até +20
+    return 20 + 20 * (1 - hours / 24)
+  }
+
+  const days = hours / 24
+  if (days <= 7) {
+    // Decaimento suave entre 1 e 7 dias
+    return Math.max(0, 15 - (days - 1) * 2.5)
+  }
+
+  // Mais de 7 dias: penalidade de decaimento para dar espaço a conteúdo fresco
+  return -30
 }
 
 /** Página de interações do usuário: autor → quantas vezes interagiu. */
@@ -144,7 +204,46 @@ export const getRecommendationContext = async (
     joinedCommunityIds: memberships,
     interactedAuthorIds: interactions,
     interactedTags: Array.from(interactedTagsSet),
+    mutedTopics: getMutedTopics(),
   }
+}
+
+/**
+ * Identifica a justificativa de recomendação para o card ("Porque você está vendo isso").
+ */
+export const getRecommendationReason = (
+  post: {
+    author?: string
+    community?: string
+    content?: string
+    category?: string
+    expand?: { community?: { name?: string }; author?: { name?: string; username?: string } }
+  },
+  context: RecommendationContext,
+): string | null => {
+  if (post.author && context.followingIds.includes(post.author)) {
+    return 'Porque você segue este criador'
+  }
+  if (post.community && context.joinedCommunityIds.includes(post.community)) {
+    const commName = post.expand?.community?.name
+    return commName
+      ? `Porque você é membro de ${commName}`
+      : 'Porque você participa desta comunidade'
+  }
+  if (context.interactedTags && context.interactedTags.length > 0 && post.content) {
+    const postTags = (post.content.match(/#([\w\u00C0-\u017F]+)/g) || []).map((t) =>
+      t.toLowerCase(),
+    )
+    for (const tag of postTags) {
+      if (context.interactedTags.includes(tag)) {
+        return `Porque você interage com ${tag}`
+      }
+    }
+  }
+  if (post.author && context.interactedAuthorIds.includes(post.author)) {
+    return 'Porque você já interagiu com publicações deste autor'
+  }
+  return null
 }
 
 /** Pontuação bruta de um post dado o contexto. */
@@ -160,13 +259,29 @@ export const scorePost = (
   },
   context: RecommendationContext,
 ) => {
+  // Verificar se o post possui hashtag/tópico silenciado ("Menos disso")
+  const muted = context.mutedTopics || []
+  if (muted.length > 0) {
+    const postTags = (post.content?.match(/#([\w\u00C0-\u017F]+)/g) || []).map((t) =>
+      t.toLowerCase(),
+    )
+    if (post.category) postTags.push(`#${post.category.toLowerCase()}`)
+    const isMuted = postTags.some((t) => muted.includes(t))
+    if (isMuted) {
+      return -999999 // Escondido da recomendação
+    }
+  }
+
   const engagement = (post.likes_count || 0) + (post.comments_count || 0) * COMMENT_WEIGHT
+  const recency = calculateRecencyModifier(post)
+
   const hasHistory =
     context.followingIds.length > 0 ||
     context.joinedCommunityIds.length > 0 ||
     context.interactedAuthorIds.length > 0 ||
     context.interactedTags.length > 0
-  if (!hasHistory) return engagement + recencyBonus(post)
+
+  if (!hasHistory) return engagement + recency
 
   let affinity = 0
   if (post.author && context.followingIds.includes(post.author)) affinity += FOLLOW_BOOST
@@ -194,22 +309,52 @@ export const scorePost = (
     }
   }
 
-  return engagement + affinity
+  return engagement + affinity + recency
 }
 
 /**
- * Reordena posts pela pontuação de recomendação (empate ⇒ mais recente primeiro,
- * para que a lista nunca perca a referência de novidade).
+ * Reordena posts pela pontuação de recomendação E aplica alternância de autores:
+ * Não permite 3 posts consecutivos do mesmo autor para garantir diversidade.
  */
-export const rankPosts = <T extends { author?: string; community?: string; created?: string }>(
+export const rankPosts = <
+  T extends { author?: string; community?: string; created?: string; content?: string },
+>(
   posts: T[],
   context: RecommendationContext,
 ) => {
-  const scored = posts.map((post) => ({
-    post,
-    score: scorePost(post, context),
-    created: new Date(post.created || 0).getTime(),
-  }))
+  const scored = posts
+    .map((post) => ({
+      post,
+      score: scorePost(post, context),
+      created: new Date(post.created || 0).getTime(),
+    }))
+    // Filtra os silenciados
+    .filter((s) => s.score > -900000)
+
   scored.sort((a, b) => b.score - a.score || b.created - a.created)
-  return scored.map((s) => s.post)
+
+  // Aplicar alternância de autores (não ter 3 posts consecutivos do mesmo autor)
+  const remaining = scored.map((s) => s.post)
+  const interleaved: T[] = []
+
+  while (remaining.length > 0) {
+    const len = interleaved.length
+    const lastAuthor = len >= 1 ? interleaved[len - 1].author : null
+    const secondLastAuthor = len >= 2 ? interleaved[len - 2].author : null
+
+    // Se os últimos dois posts foram do mesmo autor, procuramos o próximo com autor diferente
+    if (lastAuthor && secondLastAuthor && lastAuthor === secondLastAuthor) {
+      const diffIdx = remaining.findIndex((p) => p.author !== lastAuthor)
+      if (diffIdx !== -1) {
+        interleaved.push(remaining.splice(diffIdx, 1)[0])
+      } else {
+        // Não há outro autor restante, adiciona o que sobrou
+        interleaved.push(remaining.shift()!)
+      }
+    } else {
+      interleaved.push(remaining.shift()!)
+    }
+  }
+
+  return interleaved
 }

@@ -12,7 +12,9 @@ import {
   SendHorizontal,
   Clock,
   Trash2,
+  ThumbsDown,
 } from 'lucide-react'
+import { muteTopicFor7Days } from '@/services/recommendation'
 import { togglePinPost, publishScheduledPostNow, deletePost } from '@/services/posts'
 import {
   DropdownMenu,
@@ -105,6 +107,7 @@ export function PostMenu({
   onPinToggled,
   onPostUpdated,
   onPostDeleted,
+  onMutedTopic,
 }: {
   post: Post
   onBlocked?: (userId: string) => void
@@ -112,6 +115,7 @@ export function PostMenu({
   onPinToggled?: (postId: string, pinned: boolean) => void
   onPostUpdated?: (updated: Post) => void
   onPostDeleted?: (postId: string) => void
+  onMutedTopic?: (topic: string) => void
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -165,6 +169,27 @@ export function PostMenu({
     } catch {
       toast({ title: 'Erro ao ocultar post', variant: 'destructive' })
     }
+  }
+
+  // Identificar tópicos/hashtags do post para "Menos disso"
+  const postTags = (post.content?.match(/#([\w\u00C0-\u017F]+)/g) || []).map((t) => t.toLowerCase())
+  if (post.category && !postTags.includes(`#${post.category.toLowerCase()}`)) {
+    postTags.push(`#${post.category.toLowerCase()}`)
+  }
+  const primaryTopic = postTags[0] || (post.category ? `#${post.category.toLowerCase()}` : null)
+
+  const handleMuteTopic = () => {
+    if (!primaryTopic) {
+      handleHide()
+      return
+    }
+    muteTopicFor7Days(primaryTopic)
+    toast({
+      title: 'Menos disso por 7 dias',
+      description: `Ocultamos conteúdos relacionados a ${primaryTopic} do seu feed Para Você pelos próximos 7 dias.`,
+    })
+    onMutedTopic?.(primaryTopic)
+    onPostDeleted?.(post.id)
   }
   const author = post.expand?.author
   const isOwnPost = user?.id === author?.id
@@ -315,6 +340,13 @@ export function PostMenu({
             <EyeOff className="mr-2 h-4 w-4 text-zinc-500" />
             Ocultar do perfil/feed
           </DropdownMenuItem>
+
+          {primaryTopic && (
+            <DropdownMenuItem className="cursor-pointer text-zinc-700" onSelect={handleMuteTopic}>
+              <ThumbsDown className="mr-2 h-4 w-4 text-amber-500" />
+              Menos de {primaryTopic} (7 dias)
+            </DropdownMenuItem>
+          )}
 
           {!isOwnPost && (
             <>

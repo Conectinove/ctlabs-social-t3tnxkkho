@@ -16,6 +16,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'posts',
     target: 1,
     unit: 'post',
+    tier: 'bronze',
   },
   {
     key: 'active_creator',
@@ -25,6 +26,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'posts',
     target: 10,
     unit: 'posts',
+    tier: 'prata',
   },
   {
     key: 'veteran_creator',
@@ -34,6 +36,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'posts',
     target: 50,
     unit: 'posts',
+    tier: 'ouro',
   },
   {
     key: 'rising_star',
@@ -43,6 +46,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'followers',
     target: 100,
     unit: 'seguidores',
+    tier: 'prata',
   },
   {
     key: 'community_icon',
@@ -52,6 +56,68 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'followers',
     target: 1000,
     unit: 'seguidores',
+    tier: 'ouro',
+  },
+  {
+    key: 'streak_master',
+    title: 'Sequência em Chamas',
+    description: 'Manteve sequência de 3 ou mais dias consecutivos com postagens',
+    icon: '⚡',
+    category: 'engagement',
+    target: 3,
+    unit: 'dias seguidos',
+    tier: 'prata',
+  },
+  {
+    key: 'commentator',
+    title: 'Comentador Fiel',
+    description: 'Fez 10 ou mais comentários em publicações de outros criadores',
+    icon: '💬',
+    category: 'engagement',
+    target: 10,
+    unit: 'comentários',
+    tier: 'bronze',
+  },
+  {
+    key: 'collector',
+    title: 'Colecionador de Formatos',
+    description:
+      'Publicou posts em pelo menos 4 formatos diferentes (texto, imagem, áudio, artigo, vídeo ou enquete)',
+    icon: '🎯',
+    category: 'posts',
+    target: 4,
+    unit: 'formatos distintos',
+    tier: 'prata',
+  },
+  {
+    key: 'faithful_community',
+    title: 'Comunidade Fiel',
+    description: 'É membro ativo de 3 ou mais comunidades no Ctlabs Social',
+    icon: '🤝',
+    category: 'community',
+    target: 3,
+    unit: 'comunidades',
+    tier: 'bronze',
+  },
+  {
+    key: 'reposter',
+    title: 'Reposteiro',
+    description: 'Fez pelo menos 3 reposts enriquecendo o debate comunitário',
+    icon: '🔁',
+    category: 'engagement',
+    target: 3,
+    unit: 'reposts',
+    tier: 'bronze',
+  },
+  {
+    key: 'influencer',
+    title: 'Influenciador',
+    description: 'Acumulou 100 ou mais interações totais (curtidas, comentários e reposts)',
+    icon: '🌟',
+    category: 'engagement',
+    target: 100,
+    unit: 'interações no feed',
+    tier: 'ouro',
   },
   {
     key: 'live_streamer',
@@ -61,6 +127,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'stream',
     target: 1,
     unit: 'canal',
+    tier: 'prata',
   },
   {
     key: 'community_founder',
@@ -70,6 +137,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'community',
     target: 1,
     unit: 'comunidade',
+    tier: 'ouro',
   },
   {
     key: 'mentor',
@@ -79,6 +147,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'media',
     target: 1,
     unit: 'artigo',
+    tier: 'bronze',
   },
   {
     key: 'official_voice',
@@ -88,6 +157,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'media',
     target: 1,
     unit: 'áudio',
+    tier: 'bronze',
   },
   {
     key: 'first_tip',
@@ -97,6 +167,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'monetization',
     target: 1,
     unit: 'gorjeta',
+    tier: 'bronze',
   },
   {
     key: 'first_subscriber',
@@ -106,15 +177,17 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'monetization',
     target: 1,
     unit: 'assinante',
+    tier: 'prata',
   },
   {
     key: 'seller',
-    title: 'Vendedor',
+    title: 'Primeira Venda',
     description: 'Vendeu pelo menos 1 post pago ou pacote de publicações',
     icon: '🛍️',
     category: 'monetization',
     target: 1,
     unit: 'venda',
+    tier: 'prata',
   },
   {
     key: 'organizer',
@@ -124,6 +197,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'community',
     target: 1,
     unit: 'evento',
+    tier: 'prata',
   },
   {
     key: 'group_host',
@@ -133,6 +207,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'community',
     target: 1,
     unit: 'grupo',
+    tier: 'bronze',
   },
   {
     key: 'multiformat',
@@ -143,6 +218,7 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'posts',
     target: 3,
     unit: 'formatos',
+    tier: 'bronze',
   },
   {
     key: 'popular_post',
@@ -152,15 +228,17 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     category: 'posts',
     target: 50,
     unit: 'curtidas no topo',
+    tier: 'ouro',
   },
   {
     key: 'patron',
-    title: 'Madrinha / Padrinho',
-    description: 'Construiu uma base com 10 ou mais apoiadores e assinantes ativos',
+    title: 'Apoiador & Padrinho',
+    description: 'Apoiou criadores ou construiu uma base com 5 ou mais apoiadores/gorjetas',
     icon: '💖',
     category: 'monetization',
-    target: 10,
-    unit: 'apoiadores',
+    target: 5,
+    unit: 'apoiadores ou gorjetas',
+    tier: 'ouro',
   },
 ]
 
@@ -179,6 +257,12 @@ export interface CreatorRawMetrics {
   formatsCount: number
   maxLikesOnSinglePost: number
   supportersCount: number
+  streakDays: number
+  commentsMadeCount: number
+  tipsSentCount: number
+  communityMembershipsCount: number
+  repostsMadeCount: number
+  feedEngagementTotal: number
 }
 
 /**
@@ -235,11 +319,15 @@ export const calculateCreatorBadges = async (
       subsList,
       eventsList,
       groupsList,
+      commentsList,
+      tipsSentList,
+      commMembershipsList,
     ] = await Promise.all([
       providedUser ? Promise.resolve(providedUser) : pb.collection('users').getOne<User>(userId),
       pb.collection('posts').getList(1, 100, {
         filter: `author='${userId}'`,
-        fields: 'id,title,content,image,audio,likes_count,is_paid,created',
+        fields:
+          'id,title,content,image,video,gif_url,audio,poll_question,repost_of,likes_count,comments_count,reposts_count,is_paid,created',
       }),
       pb.collection('follows').getList(1, 1, {
         filter: `following='${userId}'`,
@@ -280,6 +368,27 @@ export const calculateCreatorBadges = async (
           filter: `owner='${userId}'`,
         })
         .catch(() => ({ totalItems: 0 })),
+      pb
+        .collection('comments')
+        .getList(1, 100, {
+          filter: `author='${userId}'`,
+          fields: 'id',
+        })
+        .catch(() => ({ totalItems: 0 })),
+      pb
+        .collection('tips')
+        .getList(1, 100, {
+          filter: `sender='${userId}'`,
+          fields: 'id,creator',
+        })
+        .catch(() => ({ totalItems: 0 })),
+      pb
+        .collection('community_members')
+        .getList(1, 100, {
+          filter: `user='${userId}'`,
+          fields: 'id,community',
+        })
+        .catch(() => ({ totalItems: 0 })),
     ])
 
     const postsCount = postsList.totalItems
@@ -295,24 +404,71 @@ export const calculateCreatorBadges = async (
     const eventsCreatedCount = eventsList.totalItems || 0
     const groupsOwnedCount = groupsList.totalItems || 0
 
-    // Formatos diferentes identificados
+    // Formatos diferentes identificados, reposts e engajamento total
     const detectedFormats = new Set<string>()
     let maxLikes = 0
     let paidPostsCount = 0
+    let repostsMadeCount = 0
+    let feedEngagementTotal = 0
+
+    // Cálculo do streak de publicação diária
+    const postDaysSet = new Set<string>()
 
     for (const p of postsList.items) {
       if (p.audio) detectedFormats.add('audio')
       if (p.image) detectedFormats.add('image')
+      if (p.video) detectedFormats.add('video')
+      if (p.gif_url) detectedFormats.add('gif')
+      if (p.poll_question) detectedFormats.add('poll')
       if (p.title && p.title.trim()) detectedFormats.add('article')
-      if (p.content && !p.audio && !p.image) detectedFormats.add('text')
+      if (p.content && !p.audio && !p.image && !p.video && !p.poll_question)
+        detectedFormats.add('text')
       if (p.likes_count && p.likes_count > maxLikes) {
         maxLikes = p.likes_count
       }
       if (p.is_paid) {
         paidPostsCount++
       }
+      if (p.repost_of) {
+        repostsMadeCount++
+      }
+      feedEngagementTotal += (p.likes_count || 0) + (p.comments_count || 0) + (p.reposts_count || 0)
+
+      if (p.created) {
+        const dayStr = p.created.slice(0, 10)
+        postDaysSet.add(dayStr)
+      }
     }
     const formatsCount = detectedFormats.size
+
+    // Calcular dias consecutivos no streak
+    let streakDays = 0
+    if (postDaysSet.size > 0) {
+      const sortedDays = Array.from(postDaysSet).sort().reverse()
+      // Se postou hoje ou ontem, conta a cadeia
+      const today = new Date().toISOString().slice(0, 10)
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+
+      if (sortedDays.includes(today) || sortedDays.includes(yesterday)) {
+        let currentRef = sortedDays.includes(today) ? new Date() : new Date(Date.now() - 86400000)
+        streakDays = 0
+        while (true) {
+          const checkStr = currentRef.toISOString().slice(0, 10)
+          if (postDaysSet.has(checkStr)) {
+            streakDays++
+            currentRef = new Date(currentRef.getTime() - 86400000)
+          } else {
+            break
+          }
+        }
+      } else {
+        streakDays = 0
+      }
+    }
+
+    const commentsMadeCount = commentsList.totalItems || 0
+    const tipsSentCount = tipsSentList.totalItems || 0
+    const communityMembershipsCount = commMembershipsList.totalItems || 0
 
     // Vendas e apoiadores
     const supportersSet = new Set<string>()
@@ -359,7 +515,13 @@ export const calculateCreatorBadges = async (
       groupsOwnedCount,
       formatsCount,
       maxLikesOnSinglePost: maxLikes,
-      supportersCount,
+      supportersCount: supportersCount + tipsSentCount,
+      streakDays,
+      commentsMadeCount,
+      tipsSentCount,
+      communityMembershipsCount,
+      repostsMadeCount,
+      feedEngagementTotal,
     }
 
     const savedMap = new Map<CreatorBadgeKey, CreatorBadgeRecord>()
@@ -414,7 +576,25 @@ export const calculateCreatorBadges = async (
           current = maxLikes
           break
         case 'patron':
-          current = supportersCount
+          current = supportersCount + tipsSentCount
+          break
+        case 'streak_master':
+          current = streakDays
+          break
+        case 'commentator':
+          current = commentsMadeCount
+          break
+        case 'collector':
+          current = formatsCount
+          break
+        case 'faithful_community':
+          current = communityMembershipsCount
+          break
+        case 'reposter':
+          current = repostsMadeCount
+          break
+        case 'influencer':
+          current = feedEngagementTotal
           break
       }
 
@@ -483,6 +663,12 @@ export const calculateCreatorBadges = async (
         formatsCount: 0,
         maxLikesOnSinglePost: 0,
         supportersCount: 0,
+        streakDays: 0,
+        commentsMadeCount: 0,
+        tipsSentCount: 0,
+        communityMembershipsCount: 0,
+        repostsMadeCount: 0,
+        feedEngagementTotal: 0,
       },
     }
   }

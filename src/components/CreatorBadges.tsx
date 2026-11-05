@@ -34,7 +34,14 @@ export function CreatorBadgesCompact({
           <Tooltip key={badge.key}>
             <TooltipTrigger asChild>
               <span
-                className="grid h-6 w-6 place-items-center rounded-full bg-violet-100/90 text-xs shadow-2xs hover:scale-110 transition cursor-help border border-violet-200/80"
+                className={cn(
+                  'relative grid h-6 w-6 place-items-center rounded-full text-xs shadow-2xs hover:scale-110 transition cursor-help border',
+                  badge.tier === 'ouro'
+                    ? 'bg-amber-100/90 border-amber-300 text-amber-900 ring-1 ring-amber-300/60'
+                    : badge.tier === 'prata'
+                      ? 'bg-slate-100/90 border-slate-300 text-slate-800'
+                      : 'bg-orange-50/90 border-orange-200 text-orange-900',
+                )}
                 aria-label={badge.title}
               >
                 {badge.icon}
@@ -44,10 +51,29 @@ export function CreatorBadgesCompact({
               <p className="font-black text-foreground flex items-center gap-1.5">
                 <span>{badge.icon}</span>
                 <span>{badge.title}</span>
+                {badge.tier && (
+                  <span
+                    className={cn(
+                      'text-[9px] uppercase tracking-wider px-1.5 py-0.2 rounded-full font-black',
+                      badge.tier === 'ouro'
+                        ? 'bg-amber-100 text-amber-800'
+                        : badge.tier === 'prata'
+                          ? 'bg-slate-200 text-slate-700'
+                          : 'bg-orange-100 text-orange-800',
+                    )}
+                  >
+                    {badge.tier}
+                  </span>
+                )}
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">{badge.description}</p>
               <p className="text-[10px] font-bold text-emerald-600 mt-1 flex items-center gap-1">
                 <CheckCircle2 className="h-3 w-3" /> Conquistado
+                {badge.unlockedAt && (
+                  <span className="text-zinc-400 font-normal">
+                    · {new Date(badge.unlockedAt).toLocaleDateString('pt-BR')}
+                  </span>
+                )}
               </p>
             </TooltipContent>
           </Tooltip>
@@ -116,14 +142,30 @@ export function CreatorBadgesCard({ badges, userName }: CreatorBadgesGridProps) 
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p
-                        className={cn(
-                          'truncate text-xs font-black',
-                          isUnlocked ? 'text-zinc-900' : 'text-zinc-500',
+                      <div className="flex items-center justify-between gap-1">
+                        <p
+                          className={cn(
+                            'truncate text-xs font-black',
+                            isUnlocked ? 'text-zinc-900' : 'text-zinc-500',
+                          )}
+                        >
+                          {badge.title}
+                        </p>
+                        {badge.tier && (
+                          <span
+                            className={cn(
+                              'text-[9px] uppercase px-1 rounded-sm font-black shrink-0',
+                              badge.tier === 'ouro'
+                                ? 'bg-amber-100 text-amber-800'
+                                : badge.tier === 'prata'
+                                  ? 'bg-slate-200 text-slate-700'
+                                  : 'bg-orange-100 text-orange-800',
+                            )}
+                          >
+                            {badge.tier}
+                          </span>
                         )}
-                      >
-                        {badge.title}
-                      </p>
+                      </div>
                       <p className="truncate text-[10px] text-zinc-500 mt-0.5">
                         {badge.description}
                       </p>
@@ -137,6 +179,11 @@ export function CreatorBadgesCard({ badges, userName }: CreatorBadgesGridProps) 
                           <span className="font-semibold text-zinc-400 flex items-center gap-1">
                             <Lock className="h-2.5 w-2.5" />
                             {badge.current}/{badge.target} {badge.unit}
+                          </span>
+                        )}
+                        {isUnlocked && badge.unlockedAt && (
+                          <span className="text-[9px] text-zinc-400">
+                            {new Date(badge.unlockedAt).toLocaleDateString('pt-BR')}
                           </span>
                         )}
                       </div>
@@ -189,8 +236,22 @@ export function CreatorBadgesCard({ badges, userName }: CreatorBadgesGridProps) 
               </div>
 
               <div>
-                <DialogTitle className="text-lg font-black text-zinc-900">
-                  {selectedBadge.title}
+                <DialogTitle className="text-lg font-black text-zinc-900 flex items-center justify-center gap-2">
+                  <span>{selectedBadge.title}</span>
+                  {selectedBadge.tier && (
+                    <span
+                      className={cn(
+                        'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-black',
+                        selectedBadge.tier === 'ouro'
+                          ? 'bg-amber-100 text-amber-800'
+                          : selectedBadge.tier === 'prata'
+                            ? 'bg-slate-200 text-slate-700'
+                            : 'bg-orange-100 text-orange-800',
+                      )}
+                    >
+                      Nível {selectedBadge.tier}
+                    </span>
+                  )}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-zinc-600 mt-1">
                   {selectedBadge.description}
@@ -224,6 +285,19 @@ export function CreatorBadgesCard({ badges, userName }: CreatorBadgesGridProps) 
                     {selectedBadge.current} / {selectedBadge.target} {selectedBadge.unit}
                   </span>
                 </div>
+
+                {selectedBadge.unlockedAt && (
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-zinc-600">Conquistado em:</span>
+                    <span className="font-semibold text-zinc-700">
+                      {new Date(selectedBadge.unlockedAt).toLocaleDateString('pt-BR', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  </div>
+                )}
 
                 {/* Barra de progresso visual */}
                 <div className="space-y-1 pt-1">
