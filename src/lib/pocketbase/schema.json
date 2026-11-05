@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T17:22:10.571Z",
+  "generatedAt": "2026-11-05T17:39:43.723Z",
   "collections": [
     {
       "name": "users",
@@ -243,7 +243,7 @@
         "list": "",
         "view": "",
         "create": "@request.auth.id != '' && author = @request.auth.id",
-        "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.video:changed = false && @request.body.gif_url:changed = false && @request.body.poll_question:changed = false && @request.body.poll_options:changed = false && @request.body.is_exclusive:changed = false && @request.body.is_paid:changed = false && @request.body.price_cents:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false))",
+        "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.video:changed = false && @request.body.audio:changed = false && @request.body.gif_url:changed = false && @request.body.poll_question:changed = false && @request.body.poll_options:changed = false && @request.body.is_exclusive:changed = false && @request.body.is_paid:changed = false && @request.body.price_cents:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false))",
         "delete": "@request.auth.id != '' && author = @request.auth.id"
       },
       "fields": [
@@ -368,6 +368,12 @@
         {
           "name": "price_cents",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audio",
+          "type": "file",
           "required": false,
           "system": false
         }
@@ -870,6 +876,167 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_post_purchases_post_buyer ON post_purchases (post, buyer)",
         "CREATE INDEX idx_post_purchases_buyer ON post_purchases (buyer)"
+      ]
+    },
+    {
+      "name": "tips",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (sender = @request.auth.id || creator = @request.auth.id)",
+        "view": "@request.auth.id != '' && (sender = @request.auth.id || creator = @request.auth.id)",
+        "create": "@request.auth.id != '' && sender = @request.auth.id && creator != @request.auth.id",
+        "update": null,
+        "delete": "@request.auth.id != '' && sender = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "sender",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "post",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "amount_cents",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_tips_sender ON tips (sender)",
+        "CREATE INDEX idx_tips_creator ON tips (creator)"
+      ]
+    },
+    {
+      "name": "reports",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && reporter = @request.auth.id",
+        "view": "@request.auth.id != '' && reporter = @request.auth.id",
+        "create": "@request.auth.id != '' && reporter = @request.auth.id",
+        "update": null,
+        "delete": "@request.auth.id != '' && reporter = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "reporter",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "reason",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["spam", "assedio", "inadequado", "fake", "outro"]
+        },
+        {
+          "name": "details",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_reports_reporter ON reports (reporter)",
+        "CREATE INDEX idx_reports_post ON reports (post)"
+      ]
+    },
+    {
+      "name": "wishlist",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": null,
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "product",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "products"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_wishlist_user_product ON wishlist (user, product)",
+        "CREATE INDEX idx_wishlist_user ON wishlist (user)"
       ]
     }
   ]

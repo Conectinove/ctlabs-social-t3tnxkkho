@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { createOrder, getProduct } from '@/services/marketplace'
+import WishlistButton from '@/components/WishlistButton'
 import { productImageUrl } from '@/pages/MarketplacePage'
 import { timeAgo } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
@@ -112,11 +113,14 @@ export default function ProductDetailPage() {
               {product.expand.community.name}
             </span>
           )}
-          <div>
-            <h1 className="text-xl font-black tracking-tight">{product.title}</h1>
-            <p className="mt-1 text-2xl font-black text-[#4d0cff]">
-              {formatBRL(product.price_cents)}
-            </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-xl font-black tracking-tight">{product.title}</h1>
+              <p className="mt-1 text-2xl font-black text-[#4d0cff]">
+                {formatBRL(product.price_cents)}
+              </p>
+            </div>
+            {!isOwn && <WishlistButton productId={product.id} className="shrink-0" />}
           </div>
           <p className="whitespace-pre-wrap text-sm leading-6 text-zinc-600">
             {product.description || 'Sem descrição.'}

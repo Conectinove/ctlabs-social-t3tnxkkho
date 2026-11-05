@@ -49,6 +49,9 @@ export const postImageUrl = (post: Post) => {
 export const postVideoUrl = (post: Post) =>
   post.video ? fileUrl('posts', post.id, post.video) : ''
 
+export const postAudioUrl = (post: Post) =>
+  post.audio ? fileUrl('posts', post.id, post.audio) : ''
+
 export const timeAgo = (date?: string) => {
   if (!date) return 'agora'
   const diff = Math.max(0, Date.now() - new Date(date).getTime())

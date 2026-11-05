@@ -7,8 +7,8 @@ import {
   Heart,
   Languages,
   Lock,
+  Mic,
   MessageCircle,
-  MoreVertical,
   Radio,
   Loader2,
   Share2,
@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Post } from '@/types'
-import { avatarUrl, postImageUrl, postVideoUrl, timeAgo } from '@/lib/media'
+import { avatarUrl, postAudioUrl, postImageUrl, postVideoUrl, timeAgo } from '@/lib/media'
 import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, sharePost, toggleLike } from '@/services/posts'
 import { hasPurchasedPost, purchasePost } from '@/services/recommendationPosts'
@@ -38,6 +38,8 @@ import { cn } from '@/lib/utils'
 import CommentsDialog from '@/components/CommentsDialog'
 import PollCard from '@/components/PollCard'
 import ShareDialog from '@/components/ShareDialog'
+import { PostMenu, TipButton } from '@/components/PostExtras'
+import AudioPlayer from '@/components/AudioPlayer'
 
 export default function PostCard({
   post,
@@ -194,9 +196,7 @@ export default function PostCard({
             {following ? 'Seguindo' : 'Seguir'}
           </button>
         )}
-        <button className="text-zinc-500">
-          <MoreVertical className="h-5 w-5" />
-        </button>
+        <PostMenu post={post} />
       </header>
 
       <div className="ml-0 mt-3 sm:ml-14">
@@ -318,6 +318,17 @@ export default function PostCard({
                 className="mt-3 max-h-[480px] w-full rounded-2xl border border-zinc-200 bg-zinc-100 object-cover"
               />
             )}
+            {postAudioUrl(post) && (
+              <div className="mt-3 flex items-center gap-3 rounded-2xl border border-zinc-200 bg-violet-50/60 p-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#4d0cff] text-white">
+                  <Mic className="h-5 w-5" />
+                </span>
+                <AudioPlayer
+                  src={postAudioUrl(post)}
+                  className="min-w-0 flex-1 border-0 bg-transparent px-0 py-0"
+                />
+              </div>
+            )}
             {post.poll_question && post.poll_options?.length ? (
               <PollCard
                 post={post}
@@ -378,6 +389,7 @@ export default function PostCard({
             <Share2 className="h-5 w-5" />
             {post.shares_count || 0}
           </button>
+          <TipButton post={post} compact />
           <button className="rounded-full p-1 hover:text-[#4d0cff]">
             <Bookmark className="h-5 w-5" />
           </button>

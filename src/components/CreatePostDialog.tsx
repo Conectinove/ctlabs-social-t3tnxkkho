@@ -4,11 +4,16 @@ import {
   Crown,
   ImagePlus,
   Loader2,
+  Mic,
+  Pause,
+  Play,
   Plus,
   Radio,
   Send,
   Smile,
   ShoppingBag,
+  Square,
+  Trash2,
   Video,
   X,
 } from 'lucide-react'
@@ -29,6 +34,7 @@ import { createPost } from '@/services/posts'
 import { formatBRL } from '@/lib/monetization'
 import { Post, PostType } from '@/types'
 import ProfileAvatar from '@/components/ProfileAvatar'
+import AudioPlayer from '@/components/AudioPlayer'
 import { cn } from '@/lib/utils'
 
 const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
@@ -37,9 +43,15 @@ const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'video', label: 'Vídeo', icon: Video },
   { id: 'gif', label: 'GIF', icon: Smile },
   { id: 'poll', label: 'Enquete', icon: BarChart3 },
+  { id: 'audio', label: 'Áudio', icon: Mic },
 ]
 
 const MAX_VIDEO_MB = 50
+const MAX_AUDIO_MB = 25
+const AUDIO_MIME = 'audio/webm'
+const AUDIO_EXT = '.webm'
+const AUDIO_ACCEPT =
+  'audio/mpeg,audio/mp3,.mp3,audio/ogg,.ogg,audio/mp4,.m4a,audio/x-m4a,audio/wav,.wav,audio/webm,.webm'
 
 export default function CreatePostDialog({
   open,
@@ -62,6 +74,10 @@ export default function CreatePostDialog({
   const [video, setVideo] = useState<File | null>(null)
   const [videoPreview, setVideoPreview] = useState('')
   const [gifUrl, setGifUrl] = useState('')
+  const [audio, setAudio] = useState<File | null>(null)
+  const [audioPreview, setAudioPreview] = useState('')
+  const [recording, setRecording] = useState(false)
+  const [recSeconds, setRecSeconds] = useState(0)
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptions, setPollOptions] = useState(['', ''])
   const [isExclusive, setIsExclusive] = useState(false)
@@ -73,13 +89,20 @@ export default function CreatePostDialog({
   const [loading, setLoading] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
+  const audioRef = useRef<HTMLInputElement>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const streamRef = useRef<MediaStream | null>(null)
 
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview)
       if (videoPreview) URL.revokeObjectURL(videoPreview)
+      if (audioPreview) URL.revokeObjectURL(audioPreview)
+      stopRecording(true)
     },
-    [preview, videoPreview],
+    [preview, videoPreview, audioPreview],
   )
 
   const reset = () => {
@@ -89,6 +112,10 @@ export default function CreatePostDialog({
     setVideo(null)
     setVideoPreview('')
     setGifUrl('')
+    setAudio(null)
+    setAudioPreview('')
+    setRecording(false)
+    setRecSeconds(0)
     setPollQuestion('')
     setPollOptions(['', ''])
     setIsExclusive(false)
@@ -129,6 +156,73 @@ export default function CreatePostDialog({
     setVideoPreview(URL.createObjectURL(file))
   }
 
+  const selectAudio = (file?: File) => {
+    if (!file) return
+    if (file.size > MAX_AUDIO_MB * 1024 * 1024) {
+      toast({
+        title: 'Áudio muito grande',
+        description: `Use um áudio de até ${MAX_AUDIO_MB} MB.`,
+        variant: 'destructive',
+      })
+      return
+    }
+    stopRecording(true)
+    if (audioPreview) URL.revokeObjectURL(audioPreview)
+    setAudio(file)
+    setAudioPreview(URL.createObjectURL(file))
+  }
+
+  /** Grava áudio pelo microfone (MediaRecorder); grava em webm, aceito pelo backend. */
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+      const recorder = new MediaRecorder(stream)
+      recorderRef.current = recorder
+      chunksRef.current = []
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: AUDIO_MIME })
+        streamRef.current?.getTracks().forEach((track) => track.stop())
+        streamRef.current = null
+        if (blob.size > 0)
+          selectAudio(new File([blob], `gravacao${AUDIO_EXT}`, { type: AUDIO_MIME }))
+      }
+      recorder.start()
+      setRecording(true)
+      setRecSeconds(0)
+      timerRef.current = setInterval(() => setRecSeconds((s) => s + 1), 1000)
+    } catch {
+      toast({
+        title: 'Não foi possível acessar o microfone',
+        description: 'Verifique a permissão do navegador ou anexe um arquivo de áudio.',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const stopRecording = (discard?: boolean) => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+    const recorder = recorderRef.current
+    if (recorder && recorder.state !== 'inactive') {
+      if (discard) {
+        recorder.onstop = null
+        recorder.stop()
+        streamRef.current?.getTracks().forEach((track) => track.stop())
+        streamRef.current = null
+      } else {
+        recorder.stop()
+      }
+    }
+    recorderRef.current = null
+    setRecording(false)
+  }
+
   const setOption = (index: number, value: string) => {
     setPollOptions((prev) => prev.map((option, i) => (i === index ? value : option)))
   }
@@ -143,6 +237,7 @@ export default function CreatePostDialog({
       const filled = pollOptions.filter((option) => option.trim())
       return Boolean(pollQuestion.trim()) && filled.length >= 2
     }
+    if (type === 'audio') return Boolean(content.trim() || audio)
     return Boolean(content.trim())
   }
 
@@ -164,7 +259,9 @@ export default function CreatePostDialog({
         title:
           type === 'poll'
             ? 'Defina a pergunta e pelo menos 2 opções'
-            : 'Escreva algo ou anexe uma mídia',
+            : type === 'audio'
+              ? 'Grave ou anexe um áudio'
+              : 'Escreva algo ou anexe uma mídia',
       })
       return
     }
@@ -180,6 +277,7 @@ export default function CreatePostDialog({
         gifUrl: type === 'gif' ? gifUrl.trim() : '',
         pollQuestion: type === 'poll' ? pollQuestion.trim() : '',
         pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
+        audio: type === 'audio' ? audio : null,
         isExclusive,
         isPaid,
         priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
@@ -247,7 +345,9 @@ export default function CreatePostDialog({
             placeholder={
               type === 'poll'
                 ? 'Escreva um comentário sobre a enquete (opcional)'
-                : 'O que está acontecendo?'
+                : type === 'audio'
+                  ? 'Escreva um comentário sobre o áudio (opcional)'
+                  : 'O que está acontecendo?'
             }
             className="min-h-[100px] resize-none border-0 px-1 text-base shadow-none focus-visible:ring-0"
             maxLength={2000}
@@ -299,6 +399,80 @@ export default function CreatePostDialog({
               </button>
             )}
           </>
+        )}
+
+        {type === 'audio' && (
+          <div className="space-y-3 rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
+            <p className="flex items-center gap-2 text-sm font-bold text-[#4d0cff]">
+              <Mic className="h-4 w-4" />
+              Áudio da publicação
+            </p>
+            {audioPreview ? (
+              <div className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-3">
+                <AudioPlayer src={audioPreview} />
+                <span className="truncate text-xs font-bold text-zinc-600">
+                  {audio ? audio.name : 'gravação.webm'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAudio(null)
+                    setAudioPreview('')
+                  }}
+                  className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-red-500"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                {recording ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => stopRecording()}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-500 py-2.5 text-sm font-black text-white transition hover:bg-red-600"
+                    >
+                      <Square className="h-4 w-4" />
+                      Parar ({Math.floor(recSeconds / 60)}:
+                      {String(recSeconds % 60).padStart(2, '0')})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => stopRecording(true)}
+                      title="Descartar gravação"
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-200 bg-white text-zinc-500 hover:text-red-500"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={startRecording}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-[#4d0cff]/40 bg-white py-2.5 text-sm font-black text-[#4d0cff] transition hover:bg-violet-50"
+                    >
+                      <Mic className="h-4 w-4" />
+                      Gravar áudio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => audioRef.current?.click()}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-white py-2.5 text-sm font-semibold text-zinc-500 transition hover:border-[#4d0cff]/40 hover:text-[#4d0cff]"
+                    >
+                      <ImagePlus className="h-4 w-4" />
+                      Anexar arquivo
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            <p className="text-[11px] text-zinc-500">
+              MP3, OGG, M4A ou WAV — até {MAX_AUDIO_MB} MB. Gravações usam o microfone do
+              dispositivo.
+            </p>
+          </div>
         )}
 
         {type === 'gif' && (
@@ -507,6 +681,13 @@ export default function CreatePostDialog({
               accept="video/mp4,video/webm,video/quicktime"
               className="hidden"
               onChange={(e) => selectVideo(e.target.files?.[0])}
+            />
+            <input
+              ref={audioRef}
+              type="file"
+              accept={AUDIO_ACCEPT}
+              className="hidden"
+              onChange={(e) => selectAudio(e.target.files?.[0])}
             />
             <Button
               type="button"

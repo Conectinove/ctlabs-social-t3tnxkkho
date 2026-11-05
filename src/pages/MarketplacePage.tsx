@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Loader2, Plus, ShoppingBag } from 'lucide-react'
+import { Heart, Loader2, Plus, ShoppingBag } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
@@ -7,6 +7,8 @@ import ProfileAvatar from '@/components/ProfileAvatar'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
 import { getProducts } from '@/services/marketplace'
+import WishlistButton from '@/components/WishlistButton'
+import WishlistSection from '@/components/WishlistSection'
 import { fileUrl, timeAgo } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
 import { Product } from '@/types'
@@ -19,6 +21,7 @@ export default function MarketplacePage() {
   const { user } = useAuth()
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState<'todos' | 'desejos'>('todos')
 
   useEffect(() => {
     getProducts()
@@ -30,70 +33,105 @@ export default function MarketplacePage() {
   return (
     <div className="mx-auto min-h-screen w-full max-w-[900px] border-x border-zinc-200">
       <PageHeader title="Marketplace" back />
-      <div className="flex items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:px-6">
-        <p className="text-xs text-zinc-500">
-          Anúncios da comunidade Ctlabs. Compras são apenas simulação.
-        </p>
-        {user && (
-          <Button
-            size="sm"
-            onClick={() => navigate('/marketplace/vender')}
-            className="rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
+      <div className="flex gap-1 border-b border-zinc-200 bg-white px-4 pt-1 sm:px-6">
+        {(
+          [
+            { key: 'todos', label: 'Anúncios' },
+            { key: 'desejos', label: 'Lista de desejos' },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.key}
+            onClick={() => setTab(item.key)}
+            className={
+              tab === item.key
+                ? 'border-b-2 border-[#4d0cff] px-4 py-2.5 text-sm font-black text-[#4d0cff]'
+                : 'border-b-2 border-transparent px-4 py-2.5 text-sm font-bold text-zinc-500 hover:text-zinc-800'
+            }
           >
-            <Plus className="mr-1.5 h-4 w-4" />
-            Vender
-          </Button>
-        )}
+            <span className="flex items-center gap-1.5">
+              {item.key === 'desejos' && <Heart className="h-4 w-4" />}
+              {item.label}
+            </span>
+          </button>
+        ))}
       </div>
-      {loading ? (
-        <div className="grid h-72 place-items-center">
-          <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
-        </div>
-      ) : products.length ? (
-        <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:px-6">
-          {products.map((product) => (
-            <button
-              key={product.id}
-              onClick={() => navigate(`/marketplace/${product.id}`)}
-              className="overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left transition hover:border-[#4d0cff]/40 hover:shadow-sm"
-            >
-              {productImageUrl(product) ? (
-                <img
-                  src={productImageUrl(product)}
-                  alt={product.title}
-                  className="aspect-square w-full object-cover"
-                />
-              ) : (
-                <div className="grid aspect-square w-full place-items-center bg-zinc-100 text-zinc-400">
-                  <ShoppingBag className="h-10 w-10" />
+      {tab === 'desejos' ? <WishlistSection /> : null}
+      {tab === 'todos' ? (
+        <>
+          <div className="flex items-center justify-between gap-3 border-b bg-white px-4 py-3 sm:px-6">
+            <p className="text-xs text-zinc-500">
+              Anúncios da comunidade Ctlabs. Compras são apenas simulação.
+            </p>
+            {user && (
+              <Button
+                size="sm"
+                onClick={() => navigate('/marketplace/vender')}
+                className="rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Vender
+              </Button>
+            )}
+          </div>
+          {loading ? (
+            <div className="grid h-72 place-items-center">
+              <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
+            </div>
+          ) : products.length ? (
+            <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:px-6">
+              {products.map((product) => (
+                <div
+                  key={product.id}
+                  className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left transition hover:border-[#4d0cff]/40 hover:shadow-sm"
+                >
+                  <WishlistButton productId={product.id} className="absolute right-2 top-2 z-10" />
+                  <button
+                    onClick={() => navigate(`/marketplace/${product.id}`)}
+                    className="block w-full text-left"
+                  >
+                    {productImageUrl(product) ? (
+                      <img
+                        src={productImageUrl(product)}
+                        alt={product.title}
+                        className="aspect-square w-full object-cover"
+                      />
+                    ) : (
+                      <div className="grid aspect-square w-full place-items-center bg-zinc-100 text-zinc-400">
+                        <ShoppingBag className="h-10 w-10" />
+                      </div>
+                    )}
+                    <div className="space-y-1 p-3">
+                      <p className="truncate text-sm font-black">{product.title}</p>
+                      <p className="text-sm font-black text-[#4d0cff]">
+                        {formatBRL(product.price_cents)}
+                      </p>
+                      <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                        <ProfileAvatar user={product.expand?.seller} size="xs" />
+                        <span className="truncate">
+                          {product.expand?.seller?.username || 'vendedor'}
+                        </span>
+                        {product.expand?.community && (
+                          <span className="truncate text-[#4d0cff]">
+                            · {product.expand.community.name}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-zinc-400">{timeAgo(product.created)}</p>
+                    </div>
+                  </button>
                 </div>
-              )}
-              <div className="space-y-1 p-3">
-                <p className="truncate text-sm font-black">{product.title}</p>
-                <p className="text-sm font-black text-[#4d0cff]">
-                  {formatBRL(product.price_cents)}
-                </p>
-                <div className="flex items-center gap-1.5 text-[11px] text-zinc-500">
-                  <ProfileAvatar user={product.expand?.seller} size="xs" />
-                  <span className="truncate">{product.expand?.seller?.username || 'vendedor'}</span>
-                  {product.expand?.community && (
-                    <span className="truncate text-[#4d0cff]">
-                      · {product.expand.community.name}
-                    </span>
-                  )}
-                </div>
-                <p className="text-[10px] text-zinc-400">{timeAgo(product.created)}</p>
-              </div>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <EmptyState
-          icon={ShoppingBag}
-          title="Nenhum produto ainda"
-          description="Quando alguém da comunidade publicar um anúncio, ele aparece aqui."
-        />
-      )}
+              ))}
+            </div>
+          ) : (
+            <EmptyState
+              icon={ShoppingBag}
+              title="Nenhum produto ainda"
+              description="Quando alguém da comunidade publicar um anúncio, ele aparece aqui."
+            />
+          )}
+        </>
+      ) : null}
     </div>
   )
 }

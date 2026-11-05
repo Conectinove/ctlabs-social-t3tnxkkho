@@ -22,6 +22,7 @@ export interface CreatePostData {
   content: string
   image?: File | null
   video?: File | null
+  audio?: File | null
   gifUrl?: string
   pollQuestion?: string
   pollOptions?: string[]
@@ -49,6 +50,10 @@ export const createPost = async (data: CreatePostData) => {
   if (data.stream_platform) formData.append('stream_platform', data.stream_platform)
   if (data.image) formData.append('image', data.image)
   if (data.video) formData.append('video', data.video)
+  if (data.audio) {
+    formData.append('audio', data.audio)
+    formData.append('type', 'audio')
+  }
   if (data.gifUrl) formData.append('gif_url', data.gifUrl)
   if (data.pollQuestion) formData.append('poll_question', data.pollQuestion)
   if (data.pollOptions?.length) {

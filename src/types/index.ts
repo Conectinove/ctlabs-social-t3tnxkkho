@@ -49,7 +49,7 @@ export interface CommunityMember {
   }
 }
 
-export type PostType = 'text' | 'image' | 'video' | 'gif' | 'poll'
+export type PostType = 'text' | 'image' | 'video' | 'gif' | 'poll' | 'audio'
 
 export interface Post {
   id: string
@@ -64,6 +64,7 @@ export interface Post {
   is_exclusive?: boolean
   is_paid?: boolean
   price_cents?: number
+  audio?: string
   is_live_post?: boolean
   stream_title?: string
   stream_url?: string
@@ -173,6 +174,42 @@ export interface Order {
     product?: Product
     buyer?: User
     seller?: User
+  }
+}
+
+export interface Tip {
+  id: string
+  sender: string
+  creator: string
+  post?: string
+  amount_cents: number
+  created?: string
+  updated?: string
+  expand?: {
+    sender?: User
+    creator?: User
+    post?: Post
+  }
+}
+
+export interface Report {
+  id: string
+  post: string
+  reporter: string
+  reason: 'spam' | 'assedio' | 'inadequado' | 'fake' | 'outro'
+  details?: string
+  created?: string
+  updated?: string
+}
+
+export interface WishItem {
+  id: string
+  user: string
+  product: string
+  created?: string
+  updated?: string
+  expand?: {
+    product?: Product
   }
 }
 
