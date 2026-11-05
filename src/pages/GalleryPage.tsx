@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { ImageIcon, Loader2, Plus, Video } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
+import { Button } from '@/components/ui/button'
 import { Post } from '@/types'
 import { getPosts } from '@/services/posts'
 import { useAuth } from '@/contexts/AuthContext'
@@ -9,6 +11,7 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { postImageUrl } from '@/lib/media'
 
 export default function GalleryPage() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const [posts, setPosts] = useState<Post[]>([])
@@ -61,18 +64,25 @@ export default function GalleryPage() {
           <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
         </div>
       ) : posts.length ? (
-        <div className="grid grid-cols-2 gap-1 p-1 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-1.5 p-2 sm:grid-cols-3">
           {posts.map((post) => (
-            <div key={post.id} className="group relative aspect-square overflow-hidden bg-zinc-100">
+            <button
+              key={post.id}
+              onClick={() => navigate(`/post/${post.id}`)}
+              className="group relative aspect-square overflow-hidden rounded-xl bg-zinc-100 text-left focus:outline-none focus:ring-2 focus:ring-[#4d0cff]"
+            >
               <img
                 src={postImageUrl(post)}
                 alt="Publicação"
                 className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
               />
-              <div className="absolute inset-0 hidden place-items-center bg-black/35 text-xs font-bold text-white group-hover:grid">
-                {post.likes_count || 0} curtidas
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/40 p-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                <span className="text-xs font-bold text-white">❤️ {post.likes_count || 0}</span>
+                <span className="mt-1 text-[11px] font-medium text-white/90 underline">
+                  Ver post
+                </span>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       ) : (
@@ -81,8 +91,15 @@ export default function GalleryPage() {
           title={user ? 'Sua galeria está vazia' : 'Entre para ver sua galeria'}
           description={
             user
-              ? 'As imagens das suas publicações aparecerão organizadas aqui.'
-              : 'A galeria reúne todas as fotos que você publicar.'
+              ? 'As imagens das suas publicações aparecerão organizadas aqui. Que tal postar uma foto agora?'
+              : 'Faça login para ver e salvar imagens de publicações.'
+          }
+          action={
+            user ? (
+              <Button onClick={() => navigate('/')} className="rounded-full bg-[#4d0cff] font-bold">
+                Criar publicação no feed
+              </Button>
+            ) : undefined
           }
         />
       )}

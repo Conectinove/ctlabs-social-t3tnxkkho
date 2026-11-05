@@ -49,6 +49,7 @@ const App = () => (
                   <Route path="/configuracoes" element={<SettingsPage />} />
                   <Route path="/comunidades" element={<CommunitiesPage />} />
                   <Route path="/comunidade/:slug" element={<CommunityPage />} />
+                  <Route path="/comunidades/:slug" element={<CommunityPage />} />
                   <Route path="/perfil/:id" element={<ProfilePage />} />
                   <Route
                     path="/perfil/:id/seguidores"

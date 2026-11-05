@@ -178,8 +178,13 @@ export default function ProfilePage() {
       const r = await toggleFollow(id)
       setIsFollowing(r.following)
       setFollowers((c) => Math.max(0, c + (r.following ? 1 : -1)))
+      toast({
+        title: r.following
+          ? `Você começou a seguir @${profile?.username || 'usuário'}!`
+          : `Você deixou de seguir @${profile?.username || 'usuário'}.`,
+      })
     } catch {
-      toast({ title: 'Não foi possível seguir', variant: 'destructive' })
+      toast({ title: 'Não foi possível atualizar', variant: 'destructive' })
     }
   }
 

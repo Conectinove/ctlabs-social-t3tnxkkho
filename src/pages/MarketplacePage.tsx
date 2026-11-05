@@ -126,8 +126,19 @@ export default function MarketplacePage() {
           ) : (
             <EmptyState
               icon={ShoppingBag}
-              title="Nenhum produto ainda"
-              description="Quando alguém da comunidade publicar um anúncio, ele aparece aqui."
+              title="Nenhum produto anunciado ainda"
+              description="Quando alguém da comunidade publicar um anúncio no marketplace, ele aparecerá aqui."
+              action={
+                user ? (
+                  <Button
+                    onClick={() => navigate('/marketplace/vender')}
+                    className="rounded-full bg-[#4d0cff] font-bold"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Anunciar primeiro produto
+                  </Button>
+                ) : undefined
+              }
             />
           )}
         </>

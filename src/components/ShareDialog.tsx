@@ -76,8 +76,8 @@ export default function ShareDialog({
           Copiar link da publicação
         </button>
         <p className="pb-1 text-[11px] leading-5 text-zinc-400">
-          Instagram: o link é copiado — o compartilhamento final é feito dentro do próprio app do
-          Instagram.
+          Instagram: o link é copiado automaticamente para sua área de transferência para colar no
+          app.
         </p>
       </DialogContent>
     </Dialog>

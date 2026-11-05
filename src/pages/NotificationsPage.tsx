@@ -116,7 +116,7 @@ export default function NotificationsPage() {
     if (item.post) {
       navigate(`/post/${item.post}`)
     } else if (item.community && item.expand?.community?.slug) {
-      navigate(`/comunidades/${item.expand.community.slug}`)
+      navigate(`/comunidade/${item.expand.community.slug}`)
     } else {
       navigate(`/perfil/${item.actor}`)
     }

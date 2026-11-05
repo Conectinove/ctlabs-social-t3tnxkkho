@@ -38,8 +38,21 @@ export const shareToLinkedIn = (url: string) => {
  * compartilhamento final acontece dentro do app do Instagram.
  */
 export const shareToInstagram = async (url: string) => {
-  await navigator.clipboard.writeText(url)
-  return 'Link copiado! Cole na legenda ou story pelo app do Instagram.'
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(url)
+    } else {
+      const ta = document.createElement('textarea')
+      ta.value = url
+      document.body.appendChild(ta)
+      ta.select()
+      document.execCommand('copy')
+      document.body.removeChild(ta)
+    }
+    return 'Link copiado com sucesso! Cole na legenda ou story do Instagram.'
+  } catch {
+    return 'Copie o link: ' + url
+  }
 }
 
 export const useSocialShare = () => {
@@ -64,8 +77,20 @@ export const useSocialShare = () => {
         const message = await shareToInstagram(url)
         toast({ title: message })
       } else {
-        await navigator.clipboard.writeText(url)
-        toast({ title: 'Link copiado!' })
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url)
+        } else {
+          const ta = document.createElement('textarea')
+          ta.value = url
+          document.body.appendChild(ta)
+          ta.select()
+          document.execCommand('copy')
+          document.body.removeChild(ta)
+        }
+        toast({
+          title: 'Link copiado!',
+          description: 'Pronto para colar em qualquer aplicativo.',
+        })
       }
       const count = await trackShare(postId)
       return count

@@ -91,7 +91,7 @@ export default function WishlistSection() {
     return (
       <EmptyState
         icon={Heart}
-        title="Sua lista está vazia"
+        title="Sua lista de desejos está vazia"
         description="Toque no coração dos produtos que você quer acompanhar — eles aparecem aqui."
       />
     )

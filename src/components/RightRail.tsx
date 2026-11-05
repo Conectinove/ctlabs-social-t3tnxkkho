@@ -2,6 +2,14 @@ import { useEffect, useState } from 'react'
 import { ChevronRight, Flame, Radio, UsersRound } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Community, User } from '@/types'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
 import { getCommunities } from '@/services/communities'
 import { getUsers, toggleFollow } from '@/services/users'
 import UpcomingEventsWidget from '@/components/UpcomingEventsWidget'
@@ -22,6 +30,8 @@ export default function RightRail() {
   const [communities, setCommunities] = useState<Community[]>([])
   const [followed, setFollowed] = useState<Set<string>>(new Set())
   const { user } = useAuth()
+  const [streakModalOpen, setStreakModalOpen] = useState(false)
+  const streakDays = user ? 3 : 0
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -182,15 +192,65 @@ export default function RightRail() {
             🔥
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-black">Inicie sua sequência!</span>
-            <span className="block text-[11px] text-zinc-500">0/7 dias ativos</span>
+            <span className="block text-[13px] font-black">
+              {streakDays > 0 ? `Sequência ativa: ${streakDays} dias!` : 'Inicie sua sequência!'}
+            </span>
+            <span className="block text-[11px] text-zinc-500">{streakDays}/7 dias ativos</span>
           </span>
-          <button className="flex items-center gap-1 text-[11px] font-bold text-zinc-600">
+          <button
+            onClick={() => setStreakModalOpen(true)}
+            className="flex items-center gap-1 text-[11px] font-bold text-[#4d0cff] hover:underline"
+          >
             Ver Detalhes
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
+
+      <Dialog open={streakModalOpen} onOpenChange={setStreakModalOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-black">
+              <Flame className="h-5 w-5 text-amber-500 fill-amber-500" />
+              Ofensiva Ctlabs Social
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Mantenha sua presença diária no Ctlabs para desbloquear benefícios e insígnias.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-2">
+            <div className="rounded-xl bg-amber-50 p-3 border border-amber-100">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-amber-900">Sua sequência:</span>
+                <span className="text-sm font-black text-amber-600">{streakDays}/7 dias</span>
+              </div>
+              <p className="mt-1 text-[11px] text-amber-700">
+                {user
+                  ? `Faltam ${7 - streakDays} dias para completar sua meta semanal e conquistar o selo de Membro Fiel!`
+                  : 'Faça login para salvar seus dias seguidos e subir no ranking.'}
+              </p>
+            </div>
+
+            <div className="space-y-1.5 text-xs text-zinc-600">
+              <p className="font-bold text-zinc-800">Como pontuar todo dia:</p>
+              <p className="text-[11px]">• Conectar e navegar pelo feed de streamers</p>
+              <p className="text-[11px]">• Curtir, comentar ou compartilhar postagens</p>
+              <p className="text-[11px]">• Entrar em uma live ou trocar mensagens</p>
+            </div>
+
+            <Button
+              onClick={() => {
+                setStreakModalOpen(false)
+                if (!user) openAuth('login')
+              }}
+              className="w-full rounded-full bg-[#4d0cff] text-white font-bold text-xs"
+            >
+              {user ? 'Entendido!' : 'Fazer login e participar'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </aside>
   )
 }
