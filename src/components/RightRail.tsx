@@ -14,6 +14,7 @@ import { getCommunities } from '@/services/communities'
 import { getUsers, toggleFollow } from '@/services/users'
 import UpcomingEventsWidget from '@/components/UpcomingEventsWidget'
 import { getLiveUsers } from '@/services/lives'
+import { getSmartCreatorSuggestions, CreatorSuggestion } from '@/services/creatorSuggestions'
 import { liveElapsed } from '@/pages/LivePage'
 import { STREAM_PLATFORMS } from '@/lib/streaming'
 import { useAuth } from '@/contexts/AuthContext'
@@ -27,7 +28,7 @@ const railCard = 'rounded-[18px] border border-zinc-200 bg-white p-4'
 
 export default function RightRail() {
   const [liveUsers, setLiveUsers] = useState<User[]>([])
-  const [suggested, setSuggested] = useState<User[]>([])
+  const [suggestions, setSuggestions] = useState<CreatorSuggestion[]>([])
   const [communities, setCommunities] = useState<Community[]>([])
   const [followed, setFollowed] = useState<Set<string>>(new Set())
   const { user } = useAuth()
@@ -38,18 +39,14 @@ export default function RightRail() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    Promise.all([
-      getLiveUsers(),
-      getUsers({ filter: user ? `id!='${user.id}' && is_live=false` : 'is_live=false', limit: 3 }),
-      getCommunities(3),
-    ])
-      .then(([live, people, comms]) => {
+    Promise.all([getLiveUsers(), getSmartCreatorSuggestions(user?.id, 4), getCommunities(3)])
+      .then(([live, smartList, comms]) => {
         setLiveUsers(live)
-        setSuggested(people)
+        setSuggestions(smartList)
         setCommunities(comms)
       })
       .catch(() => {})
-  }, [user])
+  }, [user?.id])
 
   const follow = async (person: User) => {
     if (!user) {
@@ -156,12 +153,18 @@ export default function RightRail() {
         </section>
 
         <section className={railCard}>
-          <h2 className="mb-4 flex items-center gap-2 text-[15px] font-black">
-            <UsersRound className="h-4 w-4 text-[#4d0cff]" />
-            Quem Seguir
-          </h2>
+          <div className="mb-3.5 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-[15px] font-black">
+              <UsersRound className="h-4 w-4 text-[#4d0cff]" />
+              Quem Seguir
+            </h2>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              Sugeridos
+            </span>
+          </div>
+
           <div className="space-y-3.5">
-            {suggested.map((person) => (
+            {suggestions.map(({ user: person, reason }) => (
               <div key={person.id} className="flex items-center gap-3">
                 <button onClick={() => navigate(`/perfil/${person.id}`)}>
                   <ProfileAvatar user={person} size="sm" />
@@ -171,21 +174,34 @@ export default function RightRail() {
                   className="min-w-0 flex-1 text-left"
                 >
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="truncate text-[14px] font-bold">{person.name}</span>
+                    <span className="truncate text-[14px] font-bold">
+                      {person.name || person.username}
+                    </span>
                     {person.is_premium && <VipBadge size="xs" />}
                   </div>
-                  <span className="block truncate text-[11px] text-zinc-500">
-                    @{person.username}
-                  </span>
+                  <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 truncate">
+                    <span>@{person.username}</span>
+                    <span className="text-zinc-300">•</span>
+                    <span className="text-[#4d0cff] dark:text-violet-400 font-semibold truncate">
+                      {reason}
+                    </span>
+                  </div>
                 </button>
                 <button
+                  type="button"
                   onClick={() => follow(person)}
-                  className="text-[13px] font-black text-[#4d0cff] hover:underline"
+                  className="rounded-full px-2.5 py-1 text-[12px] font-black transition text-[#4d0cff] hover:bg-violet-50 dark:hover:bg-violet-950/30"
                 >
                   {followed.has(person.id) ? 'Seguindo' : 'Seguir'}
                 </button>
               </div>
             ))}
+
+            {!suggestions.length && (
+              <p className="text-xs text-zinc-400 py-1">
+                Você já segue os criadores mais ativos da comunidade!
+              </p>
+            )}
           </div>
         </section>
 

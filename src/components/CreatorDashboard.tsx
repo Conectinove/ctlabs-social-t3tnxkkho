@@ -20,9 +20,13 @@ import {
 import { formatBRL } from '@/lib/monetization'
 import { getCreatorRevenueSummary, CreatorRevenueSummary } from '@/services/creator'
 import { getSupportersLeaderboard, SupporterLeaderboardItem } from '@/services/tips'
+import { calculateCreatorBadges } from '@/services/creatorBadges'
+import { CreatorBadgeStatus } from '@/types'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Progress } from '@/components/ui/progress'
+import { CheckCircle2, Lock } from 'lucide-react'
 
 interface CreatorDashboardProps {
   userId: string
@@ -32,6 +36,7 @@ interface CreatorDashboardProps {
 export default function CreatorDashboard({ userId, isOwnProfile = false }: CreatorDashboardProps) {
   const [summary, setSummary] = useState<CreatorRevenueSummary | null>(null)
   const [supporters, setSupporters] = useState<SupporterLeaderboardItem[]>([])
+  const [badges, setBadges] = useState<CreatorBadgeStatus[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -40,10 +45,12 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
       Promise.all([
         getCreatorRevenueSummary(userId),
         getSupportersLeaderboard(userId).catch(() => []),
+        calculateCreatorBadges(userId),
       ])
-        .then(([s, sup]) => {
+        .then(([s, sup, bRes]) => {
           setSummary(s)
           setSupporters(sup)
+          setBadges(bRes.statuses)
         })
         .catch((err) => console.error('Erro ao carregar resumo do criador:', err))
         .finally(() => setLoading(false))
@@ -102,6 +109,86 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
               {summary.transactions.length} transações registradas
             </span>
           </div>
+        </div>
+      </div>
+
+      {/* Conquistas e Badges de Criador com Progresso */}
+      <div className="rounded-3xl border border-border bg-card p-6 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-amber-500/10 text-amber-600 font-bold">
+              <Trophy className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-black text-foreground flex items-center gap-2">
+                Conquistas de Criador
+                <Badge
+                  variant="outline"
+                  className="border-amber-200 text-amber-700 bg-amber-50 dark:bg-amber-950/20 font-bold"
+                >
+                  {badges.filter((b) => b.unlocked).length}/{badges.length} desbloqueados
+                </Badge>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Acompanhe o progresso rumo aos próximos marcos oficiais da sua jornada
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-4">
+          {badges.map((badge) => {
+            const isUnlocked = badge.unlocked
+
+            return (
+              <div
+                key={badge.key}
+                className={`flex flex-col justify-between rounded-2xl border p-4 transition ${
+                  isUnlocked
+                    ? 'border-amber-300 bg-amber-50/40 text-foreground dark:border-amber-800/40 dark:bg-amber-950/20 shadow-2xs'
+                    : 'border-border/80 bg-muted/20 opacity-80'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-2xl select-none" role="img" aria-label={badge.title}>
+                      {badge.icon}
+                    </span>
+                    {isUnlocked ? (
+                      <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white font-bold text-[10px]">
+                        <CheckCircle2 className="mr-1 h-3 w-3" /> Conquistado
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-muted-foreground/30 text-muted-foreground text-[10px] font-bold"
+                      >
+                        <Lock className="mr-1 h-2.5 w-2.5" /> Bloqueado
+                      </Badge>
+                    )}
+                  </div>
+
+                  <h4 className="mt-2 text-xs font-black text-foreground">{badge.title}</h4>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground leading-snug">
+                    {badge.description}
+                  </p>
+                </div>
+
+                <div className="mt-4 pt-2 border-t border-border/60 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-muted-foreground">Progresso:</span>
+                    <span className="font-black text-foreground">
+                      {badge.current} / {badge.target} {badge.unit}
+                    </span>
+                  </div>
+                  <Progress value={badge.progressPercent} className="h-2" />
+                  <div className="text-[10px] text-right font-bold text-muted-foreground">
+                    {badge.progressPercent}%
+                  </div>
+                </div>
+              </div>
+            )
+          })}
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T22:44:52.964Z",
+  "generatedAt": "2026-11-05T23:08:51.055Z",
   "collections": [
     {
       "name": "users",
@@ -1959,6 +1959,56 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_group_member_points_gu ON group_member_points (group, user)",
         "CREATE INDEX idx_group_member_points_group ON group_member_points (group, points)"
+      ]
+    },
+    {
+      "name": "creator_badges",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "badge_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "unlocked_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_creator_badges_user_key ON creator_badges (user, badge_key)",
+        "CREATE INDEX idx_creator_badges_user ON creator_badges (user)"
       ]
     }
   ]

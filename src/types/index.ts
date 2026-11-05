@@ -483,3 +483,40 @@ export interface NotificationItem {
     community?: Community
   }
 }
+
+export type CreatorBadgeKey =
+  | 'first_post'
+  | 'active_creator'
+  | 'veteran_creator'
+  | 'rising_star'
+  | 'community_icon'
+  | 'live_streamer'
+  | 'community_founder'
+  | 'mentor'
+  | 'official_voice'
+
+export interface CreatorBadgeDefinition {
+  key: CreatorBadgeKey
+  title: string
+  description: string
+  icon: string // emoji ou nome
+  category: 'posts' | 'followers' | 'community' | 'media' | 'stream'
+  target: number
+  unit: string
+}
+
+export interface CreatorBadgeStatus extends CreatorBadgeDefinition {
+  unlocked: boolean
+  current: number
+  progressPercent: number
+  unlockedAt?: string
+}
+
+export interface CreatorBadgeRecord {
+  id: string
+  user: string
+  badge_key: CreatorBadgeKey
+  unlocked_at?: string
+  created: string
+  updated: string
+}

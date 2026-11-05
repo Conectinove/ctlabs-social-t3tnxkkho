@@ -65,6 +65,9 @@ import CreatorSubscriptionDialog from '@/components/CreatorSubscriptionDialog'
 import EditSubscriptionSettingsDialog from '@/components/EditSubscriptionSettingsDialog'
 import ProfileMediaGrid from '@/components/ProfileMediaGrid'
 import ReportDialog from '@/components/ReportDialog'
+import { CreatorBadgesCard, CreatorBadgesCompact } from '@/components/CreatorBadges'
+import { calculateCreatorBadges } from '@/services/creatorBadges'
+import { CreatorBadgeStatus } from '@/types'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -95,6 +98,7 @@ export default function ProfilePage() {
 
   // Comunidade/grupo do criador
   const [creatorCommunity, setCreatorCommunity] = useState<Community | null>(null)
+  const [creatorBadges, setCreatorBadges] = useState<CreatorBadgeStatus[]>([])
 
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -140,6 +144,10 @@ export default function ProfilePage() {
         const found = commList.find((c) => c.owner === id) || null
         setCreatorCommunity(found)
       }
+
+      // Calcular badges de conquistas do criador
+      const badgesRes = await calculateCreatorBadges(id, p)
+      setCreatorBadges(badgesRes.statuses)
     } catch (err) {
       console.error('Erro ao carregar perfil:', err)
     } finally {
@@ -465,10 +473,8 @@ export default function ProfilePage() {
                     </span>
                   )}
 
-                  {/* Badges decorativos estilo Club (👾 🦄 🤠) */}
-                  <span className="text-sm select-none" title="Badges do Criador">
-                    👾 🤠 💕
-                  </span>
+                  {/* Badges de conquistas compactos com tooltip */}
+                  <CreatorBadgesCompact badges={creatorBadges} />
                 </div>
 
                 {/* LINHA: "username · N Seguidores" */}
@@ -636,7 +642,7 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* COLUNA DIREITA NO DESKTOP: CARD DE ASSINATURA (estilo print) */}
+        {/* COLUNA DIREITA NO DESKTOP: CARD DE ASSINATURA (estilo print) + BADGES */}
         <div className="lg:col-span-4 space-y-4">
           <CreatorSubscriptionCard
             creator={profile}
@@ -644,6 +650,9 @@ export default function ProfilePage() {
             isSubscribed={isSubscribedToCreator}
             onOpenSubscribeModal={() => setSubscribeModalOpen(true)}
           />
+
+          {/* Card com grade de badges de conquistas do criador */}
+          <CreatorBadgesCard badges={creatorBadges} userName={profile.name || profile.username} />
 
           {/* Stats adicionais do criador no perfil */}
           {own && <CreatorStats userId={profile.id} />}
