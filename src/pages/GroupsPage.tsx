@@ -9,7 +9,7 @@ import {
   removeMemberFromGroup,
 } from '@/services/groups'
 import { getMyBlockedUsers } from '@/services/blocks'
-import { Group, GroupMessage } from '@/types'
+import { Group, GroupMessage, User } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
@@ -105,9 +105,9 @@ export default function GroupsPage() {
           // Carregar com expand do sender se não tiver
           if (!e.record.expand?.sender && e.record.sender) {
             pb.collection('users')
-              .getOne(e.record.sender)
+              .getOne<User>(e.record.sender)
               .then((senderUser) => {
-                const enriched = { ...e.record, expand: { sender: senderUser } }
+                const enriched: GroupMessage = { ...e.record, expand: { sender: senderUser } }
                 setMessages((prev) => {
                   if (prev.some((m) => m.id === enriched.id)) return prev
                   return [...prev, enriched]

@@ -18,11 +18,9 @@ import {
   Check,
   Clock,
   ExternalLink,
-  Flame,
   Loader2,
   Plus,
   Radio,
-  Share2,
   Users2,
   XCircle,
 } from 'lucide-react'
@@ -213,14 +211,22 @@ export default function EventsPage() {
                 ? 'Seja o primeiro a marcar uma transmissão ou encontro para a comunidade!'
                 : 'Acompanhe a programação para participar dos próximos eventos.'
             }
-            actionLabel="Criar Primeiro Evento"
-            onAction={() => {
-              if (!user) openAuth('login')
-              else {
-                setEditingEvent(null)
-                setDialogOpen(true)
-              }
-            }}
+            action={
+              <Button
+                onClick={() => {
+                  if (!user) openAuth('login')
+                  else {
+                    setEditingEvent(null)
+                    setDialogOpen(true)
+                  }
+                }}
+                className="rounded-full bg-[#4d0cff] font-bold text-white hover:bg-[#3d00dc]"
+                size="sm"
+              >
+                <Plus className="mr-1.5 h-4 w-4" />
+                Criar Primeiro Evento
+              </Button>
+            }
           />
         ) : (
           filteredEvents.map((ev) => {
