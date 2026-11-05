@@ -41,6 +41,7 @@ export function TipButton({ post, compact }: { post: Post; compact?: boolean }) 
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const [open, setOpen] = useState(false)
+  const [tipsSentCount, setTipsSentCount] = useState<number>(0)
   const author = post.expand?.author
   const isOwnPost = user?.id === author?.id
 
@@ -52,22 +53,41 @@ export function TipButton({ post, compact }: { post: Post; compact?: boolean }) 
     setOpen(true)
   }
 
+  const handleOpenChange = (next: boolean) => {
+    if (!next && open) {
+      // Quando fechar o dialog após gorjeta
+    }
+    setOpen(next)
+  }
+
   if (isOwnPost || !author) return null
 
   return (
     <>
       <button
         onClick={click}
-        title="Enviar gorjeta"
+        title="Enviar gorjeta ao criador"
         className={cn(
           'flex items-center gap-1.5 rounded-full px-1 py-1 text-xs transition hover:text-amber-600',
           compact && 'px-2',
+          tipsSentCount > 0 && 'text-amber-600 font-bold',
         )}
       >
         <HandCoins className="h-5 w-5" />
-        Gorjeta
+        <span>Gorjeta</span>
+        {tipsSentCount > 0 && (
+          <span className="rounded-full bg-amber-100 px-1.5 py-0.2 text-[10px] font-black text-amber-800">
+            +{tipsSentCount}
+          </span>
+        )}
       </button>
-      <TipDialog creator={author} postId={post.id} open={open} onOpenChange={setOpen} />
+      <TipDialog
+        creator={author}
+        postId={post.id}
+        open={open}
+        onOpenChange={handleOpenChange}
+        onTipSent={() => setTipsSentCount((prev) => prev + 1)}
+      />
     </>
   )
 }

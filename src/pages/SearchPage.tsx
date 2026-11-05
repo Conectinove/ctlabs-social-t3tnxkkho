@@ -12,7 +12,7 @@ import {
   Vote,
   X,
 } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import PageHeader from '@/components/PageHeader'
@@ -65,18 +65,33 @@ function getPostEffectiveType(post: Post): PostFilterType {
 }
 
 export default function SearchPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const authorParam = searchParams.get('autor') || ''
+
   const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<'all' | 'posts' | 'audio' | 'users' | 'communities'>('all')
+  const [authorQuery, setAuthorQuery] = useState(authorParam)
+  const [tab, setTab] = useState<'all' | 'posts' | 'audio' | 'users' | 'communities'>(
+    authorParam ? 'posts' : 'all',
+  )
   const [typeFilter, setTypeFilter] = useState<PostFilterType>('all')
   const [communityFilter, setCommunityFilter] = useState<string>('all')
   const [users, setUsers] = useState<User[]>([])
   const [communities, setCommunities] = useState<Community[]>([])
   const [posts, setPosts] = useState<Post[]>([])
+  const [blockedUserIds, setBlockedUserIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
   const navigate = useNavigate()
+
+  // Sincronizar parâmetro de URL autor se mudar
+  useEffect(() => {
+    if (authorParam && authorParam !== authorQuery) {
+      setAuthorQuery(authorParam)
+      setTab('posts')
+    }
+  }, [authorParam])
 
   useEffect(() => {
     Promise.all([
@@ -86,10 +101,12 @@ export default function SearchPage() {
     ])
       .then(async ([u, c, p]) => {
         let visibleUsers = u
+        let hiddenUserIds: string[] = []
         if (user) {
           try {
             const { getMyBlockRelationshipIds } = await import('@/services/blocks')
             const { allHiddenUserIds } = await getMyBlockRelationshipIds(user.id)
+            hiddenUserIds = allHiddenUserIds
             if (allHiddenUserIds.length > 0) {
               visibleUsers = u.filter((person) => !allHiddenUserIds.includes(person.id))
             }
@@ -97,6 +114,7 @@ export default function SearchPage() {
             // fallback
           }
         }
+        setBlockedUserIds(hiddenUserIds)
         setUsers(visibleUsers)
         setCommunities(c)
         try {
@@ -135,10 +153,27 @@ export default function SearchPage() {
     [communities, normalized],
   )
 
-  // Posts filtrados por busca textual parcial (texto, título e nome/username do autor)
+  const normalizedAuthor = authorQuery.trim().toLowerCase().replace(/^@/, '')
+
+  // Posts filtrados por busca textual parcial e respeitando bloqueios
   const queryMatchedPosts = useMemo(
     () =>
       posts.filter((p) => {
+        // Respeitar bloqueios existentes (autor bloqueado ou que bloqueou o usuário)
+        const authorId = p.author || p.expand?.author?.id
+        if (authorId && blockedUserIds.includes(authorId)) {
+          return false
+        }
+
+        // Filtro por autor específico (nome ou @username)
+        if (normalizedAuthor) {
+          const authorName = p.expand?.author?.name?.toLowerCase() || ''
+          const authorUsername = p.expand?.author?.username?.toLowerCase() || ''
+          const matchAuthor =
+            authorName.includes(normalizedAuthor) || authorUsername.includes(normalizedAuthor)
+          if (!matchAuthor) return false
+        }
+
         if (!normalized) return true
         const authorName = p.expand?.author?.name?.toLowerCase() || ''
         const authorUsername = p.expand?.author?.username?.toLowerCase() || ''
@@ -161,7 +196,7 @@ export default function SearchPage() {
           origTitle.includes(normalized)
         )
       }),
-    [posts, normalized],
+    [posts, normalized, normalizedAuthor, blockedUserIds],
   )
 
   // Posts com filtros adicionais aplicados (tipo e comunidade)
@@ -207,11 +242,29 @@ export default function SearchPage() {
     }
   }
 
-  const hasActiveFilters = typeFilter !== 'all' || communityFilter !== 'all'
+  const hasActiveFilters =
+    typeFilter !== 'all' || communityFilter !== 'all' || Boolean(normalizedAuthor)
 
   const clearFilters = () => {
     setTypeFilter('all')
     setCommunityFilter('all')
+    setAuthorQuery('')
+    if (searchParams.has('autor')) {
+      const sp = new URLSearchParams(searchParams)
+      sp.delete('autor')
+      setSearchParams(sp)
+    }
+  }
+
+  const handleAuthorFilterChange = (val: string) => {
+    setAuthorQuery(val)
+    const sp = new URLSearchParams(searchParams)
+    if (val.trim()) {
+      sp.set('autor', val.trim())
+    } else {
+      sp.delete('autor')
+    }
+    setSearchParams(sp, { replace: true })
   }
 
   return (
@@ -313,6 +366,25 @@ export default function SearchPage() {
               ))}
             </select>
 
+            {/* Filtro por membro/autor */}
+            <div className="relative flex items-center">
+              <Input
+                value={authorQuery}
+                onChange={(e) => handleAuthorFilterChange(e.target.value)}
+                placeholder="Por membro (nome/@user)..."
+                className="h-7.5 w-44 sm:w-52 rounded-full bg-zinc-50 px-3 pr-7 text-xs font-semibold border-zinc-200 focus:border-[#4d0cff]"
+              />
+              {authorQuery && (
+                <button
+                  onClick={() => handleAuthorFilterChange('')}
+                  className="absolute right-2 text-zinc-400 hover:text-zinc-600"
+                  title="Limpar filtro de membro"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+
             {hasActiveFilters && (
               <Button
                 variant="ghost"
@@ -358,13 +430,27 @@ export default function SearchPage() {
                       <button onClick={() => navigate(`/perfil/${person.id}`)}>
                         <ProfileAvatar user={person} size="md" />
                       </button>
-                      <button
-                        onClick={() => navigate(`/perfil/${person.id}`)}
-                        className="min-w-0 flex-1 text-left"
-                      >
-                        <p className="truncate text-sm font-black">{person.name}</p>
-                        <p className="truncate text-xs text-zinc-500">@{person.username}</p>
-                      </button>
+                      <div className="min-w-0 flex-1 text-left">
+                        <button
+                          onClick={() => navigate(`/perfil/${person.id}`)}
+                          className="block w-full truncate text-left"
+                        >
+                          <p className="truncate text-sm font-black">{person.name}</p>
+                          <p className="truncate text-xs text-zinc-500">@{person.username}</p>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setAuthorQuery(person.username || person.name || '')
+                            setTab('posts')
+                            const sp = new URLSearchParams(searchParams)
+                            sp.set('autor', person.username || person.name || '')
+                            setSearchParams(sp)
+                          }}
+                          className="mt-1 text-[11px] font-bold text-[#4d0cff] hover:underline"
+                        >
+                          Ver posts deste autor
+                        </button>
+                      </div>
                       {person.id !== user?.id && (
                         <Button
                           onClick={() => follow(person)}

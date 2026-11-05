@@ -184,12 +184,14 @@ export const pinGroupMessage = async (
 export const setMemberRole = async (
   groupId: string,
   memberId: string,
-  role: 'moderator' | 'vip' | 'collaborator' | 'member',
+  role: 'moderator' | 'vip' | 'collaborator' | 'announcer' | 'recruiter' | 'member',
 ): Promise<Group> => {
   const group = await pb.collection('groups').getOne<Group>(groupId)
   let mods = Array.isArray(group.moderators) ? [...group.moderators] : []
   let vips = Array.isArray(group.vips) ? [...group.vips] : []
   let collabs = Array.isArray(group.collaborators) ? [...group.collaborators] : []
+  let announcers = Array.isArray(group.announcers) ? [...group.announcers] : []
+  let recruiters = Array.isArray(group.recruiters) ? [...group.recruiters] : []
 
   // Dono nunca perde cargo de moderação
   if (memberId !== group.owner) {
@@ -197,6 +199,8 @@ export const setMemberRole = async (
   }
   vips = vips.filter((id) => id !== memberId)
   collabs = collabs.filter((id) => id !== memberId)
+  announcers = announcers.filter((id) => id !== memberId)
+  recruiters = recruiters.filter((id) => id !== memberId)
 
   if (role === 'moderator') {
     if (!mods.includes(memberId)) mods.push(memberId)
@@ -204,6 +208,10 @@ export const setMemberRole = async (
     if (!vips.includes(memberId)) vips.push(memberId)
   } else if (role === 'collaborator') {
     if (!collabs.includes(memberId)) collabs.push(memberId)
+  } else if (role === 'announcer') {
+    if (!announcers.includes(memberId)) announcers.push(memberId)
+  } else if (role === 'recruiter') {
+    if (!recruiters.includes(memberId)) recruiters.push(memberId)
   }
 
   return await pb.collection('groups').update<Group>(
@@ -212,6 +220,8 @@ export const setMemberRole = async (
       moderators: mods,
       vips,
       collaborators: collabs,
+      announcers,
+      recruiters,
     },
     { expand: 'owner' },
   )

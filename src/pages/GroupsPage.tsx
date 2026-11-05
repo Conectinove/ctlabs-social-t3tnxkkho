@@ -66,6 +66,8 @@ import {
   DollarSign,
   Receipt,
   Crown,
+  Mic,
+  Megaphone,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 
@@ -159,12 +161,26 @@ export default function GroupsPage() {
     return Array.isArray(group.collaborators) && group.collaborators.includes(uid)
   }
 
+  const isAnnouncer = (group: Group, userId?: string) => {
+    const uid = userId || user?.id
+    if (!uid) return false
+    return Array.isArray(group.announcers) && group.announcers.includes(uid)
+  }
+
+  const isRecruiter = (group: Group, userId?: string) => {
+    const uid = userId || user?.id
+    if (!uid) return false
+    return Array.isArray(group.recruiters) && group.recruiters.includes(uid)
+  }
+
   const getMemberRole = (group: Group, userId: string): GroupRole => {
     if (group.owner === userId) return 'owner'
     if (Array.isArray(group.moderators) && group.moderators.includes(userId)) return 'moderator'
     if (Array.isArray(group.vips) && group.vips.includes(userId)) return 'vip'
     if (Array.isArray(group.collaborators) && group.collaborators.includes(userId))
       return 'collaborator'
+    if (Array.isArray(group.announcers) && group.announcers.includes(userId)) return 'announcer'
+    if (Array.isArray(group.recruiters) && group.recruiters.includes(userId)) return 'recruiter'
     return 'member'
   }
 
@@ -445,7 +461,7 @@ export default function GroupsPage() {
   // Atribuir/promover/rebaixar cargo (apenas dono)
   const handleChangeRole = async (
     memberId: string,
-    role: 'moderator' | 'vip' | 'collaborator' | 'member',
+    role: 'moderator' | 'vip' | 'collaborator' | 'announcer' | 'recruiter' | 'member',
   ) => {
     if (!selectedGroup) return
     try {
@@ -456,6 +472,8 @@ export default function GroupsPage() {
         moderator: 'Moderador 🛡️',
         vip: 'VIP ⭐',
         collaborator: 'Colaborador ✏️',
+        announcer: 'Locutor 🎙️',
+        recruiter: 'Recrutador 📣',
         member: 'Membro',
       }
       toast({
@@ -660,6 +678,16 @@ export default function GroupsPage() {
                             ✏️ Colab
                           </span>
                         )}
+                        {isAnnouncer(g) && (
+                          <span className="inline-block rounded-full bg-rose-100 dark:bg-rose-950 px-2 py-0.2 text-[10px] font-bold text-rose-700 dark:text-rose-300">
+                            🎙️ Locutor
+                          </span>
+                        )}
+                        {isRecruiter(g) && (
+                          <span className="inline-block rounded-full bg-cyan-100 dark:bg-cyan-950 px-2 py-0.2 text-[10px] font-bold text-cyan-700 dark:text-cyan-300">
+                            📣 Recrutador
+                          </span>
+                        )}
                       </div>
                     </div>
                   </button>
@@ -718,7 +746,11 @@ export default function GroupsPage() {
                             ? ' • VIP ⭐'
                             : isCollaborator(selectedGroup)
                               ? ' • Colaborador ✏️'
-                              : ''}
+                              : isAnnouncer(selectedGroup)
+                                ? ' • Locutor 🎙️'
+                                : isRecruiter(selectedGroup)
+                                  ? ' • Recrutador 📣'
+                                  : ''}
                     </button>
                   </div>
                 </div>
@@ -845,6 +877,8 @@ export default function GroupsPage() {
                     const senderIsMod = senderRole === 'moderator'
                     const senderIsVip = senderRole === 'vip'
                     const senderIsColab = senderRole === 'collaborator'
+                    const senderIsAnnouncer = senderRole === 'announcer'
+                    const senderIsRecruiter = senderRole === 'recruiter'
                     const canDelete = isMe || isOwner(selectedGroup) || isModerator(selectedGroup)
                     const canPin = canManageGroup(selectedGroup)
                     const isPinned = selectedGroup.pinned_message === m.id
@@ -890,6 +924,16 @@ export default function GroupsPage() {
                               {senderIsColab && (
                                 <Badge className="bg-emerald-600 hover:bg-emerald-600 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
                                   ✏️ Colaborador
+                                </Badge>
+                              )}
+                              {senderIsAnnouncer && (
+                                <Badge className="bg-rose-600 hover:bg-rose-600 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
+                                  🎙️ Locutor
+                                </Badge>
+                              )}
+                              {senderIsRecruiter && (
+                                <Badge className="bg-cyan-600 hover:bg-cyan-600 text-[9px] px-1.5 py-0 h-4 font-bold text-white">
+                                  📣 Recrutador
                                 </Badge>
                               )}
                               {isPinned && (
@@ -1104,6 +1148,16 @@ export default function GroupsPage() {
                                     ✏️ Colab
                                   </Badge>
                                 )}
+                                {role === 'announcer' && (
+                                  <Badge className="bg-rose-600 text-[10px] text-white">
+                                    🎙️ Locutor
+                                  </Badge>
+                                )}
+                                {role === 'recruiter' && (
+                                  <Badge className="bg-cyan-600 text-[10px] text-white">
+                                    📣 Recrutador
+                                  </Badge>
+                                )}
                               </div>
                               <p className="text-[11px] text-muted-foreground truncate">
                                 @{m.username}
@@ -1152,6 +1206,24 @@ export default function GroupsPage() {
                                   >
                                     <PenTool className="mr-2 h-3.5 w-3.5 text-emerald-600" />
                                     Colaborador ✏️
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleChangeRole(m.id, 'announcer')}
+                                    className={cn(
+                                      role === 'announcer' && 'font-bold text-rose-600',
+                                    )}
+                                  >
+                                    <Mic className="mr-2 h-3.5 w-3.5 text-rose-600" />
+                                    Locutor 🎙️
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleChangeRole(m.id, 'recruiter')}
+                                    className={cn(
+                                      role === 'recruiter' && 'font-bold text-cyan-600',
+                                    )}
+                                  >
+                                    <Megaphone className="mr-2 h-3.5 w-3.5 text-cyan-600" />
+                                    Recrutador 📣
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     onClick={() => handleChangeRole(m.id, 'member')}

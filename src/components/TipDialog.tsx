@@ -23,11 +23,13 @@ export default function TipDialog({
   postId,
   open,
   onOpenChange,
+  onTipSent,
 }: {
   creator?: User | null
   postId?: string
   open: boolean
   onOpenChange: (value: boolean) => void
+  onTipSent?: (amountCents: number) => void
 }) {
   const { toast } = useToast()
   const [step, setStep] = useState<Step>('valor')
@@ -58,6 +60,7 @@ export default function TipDialog({
     try {
       await sendTip({ creatorId: creator.id, postId, amountCents: effectiveCents })
       setStep('concluido')
+      onTipSent?.(effectiveCents)
     } catch {
       toast({
         title: 'Não foi possível enviar a gorjeta',

@@ -68,3 +68,64 @@ export const getTotalReceivedCents = async (creatorId: string) => {
   })
   return tips.reduce((sum, tip) => sum + (tip.amount_cents || 0), 0)
 }
+
+export interface SupporterLeaderboardItem {
+  userId: string
+  name: string
+  username?: string
+  avatar?: string
+  totalAmountCents: number
+  tipsCount: number
+}
+
+/**
+ * Retorna ranking agregado de apoiadores que mais gorjetaram para o criador,
+ * ordenado pelo maior valor total acumulado.
+ */
+export const getSupportersLeaderboard = async (
+  creatorId: string,
+): Promise<SupporterLeaderboardItem[]> => {
+  try {
+    const tips = await pb.collection('tips').getFullList<Tip>({
+      filter: `creator='${creatorId}'`,
+      expand: 'sender',
+      sort: '-created',
+    })
+
+    const map = new Map<string, SupporterLeaderboardItem>()
+
+    for (const t of tips) {
+      const senderId = t.sender
+      if (!senderId) continue
+      const senderUser = (t.expand as any)?.sender
+      const amt = t.amount_cents || 0
+
+      const existing = map.get(senderId)
+      if (existing) {
+        existing.totalAmountCents += amt
+        existing.tipsCount += 1
+        if (senderUser) {
+          existing.name = senderUser.name || existing.name
+          existing.username = senderUser.username || existing.username
+          existing.avatar = senderUser.avatar || existing.avatar
+        }
+      } else {
+        map.set(senderId, {
+          userId: senderId,
+          name: senderUser?.name || senderUser?.username || 'Apoiador',
+          username: senderUser?.username,
+          avatar: senderUser?.avatar,
+          totalAmountCents: amt,
+          tipsCount: 1,
+        })
+      }
+    }
+
+    const list = Array.from(map.values())
+    list.sort((a, b) => b.totalAmountCents - a.totalAmountCents)
+    return list
+  } catch (err) {
+    console.warn('Erro ao buscar ranking de apoiadores:', err)
+    return []
+  }
+}

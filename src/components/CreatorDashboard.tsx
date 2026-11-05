@@ -14,9 +14,13 @@ import {
   MessageCircle,
   Crown,
   Share2,
+  Trophy,
+  HandCoins,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import { getCreatorRevenueSummary, CreatorRevenueSummary } from '@/services/creator'
+import { getSupportersLeaderboard, SupporterLeaderboardItem } from '@/services/tips'
+import ProfileAvatar from '@/components/ProfileAvatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 
@@ -27,13 +31,20 @@ interface CreatorDashboardProps {
 
 export default function CreatorDashboard({ userId, isOwnProfile = false }: CreatorDashboardProps) {
   const [summary, setSummary] = useState<CreatorRevenueSummary | null>(null)
+  const [supporters, setSupporters] = useState<SupporterLeaderboardItem[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (userId) {
       setLoading(true)
-      getCreatorRevenueSummary(userId)
-        .then(setSummary)
+      Promise.all([
+        getCreatorRevenueSummary(userId),
+        getSupportersLeaderboard(userId).catch(() => []),
+      ])
+        .then(([s, sup]) => {
+          setSummary(s)
+          setSupporters(sup)
+        })
         .catch((err) => console.error('Erro ao carregar resumo do criador:', err))
         .finally(() => setLoading(false))
     }
@@ -92,6 +103,139 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
             </span>
           </div>
         </div>
+      </div>
+
+      {/* Painel de Apoiadores (Quem mais gorjetou, Top 3 e Total Acumulado) */}
+      <div className="rounded-2xl border border-violet-200/80 bg-gradient-to-br from-violet-50/50 via-white to-violet-50/20 p-5 shadow-xs dark:border-violet-900/60 dark:from-violet-950/20 dark:via-card dark:to-transparent">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border pb-3">
+          <div className="flex items-center gap-2">
+            <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#4d0cff]/10 text-[#4d0cff]">
+              <Trophy className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-black text-foreground">
+                Painel de Apoiadores • Ranking de Gorjetas
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                Membros que mais enviaram gorjetas para apoiar seu conteúdo
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="outline" className="border-violet-200 text-[#4d0cff] font-bold">
+              <Users className="mr-1 h-3.5 w-3.5" />
+              {supporters.length} {supporters.length === 1 ? 'apoiador' : 'apoiadores'}
+            </Badge>
+            <Badge className="bg-[#4d0cff] text-white font-bold">
+              Total Gorjetas: {formatBRL(summary.tipsCents)}
+            </Badge>
+          </div>
+        </div>
+
+        {supporters.length === 0 ? (
+          <div className="py-8 text-center text-xs text-muted-foreground space-y-1">
+            <HandCoins className="mx-auto h-7 w-7 text-muted-foreground/60" />
+            <p className="font-bold text-foreground">Nenhuma gorjeta recebida ainda</p>
+            <p>
+              Seus maiores apoiadores serão destacados aqui conforme você receber gorjetas nos
+              posts.
+            </p>
+          </div>
+        ) : (
+          <div className="pt-4 space-y-4">
+            {/* Top 3 Destacados */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {supporters.slice(0, 3).map((sup, idx) => {
+                const styles =
+                  idx === 0
+                    ? 'border-amber-300 bg-amber-50/80 text-amber-950 dark:border-amber-700/50 dark:bg-amber-950/20 dark:text-amber-200 shadow-xs'
+                    : idx === 1
+                      ? 'border-zinc-300 bg-zinc-50/80 text-zinc-900 dark:border-zinc-700/50 dark:bg-zinc-800/20 dark:text-zinc-200'
+                      : 'border-amber-800/30 bg-amber-900/5 text-amber-950 dark:border-amber-900/40 dark:bg-amber-950/10 dark:text-amber-300'
+
+                return (
+                  <div
+                    key={sup.userId}
+                    className={`relative flex items-center gap-3 rounded-2xl border p-3.5 transition ${styles}`}
+                  >
+                    <div className="relative shrink-0">
+                      <ProfileAvatar
+                        user={{
+                          id: sup.userId,
+                          name: sup.name,
+                          username: '',
+                          email: '',
+                          avatar: sup.avatar,
+                          created: '',
+                          updated: '',
+                        }}
+                        size="md"
+                      />
+                      <span
+                        className={`absolute -top-1.5 -left-1.5 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-black shadow-xs ${
+                          idx === 0
+                            ? 'bg-amber-500 text-white'
+                            : idx === 1
+                              ? 'bg-zinc-400 text-white'
+                              : 'bg-amber-800 text-white'
+                        }`}
+                      >
+                        #{idx + 1}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-black leading-tight">{sup.name}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">
+                        {sup.username ? `@${sup.username} • ` : ''}
+                        {sup.tipsCount} {sup.tipsCount === 1 ? 'gorjeta' : 'gorjetas'}
+                      </p>
+                      <p className="mt-0.5 text-xs font-black text-[#4d0cff] dark:text-violet-400">
+                        {formatBRL(sup.totalAmountCents)}
+                      </p>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Demais apoiadores */}
+            {supporters.length > 3 && (
+              <div className="divide-y divide-border/60 border-t border-border/60 pt-2">
+                {supporters.slice(3, 10).map((sup, idx) => (
+                  <div key={sup.userId} className="flex items-center justify-between py-2 text-xs">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="w-5 text-center text-[10px] font-bold text-muted-foreground">
+                        #{idx + 4}
+                      </span>
+                      <ProfileAvatar
+                        user={{
+                          id: sup.userId,
+                          name: sup.name,
+                          username: '',
+                          email: '',
+                          avatar: sup.avatar,
+                          created: '',
+                          updated: '',
+                        }}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate font-bold text-foreground">{sup.name}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {sup.tipsCount}{' '}
+                          {sup.tipsCount === 1 ? 'gorjeta enviada' : 'gorjetas enviadas'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="font-black text-[#4d0cff]">
+                      {formatBRL(sup.totalAmountCents)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Seção 1: Métricas dos Próprios Posts */}
