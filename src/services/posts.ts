@@ -192,6 +192,26 @@ export const createPost = async (data: CreatePostData) => {
   return created
 }
 
+/** Publica agora um post agendado, limpando scheduled_at */
+export const publishScheduledPostNow = async (postId: string) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  return await pb.collection('posts').update<Post>(
+    postId,
+    { scheduled_at: '' },
+    { expand: 'author,community,repost_of,repost_of.author,repost_of.community' },
+  )
+}
+
+/** Cancela/exclui um post agendado */
+export const deletePost = async (postId: string) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  return await pb.collection('posts').delete(postId)
+}
+
 /** Fixa ou desafixa um post no perfil do autor */
 export const togglePinPost = async (postId: string, pinned: boolean) => {
   const currentUserId = pb.authStore.record?.id

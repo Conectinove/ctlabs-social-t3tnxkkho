@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Loader2, Search, UserCheck, UserPlus, Users } from 'lucide-react'
+import VipBadge from '@/components/VipBadge'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
@@ -172,10 +173,11 @@ export default function FollowsListPage({ mode }: { mode: 'followers' | 'followi
                 >
                   <ProfileAvatar user={target} size="md" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="truncate font-black text-sm text-zinc-900 hover:underline">
                         {target.name || target.username}
                       </span>
+                      {target.is_premium && <VipBadge size="xs" />}
                       {target.verified && (
                         <span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[#5b1cff] text-[9px] text-white">
                           ✓

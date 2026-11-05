@@ -21,6 +21,7 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { communityImageUrl } from '@/lib/media'
 import ProfileAvatar from '@/components/ProfileAvatar'
+import VipBadge from '@/components/VipBadge'
 
 const railCard = 'rounded-[18px] border border-zinc-200 bg-white p-4'
 
@@ -169,7 +170,10 @@ export default function RightRail() {
                   onClick={() => navigate(`/perfil/${person.id}`)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <span className="block truncate text-[14px] font-bold">{person.name}</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="truncate text-[14px] font-bold">{person.name}</span>
+                    {person.is_premium && <VipBadge size="xs" />}
+                  </div>
                   <span className="block truncate text-[11px] text-zinc-500">
                     @{person.username}
                   </span>

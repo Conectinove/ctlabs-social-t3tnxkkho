@@ -13,6 +13,7 @@ import {
   removeMemberFromGroup,
   updateGroup,
 } from '@/services/groups'
+import { testDiscordWebhook } from '@/services/discord'
 import { getMyBlockedUsers } from '@/services/blocks'
 import { Group, GroupMessage, GroupRole, GroupMemberPoints, User } from '@/types'
 import {
@@ -47,7 +48,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { groupImageUrl } from '@/lib/media'
+import { groupImageUrl, groupMessageAudioUrl } from '@/lib/media'
+import AudioPlayer from '@/components/AudioPlayer'
+import VoiceRecorder from '@/components/VoiceRecorder'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
 import {
@@ -115,6 +118,12 @@ export default function GroupsPage() {
   const [editImage, setEditImage] = useState<File | null>(null)
   const [editIsPaid, setEditIsPaid] = useState(false)
   const [editPrice, setEditPrice] = useState('')
+  const [editDiscordWebhook, setEditDiscordWebhook] = useState('')
+  const [testingWebhook, setTestingWebhook] = useState(false)
+  const [webhookTestStatus, setWebhookTestStatus] = useState<{
+    success?: boolean
+    message?: string
+  } | null>(null)
   const [savingEdit, setSavingEdit] = useState(false)
 
   // Modais de Checkout & Pagantes de Grupo Pago
@@ -335,6 +344,40 @@ export default function GroupsPage() {
     }
   }
 
+  const handleSendVoice = async (audioBlob: Blob, durationSec: number) => {
+    if (!selectedGroup) return
+    if (!user) {
+      openAuth('login')
+      return
+    }
+
+    setSending(true)
+    const voiceText = `Mensagem de voz (${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}) 🎙️`
+    try {
+      const msg = await sendGroupMessage(selectedGroup.id, voiceText, audioBlob)
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === msg.id)) return prev
+        return [...prev, msg]
+      })
+      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
+      setGroups((prev) =>
+        prev.map((g) =>
+          g.id === selectedGroup.id
+            ? { ...g, last_message_text: voiceText, last_message_time: new Date().toISOString() }
+            : g,
+        ),
+      )
+    } catch (err) {
+      toast({
+        title: 'Erro ao enviar mensagem de voz',
+        description: err instanceof Error ? err.message : '',
+        variant: 'destructive',
+      })
+    } finally {
+      setSending(false)
+    }
+  }
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!input.trim() || !selectedGroup) return
@@ -551,7 +594,56 @@ export default function GroupsPage() {
         ? (selectedGroup.price_cents / 100).toFixed(2).replace('.', ',')
         : '',
     )
+    setEditDiscordWebhook(selectedGroup.discord_webhook_url || '')
+    setWebhookTestStatus(null)
     setEditOpen(true)
+  }
+
+  const handleTestWebhook = async () => {
+    const url = editDiscordWebhook.trim()
+    if (!url) {
+      toast({
+        title: 'URL vazia',
+        description: 'Cole a URL do webhook do Discord antes de testar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setTestingWebhook(true)
+    setWebhookTestStatus(null)
+    try {
+      const res = await testDiscordWebhook(url)
+      setWebhookTestStatus({
+        success: res.success,
+        message: res.message,
+      })
+      if (res.success) {
+        toast({
+          title: 'Webhook testado com sucesso!',
+          description: res.message,
+        })
+      } else {
+        toast({
+          title: 'Falha no teste do webhook',
+          description: res.message,
+          variant: 'destructive',
+        })
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erro ao conectar ao Discord'
+      setWebhookTestStatus({
+        success: false,
+        message: msg,
+      })
+      toast({
+        title: 'Erro no teste',
+        description: msg,
+        variant: 'destructive',
+      })
+    } finally {
+      setTestingWebhook(false)
+    }
   }
 
   // Salvar edição do grupo
@@ -580,6 +672,7 @@ export default function GroupsPage() {
         image: editImage || undefined,
         is_paid: editIsPaid,
         price_cents: priceCents,
+        discord_webhook_url: editDiscordWebhook.trim(),
       })
       setSelectedGroup(updated)
       setGroups((prev) => prev.map((g) => (g.id === updated.id ? updated : g)))
@@ -975,9 +1068,27 @@ export default function GroupsPage() {
                                 <Pin className="h-3 w-3 text-amber-500 fill-amber-500" />
                               )}
                             </div>
-                            <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
-                              {m.text}
-                            </p>
+                            {m.audio ? (
+                              <div className="space-y-1.5 py-0.5">
+                                <AudioPlayer
+                                  src={groupMessageAudioUrl(m.id, m.audio)}
+                                  className={cn(
+                                    isMe
+                                      ? 'bg-white/10 border-white/20 text-white'
+                                      : 'bg-zinc-100 border-zinc-200 text-zinc-800 dark:bg-zinc-800 dark:border-zinc-700 dark:text-zinc-100',
+                                  )}
+                                />
+                                {m.text && m.text !== 'Mensagem de voz 🎙️' && (
+                                  <p className="text-[11px] leading-relaxed whitespace-pre-wrap break-words opacity-90">
+                                    {m.text}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">
+                                {m.text}
+                              </p>
+                            )}
                             <p
                               className={cn(
                                 'mt-1 text-right text-[9px]',
@@ -1034,22 +1145,30 @@ export default function GroupsPage() {
               {/* Input de mensagem */}
               <div className="border-t border-border bg-card p-3">
                 {isMember(selectedGroup) ? (
-                  <form onSubmit={handleSend} className="flex items-center gap-2">
-                    <Input
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      placeholder="Mensagem para o grupo..."
-                      className="rounded-full text-xs"
+                  <div className="flex items-center gap-2">
+                    <VoiceRecorder
+                      onSend={handleSendVoice}
+                      disabled={sending}
+                      buttonClassName="h-9 w-9 shrink-0"
                     />
-                    <Button
-                      type="submit"
-                      disabled={sending || !input.trim()}
-                      className="rounded-full bg-[#4d0cff] px-4 font-bold hover:bg-[#3d00dc]"
-                      size="sm"
-                    >
-                      <Send className="h-4 w-4" />
-                    </Button>
-                  </form>
+                    <form onSubmit={handleSend} className="flex flex-1 items-center gap-2">
+                      <Input
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        placeholder="Mensagem para o grupo ou grave um áudio..."
+                        className="rounded-full text-xs"
+                        disabled={sending}
+                      />
+                      <Button
+                        type="submit"
+                        disabled={sending || !input.trim()}
+                        className="rounded-full bg-[#4d0cff] px-4 font-bold hover:bg-[#3d00dc]"
+                        size="sm"
+                      >
+                        <Send className="h-4 w-4" />
+                      </Button>
+                    </form>
+                  </div>
                 ) : (
                   <div className="flex items-center justify-between rounded-xl bg-violet-50 dark:bg-violet-950/40 p-2.5 px-3">
                     <div className="min-w-0 pr-2">
@@ -1389,6 +1508,58 @@ export default function GroupsPage() {
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+            </div>
+
+            {/* Integração com Discord via Webhook */}
+            <div className="rounded-xl border border-border p-3 space-y-2 bg-indigo-50/40 dark:bg-indigo-950/20">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Megaphone className="h-3.5 w-3.5 text-indigo-500" />
+                  Webhook do Discord
+                </label>
+                <span className="text-[10px] text-muted-foreground">Anúncios automáticos</span>
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Cole a URL de webhook do seu canal no Discord para enviar publicações e avisos do grupo automaticamente.
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  type="url"
+                  value={editDiscordWebhook}
+                  onChange={(e) => {
+                    setEditDiscordWebhook(e.target.value)
+                    setWebhookTestStatus(null)
+                  }}
+                  placeholder="https://discord.com/api/webhooks/..."
+                  className="text-xs"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleTestWebhook}
+                  disabled={testingWebhook || !editDiscordWebhook.trim()}
+                  className="shrink-0 text-xs font-bold border-indigo-200 hover:bg-indigo-100 dark:border-indigo-800 dark:hover:bg-indigo-950"
+                >
+                  {testingWebhook ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" />
+                  ) : null}
+                  Testar
+                </Button>
+              </div>
+
+              {webhookTestStatus && (
+                <div
+                  className={cn(
+                    'rounded-lg p-2 text-[11px] leading-snug',
+                    webhookTestStatus.success
+                      ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                      : 'bg-red-500/10 text-red-700 dark:text-red-300 border border-red-500/30',
+                  )}
+                >
+                  {webhookTestStatus.message}
                 </div>
               )}
             </div>

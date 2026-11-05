@@ -7,6 +7,7 @@ export interface CreateGroupData {
   image?: File
   is_paid?: boolean
   price_cents?: number
+  discord_webhook_url?: string
 }
 
 export interface UpdateGroupData {
@@ -15,9 +16,10 @@ export interface UpdateGroupData {
   image?: File
   is_paid?: boolean
   price_cents?: number
+  discord_webhook_url?: string
 }
 
-/** Atualizar dados do grupo (nome, descrição, imagem, cobrança) — pelo dono */
+/** Atualizar dados do grupo (nome, descrição, imagem, cobrança, webhook) — pelo dono */
 export const updateGroup = async (groupId: string, data: UpdateGroupData): Promise<Group> => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
@@ -27,6 +29,7 @@ export const updateGroup = async (groupId: string, data: UpdateGroupData): Promi
   if (data.description !== undefined) formData.append('description', data.description)
   if (data.is_paid !== undefined) formData.append('is_paid', data.is_paid ? 'true' : 'false')
   if (data.price_cents !== undefined) formData.append('price_cents', String(data.price_cents))
+  if (data.discord_webhook_url !== undefined) formData.append('discord_webhook_url', data.discord_webhook_url)
   if (data.image) formData.append('image', data.image)
 
   return await pb.collection('groups').update<Group>(groupId, formData, {
@@ -48,6 +51,9 @@ export const createGroup = async (data: CreateGroupData): Promise<Group> => {
   formData.append('is_paid', data.is_paid ? 'true' : 'false')
   if (data.price_cents !== undefined) {
     formData.append('price_cents', String(data.price_cents))
+  }
+  if (data.discord_webhook_url !== undefined) {
+    formData.append('discord_webhook_url', data.discord_webhook_url)
   }
   if (data.image) formData.append('image', data.image)
 

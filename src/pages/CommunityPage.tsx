@@ -3,6 +3,7 @@ import { Check, Loader2, Plus, Share2, UsersRound } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
+import VipBadge from '@/components/VipBadge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Community, CommunityMember, Post } from '@/types'
@@ -258,9 +259,12 @@ export default function CommunityPage() {
                     <div className="flex items-center gap-3 min-w-0">
                       <ProfileAvatar user={u} size="sm" />
                       <div className="min-w-0">
-                        <p className="text-xs font-bold truncate text-zinc-900">
-                          {u.name || u.username}
-                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-xs font-bold truncate text-zinc-900">
+                            {u.name || u.username}
+                          </p>
+                          {u.is_premium && <VipBadge size="xs" />}
+                        </div>
                         <p className="text-[11px] text-zinc-400 truncate">@{u.username}</p>
                       </div>
                     </div>

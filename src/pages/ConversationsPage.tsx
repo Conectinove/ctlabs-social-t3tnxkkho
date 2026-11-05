@@ -13,9 +13,11 @@ import { checkIsBlocked, getMyBlockRelationshipIds } from '@/services/blocks'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
-import { timeAgo } from '@/lib/media'
+import { timeAgo, messageAudioUrl } from '@/lib/media'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
+import AudioPlayer from '@/components/AudioPlayer'
+import VoiceRecorder from '@/components/VoiceRecorder'
 
 export default function ConversationsPage() {
   const { user } = useAuth()
@@ -33,6 +35,27 @@ export default function ConversationsPage() {
   const [sending, setSending] = useState(false)
   const [selectedBlocked, setSelectedBlocked] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+
+  const handleSendVoice = async (audioBlob: Blob, durationSec: number) => {
+    if (!selected) return
+    try {
+      setSending(true)
+      const res = await sendMessage(
+        selected.id,
+        `Mensagem de voz (${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}) 🎙️`,
+        audioBlob,
+      )
+      setMessages((prev) => [...prev, res])
+    } catch {
+      toast({
+        title: 'Não foi possível enviar a mensagem de voz',
+        description: 'Tente novamente em instantes.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSending(false)
+    }
+  }
 
   useEffect(() => {
     if (!user) {
@@ -338,19 +361,37 @@ export default function ConversationsPage() {
                             className={cn(
                               'max-w-[78%] rounded-2xl px-4 py-2.5 text-xs shadow-xs',
                               isMe
-                                ? 'rounded-br-none bg-[#4d0cff] text-white'
-                                : 'rounded-bl-none bg-white text-zinc-800 border border-zinc-200',
-                            )}
-                          >
-                            <p className="leading-relaxed whitespace-pre-wrap break-words">
-                              {message.text}
-                            </p>
-                            <p
+                            ? 'rounded-br-none bg-[#4d0cff] text-white'
+                            : 'rounded-bl-none bg-white text-zinc-800 border border-zinc-200',
+                        )}
+                      >
+                        {message.audio ? (
+                          <div className="space-y-1.5 py-0.5">
+                            <AudioPlayer
+                              src={messageAudioUrl(message.id, message.audio)}
                               className={cn(
-                                'mt-1 flex items-center justify-end gap-1 text-[9px]',
-                                isMe ? 'text-violet-200' : 'text-zinc-400',
+                                isMe
+                                  ? 'bg-white/10 border-white/20 text-white'
+                                  : 'bg-zinc-100 border-zinc-200 text-zinc-800',
                               )}
-                            >
+                            />
+                            {message.text && message.text !== 'Mensagem de voz 🎙️' && (
+                              <p className="text-[11px] leading-relaxed whitespace-pre-wrap break-words opacity-90">
+                                {message.text}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="leading-relaxed whitespace-pre-wrap break-words">
+                            {message.text}
+                          </p>
+                        )}
+                        <p
+                          className={cn(
+                            'mt-1 flex items-center justify-end gap-1 text-[9px]',
+                            isMe ? 'text-violet-200' : 'text-zinc-400',
+                          )}
+                        >
                               <span>
                                 {new Date(message.created).toLocaleTimeString('pt-BR', {
                                   hour: '2-digit',
@@ -375,26 +416,34 @@ export default function ConversationsPage() {
                     </span>
                   </div>
                 ) : (
-                  <form onSubmit={send} className="flex gap-2 border-t p-3 bg-white">
-                    <Input
-                      value={text}
-                      onChange={(e) => setText(e.target.value)}
-                      placeholder="Digite uma mensagem..."
-                      className="h-10 rounded-full text-xs"
+                  <div className="flex items-center gap-2 border-t p-3 bg-white">
+                    <VoiceRecorder
+                      onSend={handleSendVoice}
+                      disabled={sending}
+                      buttonClassName="h-10 w-10 shrink-0"
                     />
-                    <Button
-                      type="submit"
-                      size="icon"
-                      disabled={!text.trim() || sending}
-                      className="h-10 w-10 shrink-0 rounded-full bg-[#4d0cff] hover:bg-[#3d00dc]"
-                    >
-                      {sending ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                      ) : (
-                        <Send className="h-4 w-4" />
-                      )}
-                    </Button>
-                  </form>
+                    <form onSubmit={send} className="flex flex-1 items-center gap-2">
+                      <Input
+                        value={text}
+                        onChange={(e) => setText(e.target.value)}
+                        placeholder="Digite uma mensagem ou grave um áudio..."
+                        className="h-10 rounded-full text-xs"
+                        disabled={sending}
+                      />
+                      <Button
+                        type="submit"
+                        size="icon"
+                        disabled={!text.trim() || sending}
+                        className="h-10 w-10 shrink-0 rounded-full bg-[#4d0cff] hover:bg-[#3d00dc]"
+                      >
+                        {sending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Send className="h-4 w-4" />
+                        )}
+                      </Button>
+                    </form>
+                  </div>
                 )}
               </>
             ) : (

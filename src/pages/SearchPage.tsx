@@ -19,6 +19,7 @@ import PageHeader from '@/components/PageHeader'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import PostCard from '@/components/PostCard'
 import EmptyState from '@/components/EmptyState'
+import VipBadge from '@/components/VipBadge'
 import { Community, Post, User } from '@/types'
 import { getUsers, toggleFollow } from '@/services/users'
 import { getCommunities } from '@/services/communities'
@@ -435,7 +436,10 @@ export default function SearchPage() {
                           onClick={() => navigate(`/perfil/${person.id}`)}
                           className="block w-full truncate text-left"
                         >
-                          <p className="truncate text-sm font-black">{person.name}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="truncate text-sm font-black">{person.name}</span>
+                            {person.is_premium && <VipBadge size="xs" />}
+                          </div>
                           <p className="truncate text-xs text-zinc-500">@{person.username}</p>
                         </button>
                         <button

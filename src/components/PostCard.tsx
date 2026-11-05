@@ -18,6 +18,7 @@ import {
   ShoppingBag,
   Plus,
   Check,
+  Star,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Post, PostBundle } from '@/types'
@@ -50,6 +51,7 @@ import ShareDialog from '@/components/ShareDialog'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { PostMenu } from '@/components/PostExtras'
 import AudioPlayer from '@/components/AudioPlayer'
+import VipBadge from '@/components/VipBadge'
 import {
   extractFirstUrl,
   parseLinkMetadata,
@@ -328,15 +330,7 @@ export default function PostCard({
             </button>
 
             {/* Selo VIP ⭐ para autores premium em todos os posts */}
-            {author?.is_premium && (
-              <span
-                className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 border border-amber-300 px-1.5 py-0.2 text-[10px] font-black text-amber-800 shadow-2xs select-none"
-                title="Membro VIP Ctlabs ⭐"
-              >
-                <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-600" />
-                VIP ⭐
-              </span>
-            )}
+            {author?.is_premium && <VipBadge />}
 
             {/* Selo verificado circular azul/roxo com check branco */}
             {author?.verified && (
@@ -414,6 +408,12 @@ export default function PostCard({
             }}
             onPinToggled={(pId, isPinned) => {
               onMetricsChange?.(pId, { pinned: isPinned })
+            }}
+            onPostUpdated={(updated) => {
+              onMetricsChange?.(updated.id, updated)
+            }}
+            onPostDeleted={(pId) => {
+              onMetricsChange?.(pId, { is_hidden_by_block: true } as any)
             }}
           />
         </div>

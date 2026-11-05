@@ -17,6 +17,8 @@ import {
   Trash2,
   Video,
   X,
+  Calendar,
+  Clock,
 } from 'lucide-react'
 import {
   Dialog,
@@ -96,6 +98,8 @@ export default function CreatePostDialog({
   const [livePost, setLivePost] = useState(false)
   const [streamTitle, setStreamTitle] = useState('')
   const [streamUrl, setStreamUrl] = useState('')
+  const [isScheduled, setIsScheduled] = useState(false)
+  const [scheduledDateTime, setScheduledDateTime] = useState('')
   const [loading, setLoading] = useState(false)
   const [createBundleOpen, setCreateBundleOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -141,6 +145,8 @@ export default function CreatePostDialog({
     setLivePost(false)
     setStreamTitle('')
     setStreamUrl('')
+    setIsScheduled(false)
+    setScheduledDateTime('')
   }
 
   const selectImage = (file?: File) => {
@@ -299,6 +305,25 @@ export default function CreatePostDialog({
       })
       return
     }
+    if (isScheduled && !scheduledDateTime) {
+      toast({
+        title: 'Informe data e hora do agendamento',
+        description: 'Selecione quando este post deverá ser publicado.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (isScheduled && scheduledDateTime) {
+      const scheduledMs = new Date(scheduledDateTime).getTime()
+      if (isNaN(scheduledMs) || scheduledMs <= Date.now()) {
+        toast({
+          title: 'Data de agendamento inválida',
+          description: 'A data e hora do agendamento devem ser futuras.',
+          variant: 'destructive',
+        })
+        return
+      }
+    }
     if (!canPublish()) {
       toast({
         title:
@@ -336,6 +361,7 @@ export default function CreatePostDialog({
         stream_title: streamTitle,
         stream_url: streamUrl,
         stream_platform: livePost ? 'Externo' : '',
+        scheduledAt: isScheduled && scheduledDateTime ? new Date(scheduledDateTime).toISOString() : null,
       })
       const createdPost = { ...post, expand: { ...post.expand, author: user } }
       onCreated?.(createdPost)
@@ -343,10 +369,12 @@ export default function CreatePostDialog({
       reset()
       onOpenChange(false)
       toast({
-        title: 'Publicação criada!',
-        description: isExclusive
-          ? 'Ela está visível apenas para assinantes.'
-          : isPaid
+        title: isScheduled ? 'Publicação agendada!' : 'Publicação criada!',
+        description: isScheduled
+          ? `Agendado para ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(scheduledDateTime))}. Visível apenas para você até a hora marcada.`
+          : isExclusive
+            ? 'Ela está visível apenas para assinantes.'
+            : isPaid
             ? `Post pago — desbloqueável por ${formatBRL(priceCentsComputed)}.`
             : 'Ela já está visível no feed.',
       })
@@ -786,6 +814,76 @@ export default function CreatePostDialog({
             />
           </div>
         )}
+
+        {/* Agendamento de Publicação */}
+        <div className="rounded-2xl border border-zinc-200 p-3 space-y-3 bg-zinc-50/50">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span
+                className={cn(
+                  'grid h-8 w-8 place-items-center rounded-xl transition',
+                  isScheduled ? 'bg-amber-500 text-white' : 'bg-zinc-200 text-zinc-600',
+                )}
+              >
+                <Calendar className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-xs font-bold text-zinc-900">Agendar publicação</p>
+                <p className="text-[11px] text-zinc-500">
+                  Defina a data e hora em que este post será liberado no feed.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !isScheduled
+                setIsScheduled(next)
+                if (next && !scheduledDateTime) {
+                  // Sugestão padrão: 1 hora à frente
+                  const defaultDate = new Date(Date.now() + 60 * 60 * 1000)
+                  const localIso = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000)
+                    .toISOString()
+                    .slice(0, 16)
+                  setScheduledDateTime(localIso)
+                }
+              }}
+              className={cn(
+                'grid h-6 w-11 items-center rounded-full px-0.5 transition',
+                isScheduled ? 'bg-amber-500' : 'bg-zinc-200',
+              )}
+            >
+              <span
+                className={cn(
+                  'h-5 w-5 rounded-full bg-white shadow transition',
+                  isScheduled && 'translate-x-5',
+                )}
+              />
+            </button>
+          </div>
+
+          {isScheduled && (
+            <div className="space-y-2 pt-1 border-t border-zinc-200/60">
+              <label className="text-[11px] font-bold text-zinc-700 flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 text-amber-600" />
+                Data e horário da publicação
+              </label>
+              <Input
+                type="datetime-local"
+                value={scheduledDateTime}
+                onChange={(e) => setScheduledDateTime(e.target.value)}
+                min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+                  .toISOString()
+                  .slice(0, 16)}
+                className="text-xs bg-white"
+              />
+              <p className="text-[10px] text-amber-700 font-medium">
+                🕒 Enquanto estiver agendado, o post ficará visível apenas para você com o selo{' '}
+                <span className="font-bold">🕒 Agendado</span>.
+              </p>
+            </div>
+          )}
+        </div>
 
         <div className="flex items-center justify-between border-t pt-4">
           <div className="flex gap-1">

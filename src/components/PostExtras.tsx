@@ -9,8 +9,10 @@ import {
   Pin,
   Repeat2,
   ShieldAlert,
+  SendHorizontal,
+  Clock,
 } from 'lucide-react'
-import { togglePinPost } from '@/services/posts'
+import { togglePinPost, publishScheduledPostNow, deletePost } from '@/services/posts'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -100,11 +102,15 @@ export function PostMenu({
   onBlocked,
   onReposted,
   onPinToggled,
+  onPostUpdated,
+  onPostDeleted,
 }: {
   post: Post
   onBlocked?: (userId: string) => void
   onReposted?: (repost: Post) => void
   onPinToggled?: (postId: string, pinned: boolean) => void
+  onPostUpdated?: (updated: Post) => void
+  onPostDeleted?: (postId: string) => void
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -161,6 +167,42 @@ export function PostMenu({
   }
   const author = post.expand?.author
   const isOwnPost = user?.id === author?.id
+  const isScheduledFuture =
+    Boolean(post.scheduled_at) && new Date(post.scheduled_at).getTime() > Date.now()
+
+  const handlePublishNow = async () => {
+    try {
+      const updated = await publishScheduledPostNow(post.id)
+      toast({
+        title: 'Post publicado agora!',
+        description: 'O agendamento foi cancelado e o conteúdo já está visível para todos no feed.',
+      })
+      onPostUpdated?.(updated)
+    } catch (err) {
+      toast({
+        title: 'Erro ao publicar agora',
+        description: err instanceof Error ? err.message : '',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handleDeletePost = async () => {
+    try {
+      await deletePost(post.id)
+      toast({
+        title: isScheduledFuture ? 'Post agendado cancelado' : 'Publicação removida',
+      })
+      onPostDeleted?.(post.id)
+    } catch (err) {
+      toast({
+        title: 'Erro ao remover publicação',
+        description: err instanceof Error ? err.message : '',
+        variant: 'destructive',
+      })
+    }
+  }
+
   const handleBlock = async () => {
     if (!author?.id) return
     setBlocking(true)
@@ -214,6 +256,26 @@ export function PostMenu({
             {isSaved ? 'Remover dos salvos' : 'Salvar post'}
           </DropdownMenuItem>
 
+          {isOwnPost && isScheduledFuture && (
+            <>
+              <DropdownMenuItem
+                className="cursor-pointer text-emerald-600 focus:text-emerald-600 font-semibold"
+                onSelect={handlePublishNow}
+              >
+                <SendHorizontal className="mr-2 h-4 w-4 text-emerald-600" />
+                Publicar agora
+              </DropdownMenuItem>
+
+              <DropdownMenuItem
+                className="cursor-pointer text-red-600 focus:text-red-600"
+                onSelect={handleDeletePost}
+              >
+                <Trash2 className="mr-2 h-4 w-4 text-red-600" />
+                Cancelar agendamento
+              </DropdownMenuItem>
+            </>
+          )}
+
           {isOwnPost && (
             <DropdownMenuItem
               className="cursor-pointer text-zinc-700"
@@ -235,6 +297,16 @@ export function PostMenu({
             >
               <Pin className="mr-2 h-4 w-4 text-amber-500" />
               {post.pinned ? 'Desafixar do perfil' : 'Fixar no topo do perfil'}
+            </DropdownMenuItem>
+          )}
+
+          {isOwnPost && !isScheduledFuture && (
+            <DropdownMenuItem
+              className="cursor-pointer text-red-600 focus:text-red-600"
+              onSelect={handleDeletePost}
+            >
+              <Trash2 className="mr-2 h-4 w-4 text-red-600" />
+              Excluir publicação
             </DropdownMenuItem>
           )}
 
