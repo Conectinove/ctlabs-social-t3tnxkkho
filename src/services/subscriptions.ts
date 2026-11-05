@@ -13,21 +13,69 @@ export const getSubscription = async (userId: string): Promise<Subscription | nu
   }
 }
 
+/** Retorna o número de assinantes de um criador específico (ou total global se omitido) */
+export const getCreatorSubscribersCount = async (creatorId?: string): Promise<number> => {
+  try {
+    const filter = creatorId
+      ? `active=true && (creator='${creatorId}' || user='${creatorId}')`
+      : 'active=true'
+    const res = await pb.collection('subscriptions').getList(1, 1, { filter })
+    return res.totalItems
+  } catch {
+    return 0
+  }
+}
+
+export const getSubscribersCount = getCreatorSubscribersCount
+
+/** Verifica se o usuário atual é assinante ativo de um determinado criador (ou premium global) */
+export const checkIsCreatorSubscriber = async (
+  userId?: string | null,
+  creatorId?: string | null,
+): Promise<boolean> => {
+  if (!userId) return false
+  // O próprio criador tem acesso aos seus conteúdos
+  if (creatorId && userId === creatorId) return true
+
+  try {
+    const sub = await pb
+      .collection('subscriptions')
+      .getFirstListItem<Subscription>(`user='${userId}' && active=true`)
+    if (!sub) return false
+    // Se a assinatura for global ou estiver associada ao criador
+    if (!sub.creator || !creatorId || sub.creator === creatorId) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
 /** Registra (ou reativa) a assinatura ilustrativa e marca o perfil como premium. */
-export const subscribe = async (userId: string, creatorId?: string) => {
+export const subscribe = async (
+  userId: string,
+  creatorId?: string,
+  planDetails?: { title?: string; priceCents?: number },
+) => {
   const existing = await getSubscription(userId)
+  const planName = planDetails?.title || PREMIUM_PLAN.name
+  const price = planDetails?.priceCents ?? PREMIUM_PLAN.priceCents
+
   if (existing) {
     await pb.collection('subscriptions').update<Subscription>(existing.id, {
       active: true,
-      plan: PREMIUM_PLAN.name,
-      price_cents: PREMIUM_PLAN.priceCents,
+      plan: planName,
+      price_cents: price,
+      ...(creatorId ? { creator: creatorId } : {}),
     })
   } else {
     await pb.collection('subscriptions').create<Subscription>({
       user: userId,
-      plan: PREMIUM_PLAN.name,
-      price_cents: PREMIUM_PLAN.priceCents,
+      plan: planName,
+      price_cents: price,
       active: true,
+      ...(creatorId ? { creator: creatorId } : {}),
     })
   }
   const updated = await pb.collection('users').update(userId, { is_premium: true })

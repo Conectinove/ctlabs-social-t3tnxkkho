@@ -87,6 +87,11 @@ export const updateProfile = async (data: {
   stream_title?: string
   is_live?: boolean
   stream_started?: string
+  subscription_title?: string
+  subscription_price_cents?: number
+  subscription_benefits?: string[]
+  subscription_cover?: File | null
+  creator_community?: string
 }) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
@@ -107,6 +112,15 @@ export const updateProfile = async (data: {
   if (data.stream_platform !== undefined) formData.append('stream_platform', data.stream_platform)
   if (data.stream_url !== undefined) formData.append('stream_url', data.stream_url)
   if (data.stream_title !== undefined) formData.append('stream_title', data.stream_title)
+  if (data.subscription_title !== undefined)
+    formData.append('subscription_title', data.subscription_title)
+  if (data.subscription_price_cents !== undefined)
+    formData.append('subscription_price_cents', String(data.subscription_price_cents))
+  if (data.subscription_benefits !== undefined)
+    formData.append('subscription_benefits', JSON.stringify(data.subscription_benefits))
+  if (data.subscription_cover) formData.append('subscription_cover', data.subscription_cover)
+  if (data.creator_community !== undefined)
+    formData.append('creator_community', data.creator_community)
   if (data.is_live !== undefined) formData.append('is_live', String(data.is_live))
   if (data.stream_started !== undefined) formData.append('stream_started', data.stream_started)
   if (data.password) {

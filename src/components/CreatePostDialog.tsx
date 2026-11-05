@@ -60,12 +60,14 @@ export default function CreatePostDialog({
   open,
   onOpenChange,
   onSuccess,
+  onCreated,
   communityId,
   groupId,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onSuccess?: () => void
+  onCreated?: (post: Post) => void
   communityId?: string
   groupId?: string
 }) {
@@ -335,7 +337,9 @@ export default function CreatePostDialog({
         stream_url: streamUrl,
         stream_platform: livePost ? 'Externo' : '',
       })
-      onCreated({ ...post, expand: { ...post.expand, author: user } })
+      const createdPost = { ...post, expand: { ...post.expand, author: user } }
+      onCreated?.(createdPost)
+      onSuccess?.()
       reset()
       onOpenChange(false)
       toast({

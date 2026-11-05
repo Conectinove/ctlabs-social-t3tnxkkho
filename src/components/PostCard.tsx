@@ -313,6 +313,15 @@ export default function PostCard({
               </span>
             )}
 
+            {post.pinned && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 border border-amber-200"
+                title="Publicação fixada no topo"
+              >
+                Fixado 📌
+              </span>
+            )}
+
             <span className="text-zinc-400 text-xs">·</span>
             <span className="text-xs font-medium text-zinc-500">{timeAgo(post.created)}</span>
           </div>
@@ -353,6 +362,9 @@ export default function PostCard({
             }}
             onBlocked={() => {
               onMetricsChange?.(post.id, { is_hidden_by_block: true } as any)
+            }}
+            onPinToggled={(pId, isPinned) => {
+              onMetricsChange?.(pId, { pinned: isPinned })
             }}
           />
         </div>

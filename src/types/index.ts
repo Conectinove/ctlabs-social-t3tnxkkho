@@ -20,8 +20,16 @@ export interface User {
   email_notifications?: boolean
   show_online_status?: boolean
   private_profile?: boolean
+  subscription_title?: string
+  subscription_price_cents?: number
+  subscription_benefits?: string[] | string
+  subscription_cover?: string
+  creator_community?: string
   created?: string
   updated?: string
+  expand?: {
+    creator_community?: Community
+  }
 }
 
 export interface Community {
@@ -78,6 +86,7 @@ export interface Post {
   group?: string
   audio?: string
   is_live_post?: boolean
+  pinned?: boolean
   stream_title?: string
   stream_url?: string
   stream_platform?: string
@@ -111,8 +120,13 @@ export interface Subscription {
   plan: string
   price_cents?: number
   active?: boolean
+  creator?: string
   created?: string
   updated?: string
+  expand?: {
+    user?: User
+    creator?: User
+  }
 }
 
 export interface Like {

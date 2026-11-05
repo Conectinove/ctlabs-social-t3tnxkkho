@@ -12,7 +12,7 @@ export const getPosts = async (options?: {
   const result = await pb
     .collection('posts')
     .getList<Post>(options?.page || 1, options?.perPage || 30, {
-      sort: options?.sort || '-created',
+      sort: options?.sort || '-pinned,-created',
       filter: options?.filter || '',
       expand: 'author,community,repost_of,repost_of.author,repost_of.community',
     })
@@ -165,6 +165,28 @@ export const createPost = async (data: CreatePostData) => {
   }
 
   return created
+}
+
+/** Fixa ou desafixa um post no perfil do autor */
+export const togglePinPost = async (postId: string, pinned: boolean) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  // Se estiver fixando, primeiro desafixa qualquer outro post do mesmo autor
+  if (pinned) {
+    try {
+      const existingPinned = await pb.collection('posts').getFullList<Post>({
+        filter: `author='${currentUserId}' && pinned=true && id!='${postId}'`,
+      })
+      for (const p of existingPinned) {
+        await pb.collection('posts').update(p.id, { pinned: false })
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return await pb.collection('posts').update<Post>(postId, { pinned })
 }
 
 export const toggleLike = async (postId: string) => {

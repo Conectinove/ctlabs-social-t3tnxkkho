@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T20:59:44.304Z",
+  "generatedAt": "2026-11-05T21:19:44.600Z",
   "collections": [
     {
       "name": "users",
@@ -116,6 +116,37 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "subscription_title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "subscription_price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "subscription_benefits",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "subscription_cover",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "creator_community",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "communities"
         }
       ],
       "indexes": [
@@ -420,12 +451,19 @@
           "required": false,
           "system": false,
           "collectionRef": "groups"
+        },
+        {
+          "name": "pinned",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
         "CREATE INDEX idx_posts_author ON posts (author)",
         "CREATE INDEX idx_posts_community ON posts (community)",
-        "CREATE INDEX idx_posts_group ON posts (group)"
+        "CREATE INDEX idx_posts_group ON posts (group)",
+        "CREATE INDEX idx_posts_author_pinned ON posts (author, pinned)"
       ]
     },
     {
@@ -767,6 +805,13 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_subscriptions_user ON subscriptions (user)"]

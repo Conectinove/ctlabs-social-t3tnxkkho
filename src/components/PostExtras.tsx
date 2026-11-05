@@ -6,9 +6,11 @@ import {
   Flag,
   HandCoins,
   MoreVertical,
+  Pin,
   Repeat2,
   ShieldAlert,
 } from 'lucide-react'
+import { togglePinPost } from '@/services/posts'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -97,10 +99,12 @@ export function PostMenu({
   post,
   onBlocked,
   onReposted,
+  onPinToggled,
 }: {
   post: Post
   onBlocked?: (userId: string) => void
   onReposted?: (repost: Post) => void
+  onPinToggled?: (postId: string, pinned: boolean) => void
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -209,6 +213,30 @@ export function PostMenu({
             <Bookmark className="mr-2 h-4 w-4 text-[#4d0cff]" />
             {isSaved ? 'Remover dos salvos' : 'Salvar post'}
           </DropdownMenuItem>
+
+          {isOwnPost && (
+            <DropdownMenuItem
+              className="cursor-pointer text-zinc-700"
+              onSelect={async () => {
+                try {
+                  const nextPinned = !post.pinned
+                  await togglePinPost(post.id, nextPinned)
+                  toast({
+                    title: nextPinned ? 'Post fixado no topo' : 'Post desafixado',
+                    description: nextPinned
+                      ? 'Esta publicação agora aparece em destaque no topo do seu feed de perfil.'
+                      : 'A publicação não está mais fixada no topo.',
+                  })
+                  onPinToggled?.(post.id, nextPinned)
+                } catch {
+                  toast({ title: 'Não foi possível alterar fixação', variant: 'destructive' })
+                }
+              }}
+            >
+              <Pin className="mr-2 h-4 w-4 text-amber-500" />
+              {post.pinned ? 'Desafixar do perfil' : 'Fixar no topo do perfil'}
+            </DropdownMenuItem>
+          )}
 
           <DropdownMenuItem className="cursor-pointer text-zinc-700" onSelect={handleHide}>
             <EyeOff className="mr-2 h-4 w-4 text-zinc-500" />
