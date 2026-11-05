@@ -353,8 +353,9 @@ export default function GroupsPage() {
 
     setSending(true)
     const voiceText = `Mensagem de voz (${Math.floor(durationSec / 60)}:${String(durationSec % 60).padStart(2, '0')}) 🎙️`
+    const isVipChannel = channelTab === 'vip_chat'
     try {
-      const msg = await sendGroupMessage(selectedGroup.id, voiceText, audioBlob)
+      const msg = await sendGroupMessage(selectedGroup.id, voiceText, isVipChannel, audioBlob)
       setMessages((prev) => {
         if (prev.some((m) => m.id === msg.id)) return prev
         return [...prev, msg]
