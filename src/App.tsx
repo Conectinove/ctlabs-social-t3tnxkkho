@@ -14,6 +14,10 @@ import CommunitiesPage from '@/pages/CommunitiesPage'
 import CommunityPage from '@/pages/CommunityPage'
 import ProfilePage from '@/pages/ProfilePage'
 import PostPage from '@/pages/PostPage'
+import MarketplacePage from '@/pages/MarketplacePage'
+import ProductDetailPage from '@/pages/ProductDetailPage'
+import SellProductPage from '@/pages/SellProductPage'
+import LivePage from '@/pages/LivePage'
 import NotFound from '@/pages/NotFound'
 import Layout from '@/components/Layout'
 
@@ -36,6 +40,10 @@ const App = () => (
               <Route path="/comunidade/:slug" element={<CommunityPage />} />
               <Route path="/perfil/:id" element={<ProfilePage />} />
               <Route path="/post/:id" element={<PostPage />} />
+              <Route path="/live/:id" element={<LivePage />} />
+              <Route path="/marketplace" element={<MarketplacePage />} />
+              <Route path="/marketplace/vender" element={<SellProductPage />} />
+              <Route path="/marketplace/:id" element={<ProductDetailPage />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

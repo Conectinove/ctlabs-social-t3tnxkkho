@@ -82,6 +82,11 @@ export const updateProfile = async (data: {
   email_notifications?: boolean
   show_online_status?: boolean
   private_profile?: boolean
+  stream_platform?: string
+  stream_url?: string
+  stream_title?: string
+  is_live?: boolean
+  stream_started?: string
 }) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
@@ -99,6 +104,11 @@ export const updateProfile = async (data: {
     formData.append('show_online_status', String(data.show_online_status))
   if (data.private_profile !== undefined)
     formData.append('private_profile', String(data.private_profile))
+  if (data.stream_platform !== undefined) formData.append('stream_platform', data.stream_platform)
+  if (data.stream_url !== undefined) formData.append('stream_url', data.stream_url)
+  if (data.stream_title !== undefined) formData.append('stream_title', data.stream_title)
+  if (data.is_live !== undefined) formData.append('is_live', String(data.is_live))
+  if (data.stream_started !== undefined) formData.append('stream_started', data.stream_started)
   if (data.password) {
     if (!data.oldPassword) throw new Error('Informe sua senha atual')
     formData.append('oldPassword', data.oldPassword)

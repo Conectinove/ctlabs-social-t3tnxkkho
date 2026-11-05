@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T17:04:43.726Z",
+  "generatedAt": "2026-11-05T17:22:10.571Z",
   "collections": [
     {
       "name": "users",
@@ -103,6 +103,13 @@
           "type": "bool",
           "required": false,
           "system": false
+        },
+        {
+          "name": "stream_platform",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["twitch", "kick", "youtube"]
         }
       ],
       "indexes": [
@@ -236,7 +243,7 @@
         "list": "",
         "view": "",
         "create": "@request.auth.id != '' && author = @request.auth.id",
-        "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.video:changed = false && @request.body.gif_url:changed = false && @request.body.poll_question:changed = false && @request.body.poll_options:changed = false && @request.body.is_exclusive:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false))",
+        "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.video:changed = false && @request.body.gif_url:changed = false && @request.body.poll_question:changed = false && @request.body.poll_options:changed = false && @request.body.is_exclusive:changed = false && @request.body.is_paid:changed = false && @request.body.price_cents:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false))",
         "delete": "@request.auth.id != '' && author = @request.auth.id"
       },
       "fields": [
@@ -349,6 +356,18 @@
         {
           "name": "is_exclusive",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_paid",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
           "required": false,
           "system": false
         }
@@ -680,6 +699,178 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_subscriptions_user ON subscriptions (user)"]
+    },
+    {
+      "name": "products",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && seller = @request.auth.id",
+        "update": "@request.auth.id != '' && seller = @request.auth.id",
+        "delete": "@request.auth.id != '' && seller = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "seller",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "community",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "communities"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_products_seller ON products (seller)"]
+    },
+    {
+      "name": "orders",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (buyer = @request.auth.id || seller = @request.auth.id)",
+        "view": "@request.auth.id != '' && (buyer = @request.auth.id || seller = @request.auth.id)",
+        "create": "@request.auth.id != '' && buyer = @request.auth.id",
+        "update": "",
+        "delete": ""
+      },
+      "fields": [
+        {
+          "name": "buyer",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "product",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "products"
+        },
+        {
+          "name": "seller",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_orders_buyer ON orders (buyer)"]
+    },
+    {
+      "name": "post_purchases",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && buyer = @request.auth.id",
+        "view": "@request.auth.id != '' && buyer = @request.auth.id",
+        "create": "@request.auth.id != '' && buyer = @request.auth.id",
+        "update": "",
+        "delete": "@request.auth.id != '' && buyer = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "buyer",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_post_purchases_post_buyer ON post_purchases (post, buyer)",
+        "CREATE INDEX idx_post_purchases_buyer ON post_purchases (buyer)"
+      ]
     }
   ]
 }

@@ -4,6 +4,9 @@ import { useNavigate } from 'react-router-dom'
 import { Community, User } from '@/types'
 import { getCommunities } from '@/services/communities'
 import { getUsers, toggleFollow } from '@/services/users'
+import { getLiveUsers } from '@/services/lives'
+import { liveElapsed } from '@/pages/LivePage'
+import { STREAM_PLATFORMS } from '@/lib/streaming'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
@@ -24,7 +27,7 @@ export default function RightRail() {
 
   useEffect(() => {
     Promise.all([
-      getUsers({ filter: 'is_live=true', limit: 3 }),
+      getLiveUsers(),
       getUsers({ filter: user ? `id!='${user.id}' && is_live=false` : 'is_live=false', limit: 3 }),
       getCommunities(3),
     ])
@@ -72,28 +75,41 @@ export default function RightRail() {
             Ao Vivo Agora
           </h2>
           <div className="space-y-4">
-            {liveUsers.map((person, index) => (
+            {liveUsers.map((person) => (
               <button
                 key={person.id}
-                onClick={() => navigate(`/perfil/${person.id}`)}
+                onClick={() => navigate(`/live/${person.id}`)}
                 className="flex w-full items-center gap-3 text-left"
               >
                 <ProfileAvatar user={person} size="sm" live />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-bold">{person.name}</span>
                   <span className="block truncate text-[11px] text-zinc-500">
-                    @{person.username}
+                    @{person.username} ·{' '}
+                    {STREAM_PLATFORMS.find((p) => p.id === person.stream_platform)?.label ||
+                      'canal'}
                   </span>
                 </span>
                 <span className="whitespace-nowrap text-[10px] text-zinc-500">
-                  {index === 0 ? 'há 3 horas' : index === 1 ? 'há 2 horas' : 'há 22 min'}
+                  {liveElapsed(person.stream_started)}
                 </span>
               </button>
             ))}
             {!liveUsers.length && (
-              <p className="text-xs text-zinc-400">Nenhuma transmissão no momento.</p>
+              <p className="text-xs text-zinc-400">
+                Nenhuma transmissão no momento — marque “estou ao vivo” nas configurações.
+              </p>
             )}
           </div>
+          {liveUsers.length > 0 && (
+            <button
+              onClick={() => liveUsers[0] && navigate(`/live/${liveUsers[0].id}`)}
+              className="mt-3 flex w-full items-center gap-2 rounded-full border border-zinc-200 py-2 text-xs font-bold text-[#ff2449] transition hover:bg-red-50"
+            >
+              <Radio className="h-3.5 w-3.5" />
+              Abrir live
+            </button>
+          )}
         </section>
 
         <section className={railCard}>

@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Camera, Loader2, LockKeyhole, LogOut, Save, Settings } from 'lucide-react'
+import { Camera, Loader2, LockKeyhole, LogOut, Radio, Save, Settings } from 'lucide-react'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import SubscriptionSection from '@/components/SubscriptionSection'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
@@ -11,6 +18,7 @@ import { Switch } from '@/components/ui/switch'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
+import { STREAM_PLATFORMS } from '@/lib/streaming'
 import { updateProfile } from '@/services/users'
 import { avatarUrl, bannerUrl } from '@/lib/media'
 
@@ -28,6 +36,10 @@ export default function SettingsPage() {
   const [emailNotifications, setEmailNotifications] = useState(true)
   const [online, setOnline] = useState(true)
   const [privateProfile, setPrivateProfile] = useState(false)
+  const [streamPlatform, setStreamPlatform] = useState('')
+  const [streamUrl, setStreamUrl] = useState('')
+  const [streamTitle, setStreamTitle] = useState('')
+  const [isLive, setIsLive] = useState(false)
   const [loading, setLoading] = useState(false)
   const avatarRef = useRef<HTMLInputElement>(null)
   const bannerRef = useRef<HTMLInputElement>(null)
@@ -40,6 +52,10 @@ export default function SettingsPage() {
       setEmailNotifications(user.email_notifications ?? true)
       setOnline(user.show_online_status ?? true)
       setPrivateProfile(user.private_profile ?? false)
+      setStreamPlatform(user.stream_platform || '')
+      setStreamUrl(user.stream_url || '')
+      setStreamTitle(user.stream_title || '')
+      setIsLive(user.is_live ?? false)
     }
   }, [user])
   if (!user)
@@ -74,6 +90,12 @@ export default function SettingsPage() {
         email_notifications: emailNotifications,
         show_online_status: online,
         private_profile: privateProfile,
+        stream_platform: isLive ? streamPlatform : streamPlatform || user.stream_platform || '',
+        stream_url: streamUrl,
+        stream_title: streamTitle,
+        is_live: isLive,
+        stream_started:
+          isLive && !user.is_live ? new Date().toISOString() : isLive ? user.stream_started : '',
       })
       await refreshUser()
       setOldPassword('')
@@ -185,6 +207,59 @@ export default function SettingsPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </div>
+          </div>
+        </section>
+        <section className="border-b p-6">
+          <h2 className="flex items-center gap-2 text-base font-black">
+            <Radio className="h-4 w-4 text-[#ff2449]" />
+            Transmissão ao vivo
+          </h2>
+          <p className="mt-1 text-xs text-zinc-500">
+            Configure o canal onde você transmite. Quando marcar “estou ao vivo”, você aparece na
+            lateral “Ao Vivo Agora”.
+          </p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Plataforma</Label>
+              <Select value={streamPlatform} onValueChange={setStreamPlatform}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Escolher plataforma" />
+                </SelectTrigger>
+                <SelectContent>
+                  {STREAM_PLATFORMS.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Canal / URL da live</Label>
+              <Input
+                value={streamUrl}
+                onChange={(e) => setStreamUrl(e.target.value)}
+                placeholder="ex.: twitch.tv/seucanal"
+              />
+            </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label>Título da live</Label>
+              <Input
+                value={streamTitle}
+                onChange={(e) => setStreamTitle(e.target.value)}
+                placeholder="ex.: Gameplay + conversa"
+                maxLength={120}
+              />
+            </div>
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 p-4">
+            <div>
+              <p className="text-sm font-bold">Estou ao vivo agora</p>
+              <p className="text-xs text-zinc-500">
+                Aparece na lateral “Ao Vivo Agora” até você desmarcar.
+              </p>
+            </div>
+            <Switch checked={isLive} onCheckedChange={setIsLive} />
           </div>
         </section>
         <SubscriptionSection />

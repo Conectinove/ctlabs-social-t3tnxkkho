@@ -3,6 +3,7 @@ import { ImagePlus, Loader2, Radio, Sparkles, UsersRound, Video } from 'lucide-r
 import { cn } from '@/lib/utils'
 import { Post } from '@/types'
 import { getPosts, withPollData } from '@/services/posts'
+import { getRecommendedPosts } from '@/services/recommendationPosts'
 import { getFollowingIds } from '@/services/users'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
@@ -32,7 +33,7 @@ const Index = () => {
     setLoading(true)
     try {
       const [items, following] = await Promise.all([
-        getPosts(),
+        getRecommendedPosts(),
         user ? getFollowingIds(user.id) : Promise.resolve([]),
       ])
       const pollMap = await withPollData(items, user?.id)

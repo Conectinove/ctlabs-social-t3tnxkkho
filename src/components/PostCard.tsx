@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   Bookmark,
+  CheckCircle2,
   Crown,
   ExternalLink,
   Heart,
@@ -9,13 +10,26 @@ import {
   MessageCircle,
   MoreVertical,
   Radio,
+  Loader2,
   Share2,
+  ShieldCheck,
+  ShoppingBag,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Post } from '@/types'
 import { avatarUrl, postImageUrl, postVideoUrl, timeAgo } from '@/lib/media'
 import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, sharePost, toggleLike } from '@/services/posts'
+import { hasPurchasedPost, purchasePost } from '@/services/recommendationPosts'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { checkIsFollowing, toggleFollow } from '@/services/users'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
@@ -42,15 +56,22 @@ export default function PostCard({
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [translated, setTranslated] = useState(false)
+  const [purchased, setPurchased] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [checkoutStep, setCheckoutStep] = useState<'resumo' | 'confirmar' | 'concluido'>('resumo')
+  const [card, setCard] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const image = postImageUrl(post)
 
   const isOwnPost = user?.id === author?.id
   const isExclusive = Boolean(post.is_exclusive) && !isOwnPost && !user?.is_premium
+  const isPaidPost = Boolean(post.is_paid) && !isOwnPost && !purchased
 
   useEffect(() => {
     if (!user) return
     checkIsLiked(post.id).then(setLiked)
     if (author && author.id !== user.id) checkIsFollowing(author.id).then(setFollowing)
+    if (post.is_paid) hasPurchasedPost(post.id).then(setPurchased)
   }, [post.id, author?.id, user?.id])
 
   const requireAuth = () => {
@@ -95,6 +116,33 @@ export default function PostCard({
   const share = async () => {
     if (!requireAuth()) return
     setShareOpen(true)
+  }
+
+  const openUnlock = () => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    setCheckoutStep('resumo')
+    setCard('')
+    setCheckoutOpen(true)
+  }
+
+  const confirmUnlock = async () => {
+    setSubmitting(true)
+    try {
+      await purchasePost(post.id, post.price_cents || 0)
+      setPurchased(true)
+      setCheckoutStep('concluido')
+    } catch {
+      toast({
+        title: 'Não foi possível concluir o desbloqueio',
+        description: 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -163,6 +211,12 @@ export default function PostCard({
             {isExclusive ? 'Exclusivo · Assinantes' : 'Exclusivo'}
           </span>
         )}
+        {post.is_paid && !post.is_exclusive && (
+          <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#4d0cff]">
+            <ShoppingBag className="h-3 w-3" />
+            {isPaidPost ? `Post pago · ${formatBRL(post.price_cents || 0)}` : 'Adquirido'}
+          </span>
+        )}
         {isExclusive ? (
           <div className="relative mt-1 overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/60 p-5">
             <div className="pointer-events-none absolute inset-0 select-none backdrop-blur-[6px]">
@@ -184,6 +238,37 @@ export default function PostCard({
                 className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
               >
                 Assinar {formatBRL(PREMIUM_PLAN.priceCents)}/mês
+              </button>
+            </div>
+          </div>
+        ) : isPaidPost && post.price_cents ? (
+          <div className="relative mt-1 overflow-hidden rounded-2xl border border-[#4d0cff]/30 bg-violet-50/70 p-5">
+            <div className="pointer-events-none absolute inset-0 select-none blur-[7px]">
+              <p className="whitespace-pre-wrap px-3 text-[15px] leading-6 text-zinc-600">
+                {post.content?.slice(0, 180) || 'Conteúdo pago.'}
+              </p>
+              {image && (
+                <img
+                  src={image}
+                  alt=""
+                  className="mx-auto mt-2 h-24 w-40 rounded-xl object-cover opacity-90"
+                />
+              )}
+            </div>
+            <div className="relative flex flex-col items-center gap-3 py-4 text-center">
+              <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#4d0cff] text-white">
+                <Lock className="h-5 w-5" />
+              </span>
+              <p className="text-sm font-black text-zinc-800">Post pago</p>
+              <p className="max-w-xs text-xs leading-5 text-zinc-500">
+                Conteúdo publicado por @{author?.username || 'criador'} por{' '}
+                {formatBRL(post.price_cents)}.
+              </p>
+              <button
+                onClick={openUnlock}
+                className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
+              >
+                Desbloquear por {formatBRL(post.price_cents)}
               </button>
             </div>
           </div>
@@ -312,6 +397,85 @@ export default function PostCard({
         onOpenChange={setShareOpen}
         onShared={(count) => onMetricsChange?.(post.id, { shares_count: count })}
       />
+      <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black">
+              <ShoppingBag className="h-4 w-4 text-[#4d0cff]" />
+              {checkoutStep === 'concluido' ? 'Post desbloqueado' : 'Desbloquear post'}
+            </DialogTitle>
+            <DialogDescription>
+              Simulação — nenhuma cobrança real é processada nesta versão.
+            </DialogDescription>
+          </DialogHeader>
+          {checkoutStep === 'resumo' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between rounded-2xl border border-zinc-200 p-3 text-sm">
+                <span className="font-bold text-zinc-600">Post de @{author?.username}</span>
+                <span className="font-black text-[#4d0cff]">
+                  {formatBRL(post.price_cents || 0)}
+                </span>
+              </div>
+              <Button
+                onClick={() => setCheckoutStep('confirmar')}
+                className="w-full rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
+              >
+                Continuar
+              </Button>
+            </div>
+          )}
+          {checkoutStep === 'confirmar' && (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-zinc-600">
+                  Número do cartão (apenas demonstração)
+                </label>
+                <Input
+                  value={card}
+                  onChange={(e) => setCard(e.target.value.replace(/[^\d ]/g, '').slice(0, 19))}
+                  placeholder="0000 0000 0000 0000"
+                  inputMode="numeric"
+                />
+              </div>
+              <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                Desbloqueio simulado — nenhum pagamento real é feito.
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => setCheckoutStep('resumo')}
+                  className="flex-1 rounded-full font-bold"
+                >
+                  Voltar
+                </Button>
+                <Button
+                  onClick={confirmUnlock}
+                  disabled={submitting || card.replace(/\D/g, '').length < 12}
+                  className="flex-1 rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
+                >
+                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar'}
+                </Button>
+              </div>
+            </div>
+          )}
+          {checkoutStep === 'concluido' && (
+            <div className="space-y-4 text-center">
+              <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
+              <p className="text-sm font-black">Post desbloqueado!</p>
+              <p className="text-xs leading-5 text-zinc-500">
+                Compra simulada registrada — agora você pode ler o conteúdo completo.
+              </p>
+              <Button
+                onClick={() => setCheckoutOpen(false)}
+                className="w-full rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
+              >
+                Ler o post
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </article>
   )
 }

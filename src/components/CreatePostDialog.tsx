@@ -8,6 +8,7 @@ import {
   Radio,
   Send,
   Smile,
+  ShoppingBag,
   Video,
   X,
 } from 'lucide-react'
@@ -25,6 +26,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { createPost } from '@/services/posts'
+import { formatBRL } from '@/lib/monetization'
 import { Post, PostType } from '@/types'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { cn } from '@/lib/utils'
@@ -63,6 +65,8 @@ export default function CreatePostDialog({
   const [pollQuestion, setPollQuestion] = useState('')
   const [pollOptions, setPollOptions] = useState(['', ''])
   const [isExclusive, setIsExclusive] = useState(false)
+  const [isPaid, setIsPaid] = useState(false)
+  const [price, setPrice] = useState('')
   const [livePost, setLivePost] = useState(false)
   const [streamTitle, setStreamTitle] = useState('')
   const [streamUrl, setStreamUrl] = useState('')
@@ -88,6 +92,8 @@ export default function CreatePostDialog({
     setPollQuestion('')
     setPollOptions(['', ''])
     setIsExclusive(false)
+    setIsPaid(false)
+    setPrice('')
     setLivePost(false)
     setStreamTitle('')
     setStreamUrl('')
@@ -146,6 +152,13 @@ export default function CreatePostDialog({
       openAuth('login')
       return
     }
+    if (isPaid && !parseFloat(price.replace(',', '.'))) {
+      toast({
+        title: 'Informe o preço do post pago',
+        variant: 'destructive',
+      })
+      return
+    }
     if (!canPublish()) {
       toast({
         title:
@@ -157,6 +170,9 @@ export default function CreatePostDialog({
     }
     setLoading(true)
     try {
+      const priceCentsComputed = isPaid
+        ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0
+        : 0
       const post = await createPost({
         content: content.trim(),
         image,
@@ -165,6 +181,8 @@ export default function CreatePostDialog({
         pollQuestion: type === 'poll' ? pollQuestion.trim() : '',
         pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
         isExclusive,
+        isPaid,
+        priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
         community: communityId,
         is_live_post: livePost,
         stream_title: streamTitle,
@@ -178,7 +196,9 @@ export default function CreatePostDialog({
         title: 'Publicação criada!',
         description: isExclusive
           ? 'Ela está visível apenas para assinantes.'
-          : 'Ela já está visível no feed.',
+          : isPaid
+            ? `Post pago — desbloqueável por ${formatBRL(priceCentsComputed)}.`
+            : 'Ela já está visível no feed.',
       })
     } catch (error) {
       toast({
@@ -354,7 +374,10 @@ export default function CreatePostDialog({
 
         <button
           type="button"
-          onClick={() => setIsExclusive(!isExclusive)}
+          onClick={() => {
+            setIsExclusive(!isExclusive)
+            if (!isExclusive) setIsPaid(false)
+          }}
           className={cn(
             'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
             isExclusive
@@ -390,6 +413,64 @@ export default function CreatePostDialog({
             />
           </span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setIsPaid(!isPaid)
+            if (!isPaid) setIsExclusive(false)
+          }}
+          className={cn(
+            'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
+            isPaid ? 'border-[#4d0cff] bg-violet-50' : 'border-zinc-200 hover:border-[#4d0cff]/40',
+          )}
+        >
+          <span
+            className={cn(
+              'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
+              isPaid ? 'bg-[#4d0cff] text-white' : 'bg-zinc-100 text-zinc-500',
+            )}
+          >
+            <ShoppingBag className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-black">Post pago</span>
+            <span className="block text-xs text-zinc-500">
+              Venda este conteúdo avulso — quem comprar desbloqueia o post.
+            </span>
+          </span>
+          <span
+            className={cn(
+              'grid h-6 w-11 items-center rounded-full px-0.5 transition',
+              isPaid ? 'bg-[#4d0cff]' : 'bg-zinc-200',
+            )}
+          >
+            <span
+              className={cn(
+                'h-5 w-5 rounded-full bg-white shadow transition',
+                isPaid && 'translate-x-5',
+              )}
+            />
+          </span>
+        </button>
+
+        {isPaid && (
+          <div className="space-y-2 rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
+            <p className="flex items-center gap-2 text-sm font-bold text-[#4d0cff]">
+              <ShoppingBag className="h-4 w-4" />
+              Preço do post pago
+            </p>
+            <Input
+              value={price}
+              onChange={(e) => setPrice(e.target.value.replace(/[^\d,.]/g, ''))}
+              placeholder="19,90"
+              inputMode="decimal"
+            />
+            <p className="text-[11px] text-zinc-500">
+              Valor em reais que o leitor pagará (simulado) para desbloquear este conteúdo.
+            </p>
+          </div>
+        )}
 
         {livePost && (
           <div className="space-y-3 rounded-2xl border border-red-100 bg-red-50/60 p-4">

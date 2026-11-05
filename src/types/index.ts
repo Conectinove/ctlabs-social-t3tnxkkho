@@ -10,6 +10,7 @@ export interface User {
   stream_title?: string
   stream_url?: string
   stream_started?: string
+  stream_platform?: 'twitch' | 'kick' | 'youtube' | ''
   verified?: boolean
   is_premium?: boolean
   email_notifications?: boolean
@@ -61,6 +62,8 @@ export interface Post {
   poll_question?: string
   poll_options?: string[]
   is_exclusive?: boolean
+  is_paid?: boolean
+  price_cents?: number
   is_live_post?: boolean
   stream_title?: string
   stream_url?: string
@@ -140,6 +143,46 @@ export interface Message {
     sender?: User
     recipient?: User
   }
+}
+
+export interface Product {
+  id: string
+  seller: string
+  title: string
+  description?: string
+  price_cents: number
+  image?: string
+  community?: string
+  created?: string
+  updated?: string
+  expand?: {
+    seller?: User
+    community?: Community
+  }
+}
+
+export interface Order {
+  id: string
+  buyer: string
+  product: string
+  seller: string
+  price_cents?: number
+  created?: string
+  updated?: string
+  expand?: {
+    product?: Product
+    buyer?: User
+    seller?: User
+  }
+}
+
+export interface PostPurchase {
+  id: string
+  post: string
+  buyer: string
+  price_cents?: number
+  created?: string
+  updated?: string
 }
 
 export interface NotificationItem {

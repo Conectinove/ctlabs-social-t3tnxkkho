@@ -26,6 +26,8 @@ export interface CreatePostData {
   pollQuestion?: string
   pollOptions?: string[]
   isExclusive?: boolean
+  isPaid?: boolean
+  priceCents?: number
   community?: string
   is_live_post?: boolean
   stream_title?: string
@@ -53,6 +55,8 @@ export const createPost = async (data: CreatePostData) => {
     formData.append('poll_options', JSON.stringify(data.pollOptions))
   }
   if (data.isExclusive) formData.append('is_exclusive', 'true')
+  if (data.isPaid) formData.append('is_paid', 'true')
+  if (data.isPaid && data.priceCents) formData.append('price_cents', String(data.priceCents))
 
   return await pb.collection('posts').create<Post>(formData, {
     expand: 'author,community',

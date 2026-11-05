@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Settings,
+  ShoppingBag,
   UsersRound,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ const navigation = [
   { label: 'Conversas', icon: MessageSquare, href: '/conversas' },
   { label: 'Configurações', icon: Settings, href: '/configuracoes' },
   { label: 'Comunidade', icon: UsersRound, href: '/comunidades' },
+  { label: 'Marketplace', icon: ShoppingBag, href: '/marketplace' },
 ]
 
 export default function AppSidebar() {
