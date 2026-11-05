@@ -16,6 +16,13 @@ import {
   Share2,
   Trophy,
   HandCoins,
+  Ticket,
+  CreditCard,
+  ShoppingBag,
+  Layers,
+  Gift,
+  CheckCircle2,
+  Lock,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import { getCreatorRevenueSummary, CreatorRevenueSummary } from '@/services/creator'
@@ -26,7 +33,6 @@ import ProfileAvatar from '@/components/ProfileAvatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { CheckCircle2, Lock } from 'lucide-react'
 
 interface CreatorDashboardProps {
   userId: string
@@ -92,13 +98,14 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <p className="text-xs font-black uppercase tracking-wider text-violet-200">
-              Receita Total Acumulada (Simulada)
+              Receita Consolidada do Criador (Simulada)
             </p>
             <h2 className="mt-1 text-3xl sm:text-4xl font-black tracking-tight">
               {formatBRL(summary.totalRevenueCents)}
             </h2>
             <p className="mt-1.5 text-xs text-violet-200/90">
-              Somatório de gorjetas, desbloqueios de posts pagos e pacotes do seu catálogo.
+              Consolidação de assinaturas ativas, posts pagos, pacotes, gorjetas e ingressos de
+              eventos.
             </p>
           </div>
           <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-2 shrink-0">
@@ -108,6 +115,79 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
             <span className="text-[11px] text-violet-200">
               {summary.transactions.length} transações registradas
             </span>
+          </div>
+        </div>
+
+        {/* 5 Cards de Desdobramento por Fonte com aviso de simulação */}
+        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          {/* Assinaturas */}
+          <div className="rounded-2xl bg-white/10 backdrop-blur-xs p-3 border border-white/15">
+            <div className="flex items-center justify-between text-violet-200 text-xs">
+              <span className="font-bold">Assinaturas</span>
+              <CreditCard className="h-3.5 w-3.5" />
+            </div>
+            <p className="text-base font-black text-white mt-1">
+              {formatBRL(summary.subscriptionsCents || 0)}
+            </p>
+            <p className="text-[10px] text-violet-200/80 mt-0.5">
+              {summary.activeSubscribersCount || 0} assinantes
+            </p>
+          </div>
+
+          {/* Posts Pagos */}
+          <div className="rounded-2xl bg-white/10 backdrop-blur-xs p-3 border border-white/15">
+            <div className="flex items-center justify-between text-violet-200 text-xs">
+              <span className="font-bold">Posts Pagos</span>
+              <ShoppingBag className="h-3.5 w-3.5" />
+            </div>
+            <p className="text-base font-black text-white mt-1">
+              {formatBRL(summary.paidPostsCents || 0)}
+            </p>
+            <p className="text-[10px] text-violet-200/80 mt-0.5">
+              {summary.paidPostsSoldCount || 0} compras
+            </p>
+          </div>
+
+          {/* Pacotes */}
+          <div className="rounded-2xl bg-white/10 backdrop-blur-xs p-3 border border-white/15">
+            <div className="flex items-center justify-between text-violet-200 text-xs">
+              <span className="font-bold">Pacotes</span>
+              <Layers className="h-3.5 w-3.5" />
+            </div>
+            <p className="text-base font-black text-white mt-1">
+              {formatBRL(summary.bundlesCents || 0)}
+            </p>
+            <p className="text-[10px] text-violet-200/80 mt-0.5">
+              {summary.bundlesSoldCount || 0} vendidos
+            </p>
+          </div>
+
+          {/* Gorjetas */}
+          <div className="rounded-2xl bg-white/10 backdrop-blur-xs p-3 border border-white/15">
+            <div className="flex items-center justify-between text-violet-200 text-xs">
+              <span className="font-bold">Gorjetas</span>
+              <Gift className="h-3.5 w-3.5" />
+            </div>
+            <p className="text-base font-black text-white mt-1">
+              {formatBRL(summary.tipsCents || 0)}
+            </p>
+            <p className="text-[10px] text-violet-200/80 mt-0.5">
+              {summary.tipsCount || 0} recebidas
+            </p>
+          </div>
+
+          {/* Ingressos de Eventos */}
+          <div className="col-span-2 sm:col-span-1 rounded-2xl bg-white/10 backdrop-blur-xs p-3 border border-white/15">
+            <div className="flex items-center justify-between text-violet-200 text-xs">
+              <span className="font-bold">Ingressos</span>
+              <Ticket className="h-3.5 w-3.5 text-amber-300" />
+            </div>
+            <p className="text-base font-black text-white mt-1">
+              {formatBRL(summary.eventTicketsCents || 0)}
+            </p>
+            <p className="text-[10px] text-violet-200/80 mt-0.5">
+              {summary.paidAttendeesCount || 0} pagantes
+            </p>
           </div>
         </div>
       </div>

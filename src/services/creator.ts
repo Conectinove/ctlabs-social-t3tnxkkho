@@ -39,14 +39,17 @@ export interface CreatorRevenueSummary {
   tipsCents: number
   postSalesCents: number
   bundleSalesCents: number
+  eventTicketsCents: number
+  subscriptionsCents: number
   totalRevenueCents: number
   totalSupporters: number
   activeSubscribers: number
   subscribersCount: number
+  paidTicketsCount: number
   postStats: CreatorPostStats
   transactions: {
     id: string
-    type: 'tip' | 'post_sale' | 'bundle_sale'
+    type: 'tip' | 'post_sale' | 'bundle_sale' | 'event_ticket' | 'subscription'
     description: string
     buyerName: string
     amountCents: number
@@ -66,6 +69,9 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   let tipsCents = 0
   let postSalesCents = 0
   let bundleSalesCents = 0
+  let eventTicketsCents = 0
+  let subscriptionsCents = 0
+  let paidTicketsCount = 0
   const supportersSet = new Set<string>()
   const subscriberIdsSet = new Set<string>()
   const transactions: CreatorRevenueSummary['transactions'] = []
@@ -269,28 +275,89 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   // Adicionar contagem da tabela de subscriptions se houver assinantes diretos
   try {
     const activeSubs = await pb.collection('subscriptions').getFullList({
-      filter: `active=true`,
+      filter: `active=true && creator='${creatorId}'`,
+      expand: 'user',
     })
     for (const s of activeSubs) {
-      if (s.user) subscriberIdsSet.add(s.user)
+      if (s.user) {
+        subscriberIdsSet.add(s.user)
+        supportersSet.add(s.user)
+      }
+      const amt = s.price_cents || 1990
+      subscriptionsCents += amt
+      const uName = (s.expand as any)?.user?.username || 'Assinante'
+      transactions.push({
+        id: `sub-${s.id}`,
+        type: 'subscription',
+        description: s.tier_name ? `Assinatura: ${s.tier_name}` : s.plan || 'Assinatura do Criador',
+        buyerName: `@${uName}`,
+        amountCents: amt,
+        created: s.created || new Date().toISOString(),
+        paymentMethod: (s as any).payment_method || 'pix',
+      })
     }
   } catch {
     // fallback
+  }
+
+  // 5. Ingressos pagos para eventos do criador (coleções events e event_attendees)
+  try {
+    const myEvents = await pb.collection('events').getFullList({
+      filter: `creator='${creatorId}'`,
+      fields: 'id,title',
+    })
+    const myEventIds = myEvents.map((e) => e.id)
+    if (myEventIds.length > 0) {
+      const attendees = await pb.collection('event_attendees').getFullList({
+        sort: '-created',
+        expand: 'user,event',
+      })
+      for (const a of attendees) {
+        if (myEventIds.includes(a.event)) {
+          const amt = a.price_cents || 0
+          const isPaid = Boolean(a.is_paid_ticket || amt > 0)
+          if (isPaid && amt > 0) {
+            eventTicketsCents += amt
+            paidTicketsCount += 1
+            if (a.user) supportersSet.add(a.user)
+            const buyerName =
+              (a.expand as any)?.user?.username || (a.expand as any)?.user?.name || 'Participante'
+            const evTitle = (a.expand as any)?.event?.title || 'Ingresso para evento'
+            transactions.push({
+              id: `ticket-${a.id}`,
+              type: 'event_ticket',
+              description: `Ingresso: ${evTitle}`,
+              buyerName: `@${buyerName}`,
+              amountCents: amt,
+              created: a.created,
+              paymentMethod: (a as any).payment_method || 'pix',
+            })
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Erro ao carregar ingressos de eventos:', err)
   }
 
   // Ordenar transações por data decrescente
   transactions.sort((a, b) => new Date(b.created).getTime() - new Date(a.created).getTime())
 
   const subscribersCount = Math.max(subscriberIdsSet.size, supportersSet.size > 0 ? 1 : 0)
+  const totalRevenueCents =
+    tipsCents + postSalesCents + bundleSalesCents + subscriptionsCents + eventTicketsCents
 
   return {
     tipsCents,
     postSalesCents,
     bundleSalesCents,
-    totalRevenueCents: tipsCents + postSalesCents + bundleSalesCents,
+    eventTicketsCents,
+    subscriptionsCents,
+    totalRevenueCents,
     totalSupporters: supportersSet.size,
     activeSubscribers: subscribersCount,
     subscribersCount,
+    paidTicketsCount,
     postStats: {
       totalPosts,
       totalViews,

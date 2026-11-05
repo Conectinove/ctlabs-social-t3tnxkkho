@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T23:08:51.055Z",
+  "generatedAt": "2026-11-05T23:22:44.091Z",
   "collections": [
     {
       "name": "users",
@@ -151,6 +151,12 @@
         {
           "name": "ctlabs_cash",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "subscription_tiers",
+          "type": "json",
           "required": false,
           "system": false
         }
@@ -837,6 +843,18 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "tier_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tier_name",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_subscriptions_user ON subscriptions (user)"]
@@ -1449,6 +1467,37 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "is_paid",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_live",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "stream_platform",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["twitch", "kick", "youtube"]
+        },
+        {
+          "name": "stream_channel",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -1460,8 +1509,8 @@
       "name": "event_attendees",
       "type": "base",
       "apiRules": {
-        "list": "",
-        "view": "",
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
         "create": "@request.auth.id != '' && user = @request.auth.id",
         "update": "@request.auth.id != '' && user = @request.auth.id",
         "delete": "@request.auth.id != '' && user = @request.auth.id"
@@ -1494,6 +1543,24 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payment_method",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_paid_ticket",
+          "type": "bool",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

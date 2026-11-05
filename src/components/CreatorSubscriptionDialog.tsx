@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
-import { User, Post } from '@/types'
+import { User, Post, CreatorSubscriptionTier } from '@/types'
 import { subscribe, unsubscribe } from '@/services/subscriptions'
 import { formatBRL, PREMIUM_PLAN } from '@/lib/monetization'
 import { avatarUrl, bannerUrl, postImageUrl, postVideoUrl } from '@/lib/media'
@@ -28,6 +28,8 @@ import {
   ShieldCheck,
   Sparkles,
   X,
+  Layers,
+  AlertCircle,
 } from 'lucide-react'
 
 interface CreatorSubscriptionDialogProps {
@@ -61,11 +63,33 @@ export default function CreatorSubscriptionDialog({
     isReady: true,
   })
 
+  // Suporte a múltiplos Tiers
+  let parsedTiers: CreatorSubscriptionTier[] = []
+  if (Array.isArray(creator?.subscription_tiers) && creator?.subscription_tiers.length > 0) {
+    parsedTiers = creator.subscription_tiers
+  } else if (typeof creator?.subscription_tiers === 'string') {
+    try {
+      const p = JSON.parse(creator.subscription_tiers)
+      if (Array.isArray(p) && p.length > 0) parsedTiers = p
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // Se o criador tem tiers cadastrados, inicializa no tier do meio ou primeiro
+  const [selectedTierId, setSelectedTierId] = useState<string>(
+    parsedTiers.length > 0 ? (parsedTiers[1] ? parsedTiers[1].id : parsedTiers[0].id) : '',
+  )
+
   if (!creator) return null
 
-  const title =
-    creator.subscription_title || `Assinatura VIP de ${creator.name || creator.username}`
-  const priceCents = creator.subscription_price_cents || PREMIUM_PLAN.priceCents
+  const selectedTier = parsedTiers.find((t) => t.id === selectedTierId) || parsedTiers[0]
+  const title = selectedTier
+    ? selectedTier.name
+    : creator.subscription_title || `Assinatura VIP de ${creator.name || creator.username}`
+  const priceCents = selectedTier
+    ? selectedTier.price_cents
+    : creator.subscription_price_cents || PREMIUM_PLAN.priceCents
   const priceFormatted = formatBRL(priceCents)
 
   // Extrair benefícios
@@ -127,6 +151,8 @@ export default function CreatorSubscriptionDialog({
         title,
         priceCents,
         paymentMethod,
+        tierId: selectedTier?.id,
+        tierName: selectedTier?.name,
       })
       await refreshUser()
       setStep('concluido')
@@ -240,14 +266,69 @@ export default function CreatorSubscriptionDialog({
                 )}
               </div>
 
-              {/* Título e Preço da Assinatura */}
-              <div className="pt-1">
-                <h3 className="text-xl font-black text-zinc-900 leading-tight">{title}</h3>
-                <p className="text-lg font-black text-zinc-900 mt-0.5">
-                  {priceFormatted}
-                  <span className="text-xs font-normal text-zinc-500 ml-1">/mês</span>
-                </p>
-              </div>
+              {/* Seleção de Tiers se existirem */}
+              {parsedTiers.length > 0 ? (
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[11px] font-black uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
+                      <Layers className="h-3.5 w-3.5 text-[#4d0cff]" />
+                      Escolha seu nível de apoio:
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    {parsedTiers.map((tier) => {
+                      const isSelected = (selectedTier?.id || parsedTiers[0].id) === tier.id
+                      return (
+                        <div
+                          key={tier.id}
+                          onClick={() => setSelectedTierId(tier.id)}
+                          className={`rounded-2xl p-3 border-2 transition cursor-pointer text-left ${
+                            isSelected
+                              ? 'border-[#4d0cff] bg-violet-50/60 shadow-xs'
+                              : 'border-zinc-200 bg-white hover:border-zinc-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="w-3 h-3 rounded-full"
+                                style={{ backgroundColor: tier.color || '#4d0cff' }}
+                              />
+                              <span className="font-bold text-xs text-zinc-900">{tier.name}</span>
+                            </div>
+                            <span className="font-black text-xs text-[#4d0cff]">
+                              {formatBRL(tier.price_cents)}
+                              <span className="text-[10px] text-zinc-500 font-normal">/mês</span>
+                            </span>
+                          </div>
+                          {tier.benefits && tier.benefits.length > 0 && (
+                            <div className="mt-2 pl-5 space-y-1">
+                              {tier.benefits.map((b, bi) => (
+                                <p
+                                  key={bi}
+                                  className="text-[11px] text-zinc-600 flex items-center gap-1.5"
+                                >
+                                  <span className="text-emerald-600 font-bold">✓</span>
+                                  <span>{b}</span>
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              ) : (
+                /* Título e Preço da Assinatura Tradicional */
+                <div className="pt-1">
+                  <h3 className="text-xl font-black text-zinc-900 leading-tight">{title}</h3>
+                  <p className="text-lg font-black text-zinc-900 mt-0.5">
+                    {priceFormatted}
+                    <span className="text-xs font-normal text-zinc-500 ml-1">/mês</span>
+                  </p>
+                </div>
+              )}
 
               {/* Galeria horizontal de miniaturas com cadeado 🔒 (estilo do print) */}
               <div className="grid grid-cols-4 gap-2 pt-1">
@@ -325,38 +406,40 @@ export default function CreatorSubscriptionDialog({
               </div>
 
               {/* Seção de benefícios (estilo do print) */}
-              <div className="space-y-2 pt-2">
-                <p className="text-[11px] font-black uppercase tracking-wider text-zinc-900">
-                  ASSINE E OBTENHA ESTES BENEFÍCIOS:
-                </p>
+              {parsedTiers.length === 0 && (
+                <div className="space-y-2 pt-2">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-zinc-900">
+                    ASSINE E OBTENHA ESTES BENEFÍCIOS:
+                  </p>
 
-                {/* Caixa cinza com destaque para os primeiros 100 assinantes */}
-                <div className="rounded-2xl bg-zinc-100/90 p-3.5 text-zinc-900 flex items-start gap-3">
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-rose-500 text-white text-xs font-black shadow-xs">
-                    ★
-                  </span>
-                  <div className="text-xs font-semibold leading-relaxed">
-                    <p className="font-bold text-zinc-900">
-                      Os primeiros 100 assinantes ganham um badge de Fundador
-                    </p>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">
-                      {subscribersCount < 100
-                        ? `Restam ${100 - subscribersCount} vagas para se tornar Fundador!`
-                        : '100 Fundadores já cadastrados.'}
-                    </p>
+                  {/* Caixa cinza com destaque para os primeiros 100 assinantes */}
+                  <div className="rounded-2xl bg-zinc-100/90 p-3.5 text-zinc-900 flex items-start gap-3">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-rose-500 text-white text-xs font-black shadow-xs">
+                      ★
+                    </span>
+                    <div className="text-xs font-semibold leading-relaxed">
+                      <p className="font-bold text-zinc-900">
+                        Os primeiros 100 assinantes ganham um badge de Fundador
+                      </p>
+                      <p className="text-[11px] text-zinc-500 mt-0.5">
+                        {subscribersCount < 100
+                          ? `Restam ${100 - subscribersCount} vagas para se tornar Fundador!`
+                          : '100 Fundadores já cadastrados.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Bullets adicionais */}
+                  <div className="rounded-2xl bg-zinc-50 border border-zinc-100 p-3.5 space-y-2">
+                    {benefitsList.map((benefit, i) => (
+                      <div key={i} className="flex items-start gap-2.5 text-xs text-zinc-700">
+                        <span className="h-1.5 w-1.5 rounded-full bg-zinc-900 mt-1.5 shrink-0" />
+                        <span className="leading-snug">{benefit}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
-
-                {/* Bullets adicionais */}
-                <div className="rounded-2xl bg-zinc-50 border border-zinc-100 p-3.5 space-y-2">
-                  {benefitsList.map((benefit, i) => (
-                    <div key={i} className="flex items-start gap-2.5 text-xs text-zinc-700">
-                      <span className="h-1.5 w-1.5 rounded-full bg-zinc-900 mt-1.5 shrink-0" />
-                      <span className="leading-snug">{benefit}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              )}
 
               {/* Ações e Rodapé */}
               <div className="pt-2 space-y-2">
@@ -381,9 +464,14 @@ export default function CreatorSubscriptionDialog({
                   </button>
                 )}
 
+                <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-2 text-[10px] text-amber-800 flex items-center justify-center gap-1.5">
+                  <AlertCircle className="h-3 w-3 shrink-0 text-amber-600" />
+                  <span>
+                    Cobrança simulada para testes. Nenhum débito bancário real será feito.
+                  </span>
+                </div>
                 <p className="text-center text-[10px] text-zinc-400 leading-tight">
-                  Pagamento recorrente. Cancele quando quiser.
-                  <br />O criador pode atualizar os benefícios.
+                  Assinatura mensal recorrente. Cancele quando quiser.
                 </p>
               </div>
             </>

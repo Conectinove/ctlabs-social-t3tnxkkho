@@ -1,9 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ImagePlus, Loader2, Radio, Sparkles, UsersRound, Video } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import {
+  ImagePlus,
+  Loader2,
+  Radio,
+  Sparkles,
+  UsersRound,
+  Video,
+  Hash,
+  Flame,
+  Compass,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { Post, User as UserType } from '@/types'
+import { Post, User as UserType, Community } from '@/types'
 import { getPosts, withPollData } from '@/services/posts'
 import { getRecommendedPosts } from '@/services/recommendationPosts'
+import { getCommunities } from '@/services/communities'
 import CommunityOnboardingCard from '@/components/CommunityOnboardingCard'
 import { getUsers, toggleFollow, getFollowingIds } from '@/services/users'
 import { useAuth } from '@/contexts/AuthContext'
@@ -12,6 +24,7 @@ import ProfileAvatar from '@/components/ProfileAvatar'
 import PostCard from '@/components/PostCard'
 import CreatePostDialog from '@/components/CreatePostDialog'
 import EmptyState from '@/components/EmptyState'
+import { Badge } from '@/components/ui/badge'
 
 const tabs = [
   { id: 'for-you', label: 'Para Você' },
@@ -26,18 +39,22 @@ const Index = () => {
   const [posts, setPosts] = useState<Post[]>([])
   const [followingIds, setFollowingIds] = useState<string[]>([])
   const [suggestedUsers, setSuggestedUsers] = useState<UserType[]>([])
+  const [trendingCommunities, setTrendingCommunities] = useState<Community[]>([])
+  const [trendingTags, setTrendingTags] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [composeOpen, setComposeOpen] = useState(false)
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
+  const navigate = useNavigate()
 
   const load = async () => {
     setLoading(true)
     try {
-      const [items, following, suggested] = await Promise.all([
+      const [items, following, suggested, comms] = await Promise.all([
         getRecommendedPosts(),
         user ? getFollowingIds(user.id) : Promise.resolve([]),
         getUsers({ limit: 6 }).catch(() => [] as UserType[]),
+        getCommunities(4).catch(() => [] as Community[]),
       ])
       const pollMap = await withPollData(items, user?.id)
       setPosts(
@@ -51,6 +68,25 @@ const Index = () => {
       setSuggestedUsers(
         suggested.filter((u) => u.id !== user?.id && !following.includes(u.id)).slice(0, 4),
       )
+      setTrendingCommunities(comms)
+
+      // Extrair hashtags em alta das postagens carregadas ou padrões do portal
+      const tagSet = new Set<string>()
+      items.forEach((p) => {
+        const matches = (p.content || '').match(/#[\w\u00C0-\u017F]+/g) || []
+        matches.forEach((t) => tagSet.add(t.replace('#', '')))
+      })
+      const defaultTags = [
+        'streaming',
+        'games',
+        'comunidade',
+        'design',
+        'vip',
+        'lives',
+        'criadores',
+      ]
+      defaultTags.forEach((t) => tagSet.add(t))
+      setTrendingTags(Array.from(tagSet).slice(0, 8))
     } finally {
       setLoading(false)
     }
@@ -133,6 +169,29 @@ const Index = () => {
         <CommunityOnboardingCard followingCount={followingIds.length} onStartPost={openComposer} />
       )}
 
+      {/* Carrossel de Temas & Hashtags em Alta */}
+      {activeTab === 'for-you' && trendingTags.length > 0 && (
+        <div className="border-b border-zinc-200/80 bg-zinc-50/50 px-4 py-2.5 sm:px-6">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+            <span className="flex items-center gap-1 text-[11px] font-black uppercase tracking-wider text-[#4d0cff] shrink-0">
+              <Flame className="h-3.5 w-3.5 text-[#ff8a00]" />
+              Em alta:
+            </span>
+            {trendingTags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => navigate(`/busca?q=${encodeURIComponent('#' + tag)}`)}
+                className="inline-flex items-center gap-1 shrink-0 rounded-full bg-white border border-zinc-200/80 px-2.5 py-1 text-xs font-bold text-zinc-700 shadow-2xs hover:border-[#4d0cff] hover:text-[#4d0cff] hover:bg-violet-50 transition"
+              >
+                <Hash className="h-3 w-3 text-muted-foreground" />
+                {tag}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {loading && (
         <div className="grid min-h-[420px] place-items-center">
           <div className="text-center">
@@ -152,20 +211,61 @@ const Index = () => {
           />
         ))}
       {!loading && !visiblePosts.length && (
-        <div className="p-4 sm:p-6">
+        <div className="p-4 sm:p-6 space-y-6">
           <EmptyState
             icon={activeTab === 'following' ? UsersRound : Sparkles}
             title={
-              activeTab === 'following' ? 'Seu feed de seguidos está vazio' : 'Nada por aqui ainda'
+              activeTab === 'following'
+                ? 'Seu feed de seguidos está vazio'
+                : 'Nenhuma publicação neste feed'
             }
             description={
               activeTab === 'following'
                 ? 'Siga criadores para acompanhar suas postagens exclusivas e transmissões.'
-                : 'Quando houver novas publicações, elas aparecerão aqui.'
+                : 'Explore comunidades em alta e temas recomendados para personalizar seu feed.'
             }
           />
+
+          {/* Seção Sugestões Para Você com comunidades em alta */}
+          {trendingCommunities.length > 0 && (
+            <div className="rounded-2xl border border-violet-200/80 bg-gradient-to-br from-violet-50/50 via-white to-violet-50/30 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#4d0cff] flex items-center gap-1.5">
+                  <Compass className="h-4 w-4" />
+                  Sugestões para você: Comunidades em Alta
+                </h3>
+                <button
+                  onClick={() => navigate('/comunidades')}
+                  className="text-xs font-bold text-[#4d0cff] hover:underline"
+                >
+                  Ver todas
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {trendingCommunities.map((comm) => (
+                  <button
+                    key={comm.id}
+                    onClick={() => navigate(`/comunidade/${comm.slug}`)}
+                    className="flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-200 bg-white hover:border-[#4d0cff] transition text-left shadow-2xs"
+                  >
+                    <div className="h-10 w-10 shrink-0 rounded-lg bg-violet-100 flex items-center justify-center font-black text-[#4d0cff]">
+                      {comm.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-zinc-900">{comm.name}</p>
+                      <p className="truncate text-[11px] text-zinc-500">
+                        {comm.members_count || 0} membros
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {suggestedUsers.length > 0 && (
-            <div className="mt-6 rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4">
+            <div className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4">
               <h3 className="text-xs font-black uppercase tracking-wider text-zinc-500">
                 Sugestões de quem seguir na comunidade
               </h3>

@@ -15,6 +15,8 @@ import { getUsers, toggleFollow } from '@/services/users'
 import UpcomingEventsWidget from '@/components/UpcomingEventsWidget'
 import { getLiveUsers } from '@/services/lives'
 import { getSmartCreatorSuggestions, CreatorSuggestion } from '@/services/creatorSuggestions'
+import { getEvents } from '@/services/events'
+import { EventItem } from '@/types'
 import { liveElapsed } from '@/pages/LivePage'
 import { STREAM_PLATFORMS } from '@/lib/streaming'
 import { useAuth } from '@/contexts/AuthContext'
@@ -28,6 +30,7 @@ const railCard = 'rounded-[18px] border border-zinc-200 bg-white p-4'
 
 export default function RightRail() {
   const [liveUsers, setLiveUsers] = useState<User[]>([])
+  const [liveEvents, setLiveEvents] = useState<EventItem[]>([])
   const [suggestions, setSuggestions] = useState<CreatorSuggestion[]>([])
   const [communities, setCommunities] = useState<Community[]>([])
   const [followed, setFollowed] = useState<Set<string>>(new Set())
@@ -39,11 +42,20 @@ export default function RightRail() {
   const navigate = useNavigate()
 
   useEffect(() => {
-    Promise.all([getLiveUsers(), getSmartCreatorSuggestions(user?.id, 4), getCommunities(3)])
-      .then(([live, smartList, comms]) => {
+    Promise.all([
+      getLiveUsers(),
+      getSmartCreatorSuggestions(user?.id, 4),
+      getCommunities(3),
+      getEvents(),
+    ])
+      .then(([live, smartList, comms, allEvents]) => {
         setLiveUsers(live)
         setSuggestions(smartList)
         setCommunities(comms)
+        const activeLiveEvents = allEvents.filter(
+          (e) => (e.isLive || e.is_live_stream) && !e.is_cancelled && e.stream_channel,
+        )
+        setLiveEvents(activeLiveEvents.slice(0, 3))
       })
       .catch(() => {})
   }, [user?.id])
@@ -86,6 +98,31 @@ export default function RightRail() {
             Ao Vivo Agora
           </h2>
           <div className="space-y-4">
+            {/* Eventos ao vivo com transmissão configurada */}
+            {liveEvents.map((ev) => (
+              <button
+                key={ev.id}
+                onClick={() => navigate('/eventos')}
+                className="flex w-full items-center gap-3 text-left p-1.5 rounded-xl hover:bg-zinc-50 transition"
+              >
+                <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-red-600 text-white flex items-center justify-center font-black text-xs">
+                  <Radio className="h-5 w-5 animate-pulse" />
+                </div>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-bold text-foreground">
+                    {ev.title}
+                  </span>
+                  <span className="block truncate text-[11px] text-red-600 dark:text-red-400 font-semibold">
+                    Live ({ev.stream_platform?.toUpperCase()})
+                  </span>
+                </span>
+                <span className="whitespace-nowrap text-[10px] bg-red-100 text-red-600 font-bold px-1.5 py-0.5 rounded-full">
+                  AO VIVO
+                </span>
+              </button>
+            ))}
+
+            {/* Usuários ao vivo */}
             {liveUsers.map((person) => (
               <button
                 key={person.id}
@@ -106,9 +143,11 @@ export default function RightRail() {
                 </span>
               </button>
             ))}
-            {!liveUsers.length && (
+
+            {!liveUsers.length && !liveEvents.length && (
               <p className="text-xs text-zinc-400">
-                Nenhuma transmissão no momento — marque “estou ao vivo” nas configurações.
+                Nenhuma transmissão no momento — marque “estou ao vivo” nas configurações ou crie um
+                evento ao vivo.
               </p>
             )}
           </div>

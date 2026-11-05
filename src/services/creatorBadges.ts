@@ -89,6 +89,79 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     target: 1,
     unit: 'áudio',
   },
+  {
+    key: 'first_tip',
+    title: 'Primeira Gorjeta',
+    description: 'Recebeu pelo menos 1 apoio/gorjeta financeira na plataforma',
+    icon: '☕',
+    category: 'monetization',
+    target: 1,
+    unit: 'gorjeta',
+  },
+  {
+    key: 'first_subscriber',
+    title: 'Primeiro Assinante',
+    description: 'Conquistou o primeiro assinante do seu plano no perfil',
+    icon: '💎',
+    category: 'monetization',
+    target: 1,
+    unit: 'assinante',
+  },
+  {
+    key: 'seller',
+    title: 'Vendedor',
+    description: 'Vendeu pelo menos 1 post pago ou pacote de publicações',
+    icon: '🛍️',
+    category: 'monetization',
+    target: 1,
+    unit: 'venda',
+  },
+  {
+    key: 'organizer',
+    title: 'Organizador',
+    description: 'Criou pelo menos 1 evento ou transmissão agendada na comunidade',
+    icon: '📅',
+    category: 'community',
+    target: 1,
+    unit: 'evento',
+  },
+  {
+    key: 'group_host',
+    title: 'Host de Grupo',
+    description: 'É o líder ou criador de pelo menos um grupo de chat na rede',
+    icon: '💬',
+    category: 'community',
+    target: 1,
+    unit: 'grupo',
+  },
+  {
+    key: 'multiformat',
+    title: 'Multiformato',
+    description:
+      'Publicou conteúdos em 3 ou mais formatos diferentes (texto, imagem, áudio ou artigo)',
+    icon: '🎨',
+    category: 'posts',
+    target: 3,
+    unit: 'formatos',
+  },
+  {
+    key: 'popular_post',
+    title: 'Populares',
+    description: 'Teve pelo menos 1 publicação de alto impacto com 50 ou mais curtidas',
+    icon: '🚀',
+    category: 'posts',
+    target: 50,
+    unit: 'curtidas no topo',
+  },
+  {
+    key: 'patron',
+    title: 'Madrinha / Padrinho',
+    description: 'Construiu uma base com 10 ou mais apoiadores e assinantes ativos',
+    icon: '💖',
+    category: 'monetization',
+    target: 10,
+    unit: 'apoiadores',
+  },
 ]
 
 export interface CreatorRawMetrics {
@@ -98,6 +171,14 @@ export interface CreatorRawMetrics {
   communityOwnerCount: number
   articlesCount: number
   audioPostsCount: number
+  tipsReceivedCount: number
+  subscribersCount: number
+  salesCount: number
+  eventsCreatedCount: number
+  groupsOwnedCount: number
+  formatsCount: number
+  maxLikesOnSinglePost: number
+  supportersCount: number
 }
 
 /**
@@ -130,33 +211,76 @@ export const calculateCreatorBadges = async (
         communityOwnerCount: 0,
         articlesCount: 0,
         audioPostsCount: 0,
+        tipsReceivedCount: 0,
+        subscribersCount: 0,
+        salesCount: 0,
+        eventsCreatedCount: 0,
+        groupsOwnedCount: 0,
+        formatsCount: 0,
+        maxLikesOnSinglePost: 0,
+        supportersCount: 0,
       },
     }
   }
 
   try {
     // 1. Carregar dados reais em paralelo
-    const [userRecord, postsList, followersRes, communitiesList, existingSavedBadges] =
-      await Promise.all([
-        providedUser ? Promise.resolve(providedUser) : pb.collection('users').getOne<User>(userId),
-        pb.collection('posts').getList(1, 100, {
-          filter: `author='${userId}'`,
-          fields: 'id,title,audio,created',
-        }),
-        pb.collection('follows').getList(1, 1, {
-          filter: `following='${userId}'`,
-        }),
-        pb.collection('communities').getList(1, 10, {
+    const [
+      userRecord,
+      postsList,
+      followersRes,
+      communitiesList,
+      existingSavedBadges,
+      tipsList,
+      subsList,
+      eventsList,
+      groupsList,
+    ] = await Promise.all([
+      providedUser ? Promise.resolve(providedUser) : pb.collection('users').getOne<User>(userId),
+      pb.collection('posts').getList(1, 100, {
+        filter: `author='${userId}'`,
+        fields: 'id,title,content,image,audio,likes_count,is_paid,created',
+      }),
+      pb.collection('follows').getList(1, 1, {
+        filter: `following='${userId}'`,
+      }),
+      pb.collection('communities').getList(1, 10, {
+        filter: `owner='${userId}'`,
+        fields: 'id,name',
+      }),
+      pb
+        .collection('creator_badges')
+        .getFullList<CreatorBadgeRecord>({
+          filter: `user='${userId}'`,
+        })
+        .catch(() => [] as CreatorBadgeRecord[]),
+      pb
+        .collection('tips')
+        .getFullList({
+          filter: `creator='${userId}'`,
+          fields: 'id,sender,amount_cents',
+        })
+        .catch(() => []),
+      pb
+        .collection('subscriptions')
+        .getFullList({
+          filter: `creator='${userId}' && active=true`,
+          fields: 'id,user',
+        })
+        .catch(() => []),
+      pb
+        .collection('events')
+        .getList(1, 1, {
+          filter: `creator='${userId}'`,
+        })
+        .catch(() => ({ totalItems: 0 })),
+      pb
+        .collection('groups')
+        .getList(1, 1, {
           filter: `owner='${userId}'`,
-          fields: 'id,name',
-        }),
-        pb
-          .collection('creator_badges')
-          .getFullList<CreatorBadgeRecord>({
-            filter: `user='${userId}'`,
-          })
-          .catch(() => [] as CreatorBadgeRecord[]),
-      ])
+        })
+        .catch(() => ({ totalItems: 0 })),
+    ])
 
     const postsCount = postsList.totalItems
     const followersCount = followersRes.totalItems
@@ -166,6 +290,60 @@ export const calculateCreatorBadges = async (
     const communityOwnerCount = communitiesList.totalItems
     const articlesCount = postsList.items.filter((p) => Boolean(p.title && p.title.trim())).length
     const audioPostsCount = postsList.items.filter((p) => Boolean(p.audio)).length
+    const tipsReceivedCount = tipsList.length
+    const subscribersCount = subsList.length
+    const eventsCreatedCount = eventsList.totalItems || 0
+    const groupsOwnedCount = groupsList.totalItems || 0
+
+    // Formatos diferentes identificados
+    const detectedFormats = new Set<string>()
+    let maxLikes = 0
+    let paidPostsCount = 0
+
+    for (const p of postsList.items) {
+      if (p.audio) detectedFormats.add('audio')
+      if (p.image) detectedFormats.add('image')
+      if (p.title && p.title.trim()) detectedFormats.add('article')
+      if (p.content && !p.audio && !p.image) detectedFormats.add('text')
+      if (p.likes_count && p.likes_count > maxLikes) {
+        maxLikes = p.likes_count
+      }
+      if (p.is_paid) {
+        paidPostsCount++
+      }
+    }
+    const formatsCount = detectedFormats.size
+
+    // Vendas e apoiadores
+    const supportersSet = new Set<string>()
+    for (const t of tipsList) {
+      if (t.sender) supportersSet.add(t.sender)
+    }
+    for (const s of subsList) {
+      if (s.user) supportersSet.add(s.user)
+    }
+
+    // Carregar vendas de posts do autor se houver posts pagos
+    let salesCount = 0
+    if (paidPostsCount > 0) {
+      try {
+        const postIds = postsList.items.filter((p) => p.is_paid).map((p) => p.id)
+        if (postIds.length > 0) {
+          const purchases = await pb.collection('post_purchases').getFullList({
+            fields: 'id,post,buyer',
+          })
+          const mySales = purchases.filter((pc) => postIds.includes(pc.post))
+          salesCount += mySales.length
+          for (const s of mySales) {
+            if (s.buyer) supportersSet.add(s.buyer)
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const supportersCount = supportersSet.size
 
     const metrics: CreatorRawMetrics = {
       postsCount,
@@ -174,6 +352,14 @@ export const calculateCreatorBadges = async (
       communityOwnerCount,
       articlesCount,
       audioPostsCount,
+      tipsReceivedCount,
+      subscribersCount,
+      salesCount,
+      eventsCreatedCount,
+      groupsOwnedCount,
+      formatsCount,
+      maxLikesOnSinglePost: maxLikes,
+      supportersCount,
     }
 
     const savedMap = new Map<CreatorBadgeKey, CreatorBadgeRecord>()
@@ -205,6 +391,30 @@ export const calculateCreatorBadges = async (
           break
         case 'official_voice':
           current = audioPostsCount
+          break
+        case 'first_tip':
+          current = tipsReceivedCount
+          break
+        case 'first_subscriber':
+          current = subscribersCount
+          break
+        case 'seller':
+          current = salesCount
+          break
+        case 'organizer':
+          current = eventsCreatedCount
+          break
+        case 'group_host':
+          current = groupsOwnedCount
+          break
+        case 'multiformat':
+          current = formatsCount
+          break
+        case 'popular_post':
+          current = maxLikes
+          break
+        case 'patron':
+          current = supportersCount
           break
       }
 
@@ -265,6 +475,14 @@ export const calculateCreatorBadges = async (
         communityOwnerCount: 0,
         articlesCount: 0,
         audioPostsCount: 0,
+        tipsReceivedCount: 0,
+        subscribersCount: 0,
+        salesCount: 0,
+        eventsCreatedCount: 0,
+        groupsOwnedCount: 0,
+        formatsCount: 0,
+        maxLikesOnSinglePost: 0,
+        supportersCount: 0,
       },
     }
   }

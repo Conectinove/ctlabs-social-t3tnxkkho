@@ -21,6 +21,8 @@ export interface RecommendationContext {
   joinedCommunityIds: string[]
   /** ids dos autores com quem o usuário interagiu (curtiu/comentou) */
   interactedAuthorIds: string[]
+  /** tags/hashtags com que o usuário interagiu */
+  interactedTags: string[]
 }
 
 /** Peso do engajamento: cada comentário vale 2 curtidas. */
@@ -28,9 +30,11 @@ export const COMMENT_WEIGHT = 2
 /** Bônus dominante por seguir o autor (posts de quem você segue aparecem antes dos de estranhos). */
 const FOLLOW_BOOST = 1000
 /** Bônus por o post estar em uma comunidade do usuário. */
-const COMMUNITY_BOOST = 35
+const COMMUNITY_BOOST = 45
 /** Bônus por já ter interagido com o autor antes. */
-const INTERACTION_BOOST = 20
+const INTERACTION_BOOST = 25
+/** Bônus por hashtag/tema afim */
+const HASHTAG_BOOST = 30
 /** Empurrão de recência (apenas no modo só-engajamento). */
 const RECENCY_BOOST = 12
 
@@ -80,8 +84,16 @@ export const getInteractedAuthors = async (userId: string) => {
 export const getRecommendationContext = async (
   userId?: string | null,
 ): Promise<RecommendationContext> => {
-  if (!userId) return { followingIds: [], joinedCommunityIds: [], interactedAuthorIds: [] }
-  const [follows, memberships, interactions] = await Promise.all([
+  if (!userId) {
+    return {
+      followingIds: [],
+      joinedCommunityIds: [],
+      interactedAuthorIds: [],
+      interactedTags: [],
+    }
+  }
+
+  const [follows, memberships, interactions, likedPostsList] = await Promise.all([
     pb
       .collection('follows')
       .getFullList<Follow>({ filter: `follower='${userId}'`, fields: 'following' })
@@ -96,11 +108,42 @@ export const getRecommendationContext = async (
       .then((rows) => rows.map((r) => r.community))
       .catch(() => [] as string[]),
     getInteractedAuthors(userId).then((counts) => Array.from(counts.keys())),
+    pb
+      .collection('likes')
+      .getList<{ post: string }>(1, 25, {
+        filter: `user='${userId}'`,
+        fields: 'post',
+        sort: '-created',
+      })
+      .catch(() => ({ items: [] })),
   ])
+
+  // Extrair hashtags/temas com que o usuário interagiu via curtidas
+  const interactedTagsSet = new Set<string>()
+  const likedPostIds = likedPostsList.items.map((l) => l.post).filter(Boolean)
+  if (likedPostIds.length > 0) {
+    try {
+      const posts = await pb.collection('posts').getList(1, 25, {
+        filter: likedPostIds.map((id) => `id='${id}'`).join(' || '),
+        fields: 'content,category',
+      })
+      for (const p of posts.items) {
+        if (p.content) {
+          const tags = p.content.match(/#([\w\u00C0-\u017F]+)/g) || []
+          for (const t of tags) interactedTagsSet.add(t.toLowerCase())
+        }
+        if (p.category) interactedTagsSet.add(`#${p.category.toLowerCase()}`)
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
   return {
     followingIds: follows,
     joinedCommunityIds: memberships,
     interactedAuthorIds: interactions,
+    interactedTags: Array.from(interactedTagsSet),
   }
 }
 
@@ -109,6 +152,8 @@ export const scorePost = (
   post: {
     author?: string
     community?: string
+    content?: string
+    category?: string
     likes_count?: number
     comments_count?: number
     created?: string
@@ -119,7 +164,8 @@ export const scorePost = (
   const hasHistory =
     context.followingIds.length > 0 ||
     context.joinedCommunityIds.length > 0 ||
-    context.interactedAuthorIds.length > 0
+    context.interactedAuthorIds.length > 0 ||
+    context.interactedTags.length > 0
   if (!hasHistory) return engagement + recencyBonus(post)
 
   let affinity = 0
@@ -128,6 +174,26 @@ export const scorePost = (
     affinity += COMMUNITY_BOOST
   if (post.author && context.interactedAuthorIds.includes(post.author))
     affinity += INTERACTION_BOOST
+
+  // Bônus de correspondência de hashtag
+  if (context.interactedTags.length > 0 && post.content) {
+    const postTags = (post.content.match(/#([\w\u00C0-\u017F]+)/g) || []).map((t) =>
+      t.toLowerCase(),
+    )
+    if (post.category) {
+      postTags.push(`#${post.category.toLowerCase()}`)
+    }
+    let tagMatches = 0
+    for (const tag of postTags) {
+      if (context.interactedTags.includes(tag)) {
+        tagMatches++
+      }
+    }
+    if (tagMatches > 0) {
+      affinity += Math.min(90, tagMatches * HASHTAG_BOOST)
+    }
+  }
+
   return engagement + affinity
 }
 

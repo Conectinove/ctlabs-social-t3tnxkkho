@@ -21,7 +21,9 @@ import { useToast } from '@/hooks/use-toast'
 import { EventCategory, EventItem, Community } from '@/types'
 import { createEvent, updateEvent } from '@/services/events'
 import { getUserCommunities } from '@/services/communities'
-import { Calendar, ImagePlus, Loader2 } from 'lucide-react'
+import { STREAM_PLATFORMS, StreamPlatform } from '@/lib/streaming'
+import { formatBRL } from '@/lib/monetization'
+import { Calendar, ImagePlus, Loader2, Radio, Ticket, DollarSign, Info } from 'lucide-react'
 
 interface EventDialogProps {
   open: boolean
@@ -57,6 +59,13 @@ export default function EventDialog({
   const [communities, setCommunities] = useState<Community[]>([])
   const [saving, setSaving] = useState(false)
 
+  // Novos campos: Live Stream e Ingresso Pago
+  const [isLiveStream, setIsLiveStream] = useState(false)
+  const [streamPlatform, setStreamPlatform] = useState<StreamPlatform>('twitch')
+  const [streamChannel, setStreamChannel] = useState('')
+  const [isPaid, setIsPaid] = useState(false)
+  const [priceCents, setPriceCents] = useState<number>(1000) // Default R$ 10,00
+
   useEffect(() => {
     if (!open) return
     if (user) {
@@ -83,6 +92,11 @@ export default function EventDialog({
       setCommunityId(initialEvent.community || 'none')
       setImagePreview('')
       setImageFile(null)
+      setIsLiveStream(!!initialEvent.is_live_stream)
+      setStreamPlatform(initialEvent.stream_platform || 'twitch')
+      setStreamChannel(initialEvent.stream_channel || '')
+      setIsPaid(!!initialEvent.is_paid)
+      setPriceCents(initialEvent.price_cents || 1000)
     } else {
       setTitle('')
       setDescription('')
@@ -97,6 +111,11 @@ export default function EventDialog({
       setCommunityId('none')
       setImagePreview('')
       setImageFile(null)
+      setIsLiveStream(false)
+      setStreamPlatform('twitch')
+      setStreamChannel('')
+      setIsPaid(false)
+      setPriceCents(1000)
     }
   }, [open, initialEvent, user])
 
@@ -140,6 +159,11 @@ export default function EventDialog({
           link: link.trim() || undefined,
           community: communityId !== 'none' ? communityId : undefined,
           image: imageFile,
+          is_live_stream: isLiveStream,
+          stream_platform: isLiveStream ? streamPlatform : undefined,
+          stream_channel: isLiveStream ? streamChannel.trim() : undefined,
+          is_paid: isPaid,
+          price_cents: isPaid ? priceCents : 0,
         })
         toast({ title: 'Evento atualizado!' })
       } else {
@@ -151,6 +175,11 @@ export default function EventDialog({
           link: link.trim() || undefined,
           community: communityId !== 'none' ? communityId : undefined,
           image: imageFile || undefined,
+          is_live_stream: isLiveStream,
+          stream_platform: isLiveStream ? streamPlatform : undefined,
+          stream_channel: isLiveStream ? streamChannel.trim() : undefined,
+          is_paid: isPaid,
+          price_cents: isPaid ? priceCents : 0,
         })
         toast({ title: 'Evento criado com sucesso!' })
       }
@@ -259,6 +288,145 @@ export default function EventDialog({
               </Select>
             </div>
           )}
+
+          {/* Configuração de Transmissão ao Vivo */}
+          <div className="rounded-2xl border border-violet-200/80 bg-violet-50/40 p-3.5 space-y-3 dark:border-violet-900/40 dark:bg-violet-950/20">
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isLiveStream}
+                  onChange={(e) => setIsLiveStream(e.target.checked)}
+                  className="rounded border-zinc-300 text-[#4d0cff] focus:ring-[#4d0cff]"
+                />
+                <Radio className="h-4 w-4 text-rose-500" />
+                Transmitir ao vivo durante o evento
+              </label>
+              {isLiveStream && (
+                <span className="text-[10px] font-black uppercase text-rose-600 bg-rose-500/10 px-2 py-0.5 rounded-full">
+                  Live Ativa
+                </span>
+              )}
+            </div>
+
+            {isLiveStream && (
+              <div className="space-y-2 pt-1 border-t border-violet-200/50 dark:border-violet-900/40">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-muted-foreground">
+                      Plataforma
+                    </label>
+                    <Select
+                      value={streamPlatform}
+                      onValueChange={(v) => setStreamPlatform(v as StreamPlatform)}
+                    >
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STREAM_PLATFORMS.map((plat) => (
+                          <SelectItem key={plat.id} value={plat.id}>
+                            {plat.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-muted-foreground">
+                      Canal / ID do Vídeo
+                    </label>
+                    <Input
+                      value={streamChannel}
+                      onChange={(e) => setStreamChannel(e.target.value)}
+                      placeholder="Ex.: gaules ou videoId"
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Quando ativo, os participantes poderão assistir diretamente pelo player embutido
+                  no evento.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Configuração de Ingresso Pago (Monetização) */}
+          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-3.5 space-y-3 dark:border-amber-900/40 dark:bg-amber-950/20">
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isPaid}
+                  onChange={(e) => setIsPaid(e.target.checked)}
+                  className="rounded border-zinc-300 text-[#4d0cff] focus:ring-[#4d0cff]"
+                />
+                <Ticket className="h-4 w-4 text-amber-600" />
+                Evento com ingresso pago
+              </label>
+              {isPaid && (
+                <span className="text-[10px] font-black text-amber-700 bg-amber-500/10 px-2 py-0.5 rounded-full">
+                  {formatBRL(priceCents)}
+                </span>
+              )}
+            </div>
+
+            {isPaid && (
+              <div className="space-y-2.5 pt-1 border-t border-amber-200/50 dark:border-amber-900/40">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-bold text-muted-foreground">
+                    Preço sugerido do ingresso:
+                  </label>
+                  <div className="grid grid-cols-4 gap-2">
+                    {[500, 1000, 2000, 5000].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setPriceCents(preset)}
+                        className={`rounded-xl py-1.5 text-xs font-bold transition border ${
+                          priceCents === preset
+                            ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
+                            : 'bg-background hover:bg-muted border-border text-foreground'
+                        }`}
+                      >
+                        {formatBRL(preset)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-muted-foreground">
+                    Ou valor personalizado:
+                  </span>
+                  <div className="relative w-32">
+                    <span className="absolute left-2.5 top-2 text-xs text-muted-foreground font-bold">
+                      R$
+                    </span>
+                    <Input
+                      type="number"
+                      min={1}
+                      step={0.5}
+                      value={(priceCents / 100).toFixed(2)}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value) || 0
+                        setPriceCents(Math.round(val * 100))
+                      }}
+                      className="h-8 pl-8 text-xs font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-[11px] text-amber-800 dark:text-amber-300">
+                  <Info className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Cobranças simuladas (modo demonstração). Participantes compram sem custo real.
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
 
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-zinc-700">Capa do evento (opcional)</label>

@@ -23,6 +23,7 @@ export interface User {
   subscription_title?: string
   subscription_price_cents?: number
   subscription_benefits?: string[] | string
+  subscription_tiers?: CreatorSubscriptionTier[]
   subscription_cover?: string
   creator_community?: string
   /** Saldo simulado do usuário na Carteira Ctlabs Cash em centavos */
@@ -125,6 +126,8 @@ export interface Subscription {
   active?: boolean
   creator?: string
   payment_method?: PaymentMethodType | string
+  tier_id?: string
+  tier_name?: string
   created?: string
   updated?: string
   expand?: {
@@ -316,6 +319,11 @@ export interface EventItem {
   community?: string
   is_cancelled?: boolean
   attendees_count?: number
+  is_paid?: boolean
+  price_cents?: number
+  is_live?: boolean
+  stream_platform?: 'twitch' | 'kick' | 'youtube'
+  stream_channel?: string
   created?: string
   updated?: string
   expand?: {
@@ -324,10 +332,22 @@ export interface EventItem {
   }
 }
 
+export interface CreatorSubscriptionTier {
+  id: string
+  name: string
+  price_cents: number
+  description?: string
+  benefits: string[]
+  is_popular?: boolean
+}
+
 export interface EventAttendee {
   id: string
   event: string
   user: string
+  price_cents?: number
+  payment_method?: string
+  is_paid_ticket?: boolean
   created?: string
   updated?: string
   expand?: {
@@ -494,6 +514,14 @@ export type CreatorBadgeKey =
   | 'community_founder'
   | 'mentor'
   | 'official_voice'
+  | 'first_tip'
+  | 'first_subscriber'
+  | 'seller'
+  | 'organizer'
+  | 'group_host'
+  | 'multiformat'
+  | 'popular_post'
+  | 'patron'
 
 export interface CreatorBadgeDefinition {
   key: CreatorBadgeKey

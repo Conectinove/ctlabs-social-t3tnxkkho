@@ -56,12 +56,20 @@ export const checkIsCreatorSubscriber = async (
 export const subscribe = async (
   userId: string,
   creatorId?: string,
-  planDetails?: { title?: string; priceCents?: number; paymentMethod?: string },
+  planDetails?: {
+    title?: string
+    priceCents?: number
+    paymentMethod?: string
+    tierId?: string
+    tierName?: string
+  },
 ) => {
   const existing = await getSubscription(userId)
-  const planName = planDetails?.title || PREMIUM_PLAN.name
+  const planName = planDetails?.title || planDetails?.tierName || PREMIUM_PLAN.name
   const price = planDetails?.priceCents ?? PREMIUM_PLAN.priceCents
   const paymentMethod = planDetails?.paymentMethod || 'pix'
+  const tierId = planDetails?.tierId
+  const tierName = planDetails?.tierName || planName
 
   if (existing) {
     await pb.collection('subscriptions').update<Subscription>(existing.id, {
@@ -70,6 +78,8 @@ export const subscribe = async (
       price_cents: price,
       payment_method: paymentMethod,
       ...(creatorId ? { creator: creatorId } : {}),
+      ...(tierId ? { tier_id: tierId } : {}),
+      ...(tierName ? { tier_name: tierName } : {}),
     })
   } else {
     await pb.collection('subscriptions').create<Subscription>({
@@ -79,6 +89,8 @@ export const subscribe = async (
       active: true,
       payment_method: paymentMethod,
       ...(creatorId ? { creator: creatorId } : {}),
+      ...(tierId ? { tier_id: tierId } : {}),
+      ...(tierName ? { tier_name: tierName } : {}),
     })
   }
   const updated = await pb.collection('users').update(userId, { is_premium: true })
@@ -90,7 +102,7 @@ export const subscribe = async (
         user: creatorId,
         actor: userId,
         type: 'subscription',
-        amount_cents: PREMIUM_PLAN.priceCents,
+        amount_cents: price,
         read: false,
       })
     } catch {

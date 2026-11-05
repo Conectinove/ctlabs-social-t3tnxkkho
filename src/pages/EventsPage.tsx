@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import EventDialog from '@/components/EventDialog'
+import EventCheckoutDialog from '@/components/EventCheckoutDialog'
+import LiveStreamPlayerDialog from '@/components/LiveStreamPlayerDialog'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -10,8 +12,15 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { EventItem } from '@/types'
-import { getEvents, toggleEventAttendance, cancelEvent, checkIsAttending } from '@/services/events'
+import {
+  getEvents,
+  toggleEventAttendance,
+  cancelEvent,
+  checkIsAttending,
+  getEventTicketsRevenue,
+} from '@/services/events'
 import { eventImageUrl } from '@/lib/media'
+import { formatBRL } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
 import {
   Calendar,
@@ -23,6 +32,10 @@ import {
   Plus,
   Radio,
   Users2,
+  Ticket,
+  Play,
+  DollarSign,
+  TrendingUp,
   X,
   XCircle,
 } from 'lucide-react'
@@ -62,6 +75,12 @@ export default function EventsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState<EventItem | null>(null)
   const [attendingMap, setAttendingMap] = useState<Record<string, boolean>>({})
+  const [checkoutEvent, setCheckoutEvent] = useState<EventItem | null>(null)
+  const [watchingEvent, setWatchingEvent] = useState<EventItem | null>(null)
+  const [ticketsRevenue, setTicketsRevenue] = useState<{ totalCents: number; paidCount: number }>({
+    totalCents: 0,
+    paidCount: 0,
+  })
 
   const load = async () => {
     setLoading(true)
@@ -77,6 +96,9 @@ export default function EventsPage() {
           }),
         )
         setAttendingMap(map)
+        getEventTicketsRevenue(user.id)
+          .then(setTicketsRevenue)
+          .catch(() => {})
       }
     } catch {
       setEvents([])
@@ -162,11 +184,21 @@ export default function EventsPage() {
       return a.dateObj.getTime() - b.dateObj.getTime()
     })
 
-  const handleToggleAttendance = async (eventId: string) => {
+  const handleToggleAttendance = async (event: EventItem) => {
     if (!user) {
       openAuth('login')
       return
     }
+
+    const eventId = event.id
+    const isAttending = Boolean(attendingMap[eventId])
+
+    // Se o evento é pago e o usuário ainda NÃO está inscrito, abre modal de checkout simulado
+    if (event.is_paid && !isAttending) {
+      setCheckoutEvent(event)
+      return
+    }
+
     try {
       const res = await toggleEventAttendance(eventId)
       setAttendingMap((prev) => ({ ...prev, [eventId]: res.attending }))
@@ -245,6 +277,33 @@ export default function EventsPage() {
           </Button>
         }
       />
+
+      {/* Painel de Ingressos e Receita para o Criador (quando logado) */}
+      {user && ticketsRevenue.totalCents > 0 && (
+        <div className="mx-4 my-3 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent p-4 flex items-center justify-between gap-3 dark:border-amber-900/50">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-2xl bg-amber-500/20 text-amber-600 dark:text-amber-400">
+              <Ticket className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300">
+                Painel de Ingressos • Seus Eventos
+              </p>
+              <p className="text-xs text-muted-foreground">
+                <strong className="text-foreground">{ticketsRevenue.paidCount}</strong> ingressos
+                vendidos • Total acumulado:{' '}
+                <strong className="text-emerald-600 dark:text-emerald-400">
+                  {formatBRL(ticketsRevenue.totalCents)}
+                </strong>{' '}
+                (simulado)
+              </p>
+            </div>
+          </div>
+          <Badge className="bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shrink-0">
+            <TrendingUp className="mr-1 h-3.5 w-3.5" /> Monetização Ativa
+          </Badge>
+        </div>
+      )}
 
       {/* Barra de Filtros por Escopo (Todos vs Meus Eventos) se logado */}
       {user && (
@@ -491,6 +550,12 @@ export default function EventsPage() {
                           CATEGORY_LABELS[ev.category] || 'Evento'
                         )}
                       </Badge>
+                      {ev.is_paid && (
+                        <Badge className="bg-amber-500 text-white rounded-full px-2.5 py-1 text-[11px] font-black">
+                          <Ticket className="mr-1 h-3 w-3 inline" />
+                          {formatBRL(ev.price_cents || 0)}
+                        </Badge>
+                      )}
                       {isCancelled && (
                         <Badge
                           variant="destructive"
@@ -505,7 +570,7 @@ export default function EventsPage() {
 
                 <div className="p-4 space-y-3">
                   {!ev.image && (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <Badge
                         variant="secondary"
                         className={cn(
@@ -517,6 +582,12 @@ export default function EventsPage() {
                       >
                         {ev.isLive ? 'Ao vivo agora' : CATEGORY_LABELS[ev.category]}
                       </Badge>
+                      {ev.is_paid && (
+                        <Badge className="bg-amber-500 text-white rounded-full px-2 py-0.5 text-[10px] font-black">
+                          <Ticket className="mr-1 h-3 w-3 inline" />
+                          Ingresso: {formatBRL(ev.price_cents || 0)}
+                        </Badge>
+                      )}
                       {isCancelled && (
                         <Badge variant="destructive" className="rounded-full text-[10px]">
                           Cancelado
@@ -582,12 +653,14 @@ export default function EventsPage() {
                         <Button
                           size="sm"
                           variant={isAttending ? 'outline' : 'default'}
-                          onClick={() => handleToggleAttendance(ev.id)}
+                          onClick={() => handleToggleAttendance(ev)}
                           className={cn(
                             'rounded-full font-bold text-xs',
                             isAttending
                               ? 'border-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100'
-                              : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc]',
+                              : ev.is_paid
+                                ? 'bg-amber-500 text-white hover:bg-amber-600'
+                                : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc]',
                           )}
                         >
                           {isAttending ? (
@@ -595,12 +668,29 @@ export default function EventsPage() {
                               <Check className="mr-1.5 h-3.5 w-3.5" />
                               Presença Confirmada
                             </>
+                          ) : ev.is_paid ? (
+                            <>
+                              <Ticket className="mr-1.5 h-3.5 w-3.5" />
+                              Comprar Ingresso ({formatBRL(ev.price_cents || 0)})
+                            </>
                           ) : (
                             <>
                               <Plus className="mr-1.5 h-3.5 w-3.5" />
-                              Participar
+                              Participar Grátis
                             </>
                           )}
+                        </Button>
+                      )}
+
+                      {/* Botão Assistir Live se o evento tiver stream e estiver ao vivo */}
+                      {(ev.isLive || ev.is_live_stream) && ev.stream_channel && (
+                        <Button
+                          size="sm"
+                          onClick={() => setWatchingEvent(ev)}
+                          className="rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
+                        >
+                          <Play className="mr-1.5 h-3.5 w-3.5 fill-white" />
+                          Assistir Live
                         </Button>
                       )}
 
@@ -654,6 +744,21 @@ export default function EventsPage() {
         onOpenChange={setDialogOpen}
         initialEvent={editingEvent}
         onSaved={load}
+      />
+
+      <EventCheckoutDialog
+        open={!!checkoutEvent}
+        onOpenChange={(op) => !op && setCheckoutEvent(null)}
+        event={checkoutEvent}
+        onSuccess={() => {
+          load()
+        }}
+      />
+
+      <LiveStreamPlayerDialog
+        open={!!watchingEvent}
+        onOpenChange={(op) => !op && setWatchingEvent(null)}
+        event={watchingEvent}
       />
     </div>
   )
