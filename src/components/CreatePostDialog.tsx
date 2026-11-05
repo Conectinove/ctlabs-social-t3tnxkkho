@@ -36,6 +36,7 @@ import { formatBRL } from '@/lib/monetization'
 import { Post, PostType } from '@/types'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import AudioPlayer from '@/components/AudioPlayer'
+import CreateBundleDialog from '@/components/CreateBundleDialog'
 import { cn } from '@/lib/utils'
 
 const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
@@ -92,6 +93,7 @@ export default function CreatePostDialog({
   const [streamTitle, setStreamTitle] = useState('')
   const [streamUrl, setStreamUrl] = useState('')
   const [loading, setLoading] = useState(false)
+  const [createBundleOpen, setCreateBundleOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
   const audioRef = useRef<HTMLInputElement>(null)
@@ -743,9 +745,18 @@ export default function CreatePostDialog({
               placeholder="19,90"
               inputMode="decimal"
             />
-            <p className="text-[11px] text-zinc-500">
-              Valor em reais que o leitor pagará (simulado) para desbloquear este conteúdo.
-            </p>
+            <div className="flex items-center justify-between pt-1">
+              <p className="text-[11px] text-zinc-500">
+                Valor em reais que o leitor pagará (simulado) para desbloquear este conteúdo.
+              </p>
+              <button
+                type="button"
+                onClick={() => setCreateBundleOpen(true)}
+                className="text-[11px] font-black text-[#4d0cff] hover:underline"
+              >
+                + Montar Pacote/Combo
+              </button>
+            </div>
           </div>
         )}
 
@@ -835,6 +846,9 @@ export default function CreatePostDialog({
           </div>
         </div>
       </DialogContent>
+      {createBundleOpen && (
+        <CreateBundleDialog open={createBundleOpen} onOpenChange={setCreateBundleOpen} />
+      )}
     </Dialog>
   )
 }

@@ -14,6 +14,8 @@ import {
   ShieldCheck,
   ShoppingBag,
   UsersRound,
+  Users2,
+  Calendar,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -30,6 +32,8 @@ const navigation = [
   { label: 'Galeria', icon: GalleryHorizontal, href: '/galeria' },
   { label: 'Notificações', icon: Bell, href: '/notificacoes' },
   { label: 'Conversas', icon: MessageSquare, href: '/conversas' },
+  { label: 'Grupos', icon: Users2, href: '/grupos' },
+  { label: 'Eventos', icon: Calendar, href: '/eventos' },
   { label: 'Configurações', icon: Settings, href: '/configuracoes' },
   { label: 'Comunidade', icon: UsersRound, href: '/comunidades' },
   { label: 'Marketplace', icon: ShoppingBag, href: '/marketplace' },
@@ -42,15 +46,25 @@ export default function AppSidebar() {
   const { openAuth } = useAuthDialog()
   const navigate = useNavigate()
   const [communities, setCommunities] = useState<Community[]>([])
+  const [unreadMessages, setUnreadMessages] = useState(0)
 
   useEffect(() => {
     if (!user) {
       setCommunities([])
+      setUnreadMessages(0)
       return
     }
     getUserCommunities(user.id)
       .then(setCommunities)
       .catch(() => setCommunities([]))
+
+    import('@/lib/pocketbase/client').then(({ default: pbClient }) => {
+      pbClient
+        .collection('messages')
+        .getList(1, 1, { filter: `recipient='${user.id}' && read=false` })
+        .then((res) => setUnreadMessages(res.totalItems))
+        .catch(() => setUnreadMessages(0))
+    })
   }, [user])
 
   const createPost = () => {
@@ -100,6 +114,11 @@ export default function AppSidebar() {
             {item.label}
             {item.href === '/notificacoes' && user && (
               <span className="ml-auto h-2 w-2 rounded-full bg-[#ff2449]" />
+            )}
+            {item.href === '/conversas' && unreadMessages > 0 && (
+              <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[#4d0cff] px-1 text-[10px] font-black text-white">
+                {unreadMessages > 9 ? '9+' : unreadMessages}
+              </span>
             )}
           </NavLink>
         ))}

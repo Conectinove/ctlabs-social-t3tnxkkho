@@ -37,6 +37,20 @@ export const communityBannerUrl = (community?: Community | null) => {
   return `https://img.usecurling.com/p/1200/360?q=${community?.slug === 'angels' ? 'angel sky' : 'gaming community'}&color=purple`
 }
 
+export const eventImageUrl = (
+  event?: { collectionId?: string; id?: string; image?: string } | null,
+) => {
+  if (!event?.image) return 'https://img.usecurling.com/p/800/400?q=event%20meetup&color=purple'
+  return fileUrl(event.collectionId || 'events', event.id || '', event.image)
+}
+
+export const groupImageUrl = (
+  group?: { collectionId?: string; id?: string; image?: string } | null,
+) => {
+  if (!group?.image) return 'https://img.usecurling.com/p/200/200?q=chat%20group&color=blue'
+  return fileUrl(group.collectionId || 'groups', group.id || '', group.image)
+}
+
 export const postImageUrl = (post: Post) => {
   if (post.image) return fileUrl('posts', post.id, post.image)
   if (!post.is_live_post) return ''

@@ -25,6 +25,9 @@ import { avatarUrl, postAudioUrl, postImageUrl, postVideoUrl, timeAgo } from '@/
 import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, sharePost, toggleLike } from '@/services/posts'
 import { hasPurchasedPost, purchasePost } from '@/services/recommendationPosts'
+import { getBundlesForPost } from '@/services/bundles'
+import BundleCheckoutDialog from '@/components/BundleCheckoutDialog'
+import { PostBundle } from '@/types'
 import {
   Dialog,
   DialogContent,
@@ -69,6 +72,9 @@ export default function PostCard({
   const [card, setCard] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [articleExpanded, setArticleExpanded] = useState(false)
+  const [postBundles, setPostBundles] = useState<PostBundle[]>([])
+  const [selectedBundle, setSelectedBundle] = useState<PostBundle | null>(null)
+  const [bundleCheckoutOpen, setBundleCheckoutOpen] = useState(false)
   const image = postImageUrl(post)
 
   const isOwnPost = user?.id === author?.id
@@ -79,8 +85,13 @@ export default function PostCard({
     if (!user) return
     checkIsLiked(post.id).then(setLiked)
     if (author && author.id !== user.id) checkIsFollowing(author.id).then(setFollowing)
-    if (post.is_paid) hasPurchasedPost(post.id).then(setPurchased)
-  }, [post.id, author?.id, user?.id])
+    if (post.is_paid) {
+      hasPurchasedPost(post.id).then(setPurchased)
+      getBundlesForPost(post.id)
+        .then(setPostBundles)
+        .catch(() => {})
+    }
+  }, [post.id, author?.id, user?.id, post.is_paid])
 
   const requireAuth = () => {
     if (!user) {
@@ -321,12 +332,25 @@ export default function PostCard({
                 {formatBRL(post.price_cents)}. Desbloqueie para visualizar, ouvir, assistir ou
                 votar.
               </p>
-              <button
-                onClick={openUnlock}
-                className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
-              >
-                Desbloquear por {formatBRL(post.price_cents)}
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  onClick={openUnlock}
+                  className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
+                >
+                  Desbloquear avulso por {formatBRL(post.price_cents)}
+                </button>
+                {postBundles.length > 0 && (
+                  <button
+                    onClick={() => {
+                      setSelectedBundle(postBundles[0])
+                      setBundleCheckoutOpen(true)
+                    }}
+                    className="rounded-full border border-violet-300 bg-white px-4 py-2 text-xs font-black text-[#4d0cff] shadow-sm transition hover:bg-violet-50"
+                  >
+                    📦 Comprar no combo ({postBundles.length})
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         ) : (
@@ -586,6 +610,12 @@ export default function PostCard({
         open={shareOpen}
         onOpenChange={setShareOpen}
         onShared={(count) => onMetricsChange?.(post.id, { shares_count: count })}
+      />
+      <BundleCheckoutDialog
+        bundle={selectedBundle}
+        open={bundleCheckoutOpen}
+        onOpenChange={setBundleCheckoutOpen}
+        onPurchased={() => setPurchased(true)}
       />
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="sm:max-w-[400px]">

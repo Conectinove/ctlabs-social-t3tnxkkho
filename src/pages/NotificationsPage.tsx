@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   UserPlus,
   Users2,
+  Layers,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
@@ -109,6 +110,10 @@ export default function NotificationsPage() {
         return item.amount_cents
           ? `comprou seu post pago por ${formatBRL(item.amount_cents)}`
           : 'desbloqueou seu post pago'
+      case 'bundle_purchase':
+        return item.amount_cents
+          ? `comprou seu combo de posts por ${formatBRL(item.amount_cents)}`
+          : 'desbloqueou seu combo de posts'
       case 'subscription':
         return item.amount_cents
           ? `assinou seu plano Ctlabs Premium (${formatBRL(item.amount_cents)}/mês)`
@@ -140,6 +145,8 @@ export default function NotificationsPage() {
         return <HandCoins className="h-4 w-4 text-amber-500" />
       case 'purchase':
         return <ShoppingBag className="h-4 w-4 text-violet-600" />
+      case 'bundle_purchase':
+        return <Layers className="h-4 w-4 text-[#4d0cff]" />
       case 'subscription':
         return <Crown className="h-4 w-4 text-amber-600" />
       case 'community_post':

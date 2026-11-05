@@ -1,7 +1,7 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
-import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { AuthDialogProvider } from '@/contexts/AuthDialogContext'
 import Index from '@/pages/Index'
@@ -20,6 +20,8 @@ import ProductDetailPage from '@/pages/ProductDetailPage'
 import SellProductPage from '@/pages/SellProductPage'
 import LivePage from '@/pages/LivePage'
 import ModerationPage from '@/pages/ModerationPage'
+import EventsPage from '@/pages/EventsPage'
+import GroupsPage from '@/pages/GroupsPage'
 import NotFound from '@/pages/NotFound'
 import Layout from '@/components/Layout'
 
@@ -37,6 +39,8 @@ const App = () => (
               <Route path="/galeria" element={<GalleryPage />} />
               <Route path="/notificacoes" element={<NotificationsPage />} />
               <Route path="/conversas" element={<ConversationsPage />} />
+              <Route path="/grupos" element={<GroupsPage />} />
+              <Route path="/eventos" element={<EventsPage />} />
               <Route path="/configuracoes" element={<SettingsPage />} />
               <Route path="/comunidades" element={<CommunitiesPage />} />
               <Route path="/comunidade/:slug" element={<CommunityPage />} />
@@ -49,8 +53,8 @@ const App = () => (
               <Route path="/marketplace" element={<MarketplacePage />} />
               <Route path="/marketplace/vender" element={<SellProductPage />} />
               <Route path="/marketplace/:id" element={<ProductDetailPage />} />
+              <Route path="*" element={<NotFound />} />
             </Route>
-            <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthDialogProvider>
       </AuthProvider>

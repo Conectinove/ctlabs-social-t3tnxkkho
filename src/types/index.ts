@@ -247,6 +247,96 @@ export interface PostPurchase {
   updated?: string
 }
 
+export interface PostBundle {
+  id: string
+  author: string
+  title: string
+  description?: string
+  posts: string[]
+  price_cents: number
+  created?: string
+  updated?: string
+  expand?: {
+    author?: User
+    posts?: Post[]
+  }
+}
+
+export interface BundlePurchase {
+  id: string
+  bundle: string
+  buyer: string
+  price_cents?: number
+  created?: string
+  updated?: string
+  expand?: {
+    bundle?: PostBundle
+    buyer?: User
+  }
+}
+
+export type EventCategory = 'live' | 'meetup' | 'gaming' | 'podcast' | 'outro'
+
+export interface EventItem {
+  id: string
+  creator: string
+  title: string
+  description?: string
+  event_date: string
+  category: EventCategory
+  image?: string
+  link?: string
+  community?: string
+  is_cancelled?: boolean
+  attendees_count?: number
+  created?: string
+  updated?: string
+  expand?: {
+    creator?: User
+    community?: Community
+  }
+}
+
+export interface EventAttendee {
+  id: string
+  event: string
+  user: string
+  created?: string
+  updated?: string
+  expand?: {
+    user?: User
+    event?: EventItem
+  }
+}
+
+export interface Group {
+  id: string
+  owner: string
+  name: string
+  description?: string
+  image?: string
+  members?: string[]
+  last_message_text?: string
+  last_message_time?: string
+  created?: string
+  updated?: string
+  expand?: {
+    owner?: User
+  }
+}
+
+export interface GroupMessage {
+  id: string
+  group: string
+  sender: string
+  text: string
+  created: string
+  updated: string
+  expand?: {
+    sender?: User
+  }
+}
+
 export type NotificationType =
   | 'like'
   | 'comment'
@@ -258,6 +348,7 @@ export type NotificationType =
   | 'subscription'
   | 'community_post'
   | 'community_member_joined'
+  | 'bundle_purchase'
 
 export interface NotificationItem {
   id: string

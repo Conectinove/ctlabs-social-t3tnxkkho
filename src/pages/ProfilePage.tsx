@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Ban, Edit3, Grid3X3, Loader2, ShieldAlert, UserCheck, UserPlus, UserX } from 'lucide-react'
+import {
+  Ban,
+  Edit3,
+  Grid3X3,
+  Loader2,
+  MessageCircle,
+  ShieldAlert,
+  UserCheck,
+  UserPlus,
+  UserX,
+} from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -183,14 +193,35 @@ export default function ProfilePage() {
               ) : (
                 <>
                   {!blockedByThem && (
-                    <Button
-                      onClick={follow}
-                      variant={isFollowing ? 'outline' : 'default'}
-                      className={isFollowing ? 'rounded-full' : 'rounded-full bg-[#4d0cff]'}
-                    >
-                      <UserPlus className="mr-2 h-4 w-4" />
-                      {isFollowing ? 'Seguindo' : 'Seguir'}
-                    </Button>
+                    <>
+                      <Button
+                        onClick={follow}
+                        variant={isFollowing ? 'outline' : 'default'}
+                        className={
+                          isFollowing
+                            ? 'rounded-full font-bold'
+                            : 'rounded-full bg-[#4d0cff] font-bold'
+                        }
+                      >
+                        <UserPlus className="mr-2 h-4 w-4" />
+                        {isFollowing ? 'Seguindo' : 'Seguir'}
+                      </Button>
+
+                      <Button
+                        onClick={() => {
+                          if (!user) {
+                            openAuth('login')
+                            return
+                          }
+                          navigate(`/conversas?user=${profile.id}`)
+                        }}
+                        variant="outline"
+                        className="rounded-full font-bold border-zinc-300 text-zinc-700 hover:border-[#4d0cff] hover:text-[#4d0cff]"
+                      >
+                        <MessageCircle className="mr-2 h-4 w-4" />
+                        Mensagem
+                      </Button>
+                    </>
                   )}
                   <Button
                     onClick={() => setBlockConfirmOpen(true)}

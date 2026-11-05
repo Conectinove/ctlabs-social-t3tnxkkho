@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Community, User } from '@/types'
 import { getCommunities } from '@/services/communities'
 import { getUsers, toggleFollow } from '@/services/users'
+import UpcomingEventsWidget from '@/components/UpcomingEventsWidget'
 import { getLiveUsers } from '@/services/lives'
 import { liveElapsed } from '@/pages/LivePage'
 import { STREAM_PLATFORMS } from '@/lib/streaming'
@@ -69,6 +70,8 @@ export default function RightRail() {
   return (
     <aside className="sticky top-0 hidden h-screen w-[338px] shrink-0 overflow-y-auto px-3 py-7 xl:block">
       <div className="space-y-4">
+        <UpcomingEventsWidget />
+
         <section className={railCard}>
           <h2 className="mb-4 flex items-center gap-2 text-[15px] font-black">
             <Radio className="h-4 w-4 text-[#ff2449]" />

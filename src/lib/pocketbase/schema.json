@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T18:40:36.057Z",
+  "generatedAt": "2026-11-05T19:08:18.040Z",
   "collections": [
     {
       "name": "users",
@@ -1148,6 +1148,376 @@
         "CREATE INDEX idx_blocks_blocker ON blocks (blocker)",
         "CREATE INDEX idx_blocks_blocked ON blocks (blocked)"
       ]
+    },
+    {
+      "name": "post_bundles",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && author = @request.auth.id",
+        "update": "@request.auth.id != '' && author = @request.auth.id",
+        "delete": "@request.auth.id != '' && author = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "author",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "posts",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_post_bundles_author ON post_bundles (author)"]
+    },
+    {
+      "name": "bundle_purchases",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && buyer = @request.auth.id",
+        "view": "@request.auth.id != '' && buyer = @request.auth.id",
+        "create": "@request.auth.id != '' && buyer = @request.auth.id",
+        "update": "",
+        "delete": "@request.auth.id != '' && buyer = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "bundle",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "post_bundles"
+        },
+        {
+          "name": "buyer",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "price_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_bundle_purchases_bundle_buyer ON bundle_purchases (bundle, buyer)",
+        "CREATE INDEX idx_bundle_purchases_buyer ON bundle_purchases (buyer)"
+      ]
+    },
+    {
+      "name": "events",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && creator = @request.auth.id",
+        "update": "@request.auth.id != '' && creator = @request.auth.id",
+        "delete": "@request.auth.id != '' && creator = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "event_date",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["live", "meetup", "gaming", "podcast", "outro"]
+        },
+        {
+          "name": "image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "link",
+          "type": "url",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "community",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "communities"
+        },
+        {
+          "name": "is_cancelled",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attendees_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_events_creator ON events (creator)",
+        "CREATE INDEX idx_events_date ON events (event_date)"
+      ]
+    },
+    {
+      "name": "event_attendees",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "event",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "events"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_event_attendees_event_user ON event_attendees (event, user)",
+        "CREATE INDEX idx_event_attendees_event ON event_attendees (event)"
+      ]
+    },
+    {
+      "name": "groups",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && owner = @request.auth.id",
+        "update": "@request.auth.id != '' && owner = @request.auth.id",
+        "delete": "@request.auth.id != '' && owner = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "owner",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "members",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "last_message_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_message_time",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_groups_owner ON groups (owner)"]
+    },
+    {
+      "name": "group_messages",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && sender = @request.auth.id",
+        "update": "@request.auth.id != '' && sender = @request.auth.id",
+        "delete": "@request.auth.id != '' && sender = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "group",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "groups"
+        },
+        {
+          "name": "sender",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_group_messages_group ON group_messages (group, created)"]
     }
   ]
 }

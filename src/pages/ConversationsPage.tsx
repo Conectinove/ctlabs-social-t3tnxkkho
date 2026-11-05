@@ -1,25 +1,29 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Loader2, MessageCircle, Search, Send } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Loader2, MessageCircle, Search, Send, ShieldAlert, CheckCheck } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Message, User } from '@/types'
-import { getMessages, sendMessage } from '@/services/social'
-import { getUsers } from '@/services/users'
+import { getMessages, sendMessage, markMessageRead } from '@/services/social'
+import { getUsers, getUserById } from '@/services/users'
 import { checkIsBlocked, getMyBlockRelationshipIds } from '@/services/blocks'
-import { ShieldAlert } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { timeAgo } from '@/lib/media'
 import { cn } from '@/lib/utils'
+import pb from '@/lib/pocketbase/client'
 
 export default function ConversationsPage() {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
+  const [searchParams] = useSearchParams()
+  const targetUserId = searchParams.get('user')
+
   const [users, setUsers] = useState<User[]>([])
   const [messages, setMessages] = useState<Message[]>([])
   const [selected, setSelected] = useState<User | null>(null)
@@ -28,6 +32,7 @@ export default function ConversationsPage() {
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [selectedBlocked, setSelectedBlocked] = useState(false)
+  const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!user) {
@@ -38,37 +43,123 @@ export default function ConversationsPage() {
       getUsers({ filter: `id!='${user.id}'`, limit: 100 }),
       getMessages(),
       getMyBlockRelationshipIds(user.id),
+      targetUserId ? getUserById(targetUserId).catch(() => null) : Promise.resolve(null),
     ])
-      .then(([people, list, blockInfo]) => {
+      .then(([people, list, blockInfo, targetUser]) => {
         // Ocultar usuários bloqueados da lista inicial de contatos
-        const visiblePeople = people.filter((p) => !blockInfo.allHiddenUserIds.includes(p.id))
+        let visiblePeople = people.filter((p) => !blockInfo.allHiddenUserIds.includes(p.id))
+
+        // Se veio query param com um targetUser válido e não bloqueado, garantir que está na lista
+        if (targetUser && !blockInfo.allHiddenUserIds.includes(targetUser.id)) {
+          if (!visiblePeople.some((p) => p.id === targetUser.id)) {
+            visiblePeople = [targetUser, ...visiblePeople]
+          }
+          setSelected(targetUser)
+        } else {
+          // Selecionar o contato com mensagem mais recente ou o primeiro
+          const sortedList = [...list].sort(
+            (a, b) => new Date(b.created).getTime() - new Date(a.created).getTime(),
+          )
+          const mostRecentPartnerId = sortedList[0]
+            ? sortedList[0].sender === user.id
+              ? sortedList[0].recipient
+              : sortedList[0].sender
+            : null
+
+          const initial =
+            visiblePeople.find((p) => p.id === mostRecentPartnerId) || visiblePeople[0] || null
+          setSelected(initial)
+        }
+
         setUsers(visiblePeople)
         setMessages(list)
-        const firstId = list.length
-          ? list[list.length - 1].sender === user.id
-            ? list[list.length - 1].recipient
-            : list[list.length - 1].sender
-          : visiblePeople[0]?.id
-        setSelected(visiblePeople.find((p) => p.id === firstId) || visiblePeople[0] || null)
       })
       .finally(() => setLoading(false))
-  }, [user])
+  }, [user, targetUserId])
+
+  // Inscrição Realtime em novas mensagens privadas
+  useEffect(() => {
+    if (!user) return
+    let unsub: (() => void) | null = null
+
+    pb.collection('messages')
+      .subscribe<Message>('*', (e) => {
+        if (e.action === 'create') {
+          const rec = e.record
+          if (rec.sender === user.id || rec.recipient === user.id) {
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === rec.id)) return prev
+              return [...prev, rec]
+            })
+            // Se estiver na conversa com o remetente, marcar lida
+            if (selected && rec.sender === selected.id) {
+              markMessageRead(rec.id).catch(() => {})
+            }
+          }
+        }
+      })
+      .then((u) => {
+        unsub = u
+      })
+      .catch(() => {})
+
+    return () => {
+      if (unsub) unsub()
+      else
+        pb.collection('messages')
+          .unsubscribe('*')
+          .catch(() => {})
+    }
+  }, [user?.id, selected?.id])
 
   useEffect(() => {
     if (selected && user) {
       checkIsBlocked(selected.id).then((res) => setSelectedBlocked(res.isBlocked))
+      // Marcar como lidas todas as mensagens não lidas deste remetente
+      messages
+        .filter((m) => m.sender === selected.id && m.recipient === user.id && !m.read)
+        .forEach((m) => {
+          markMessageRead(m.id).catch(() => {})
+        })
+      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
     } else {
       setSelectedBlocked(false)
     }
   }, [selected, user])
 
-  const contacts = useMemo(
-    () =>
-      users.filter((person) =>
-        `${person.name} ${person.username}`.toLowerCase().includes(search.toLowerCase()),
-      ),
-    [users, search],
-  )
+  // Contagem de não lidas por usuário e mapa de última mensagem para ordenação
+  const userStats = useMemo(() => {
+    if (!user) return { unreadCounts: {}, lastMessageTimes: {} }
+    const unreadCounts: Record<string, number> = {}
+    const lastMessageTimes: Record<string, number> = {}
+
+    messages.forEach((m) => {
+      const partnerId = m.sender === user.id ? m.recipient : m.sender
+      const time = new Date(m.created).getTime()
+      if (!lastMessageTimes[partnerId] || time > lastMessageTimes[partnerId]) {
+        lastMessageTimes[partnerId] = time
+      }
+      if (m.recipient === user.id && !m.read) {
+        unreadCounts[m.sender] = (unreadCounts[m.sender] || 0) + 1
+      }
+    })
+
+    return { unreadCounts, lastMessageTimes }
+  }, [messages, user])
+
+  // Contatos filtrados e ordenados pela mensagem mais recente primeiro
+  const contacts = useMemo(() => {
+    const filtered = users.filter((person) =>
+      `${person.name} ${person.username}`.toLowerCase().includes(search.toLowerCase()),
+    )
+
+    return filtered.sort((a, b) => {
+      const timeA = userStats.lastMessageTimes[a.id] || 0
+      const timeB = userStats.lastMessageTimes[b.id] || 0
+      return timeB - timeA
+    })
+  }, [users, search, userStats.lastMessageTimes])
+
   const conversation = useMemo(
     () =>
       selected && user
@@ -97,6 +188,7 @@ export default function ConversationsPage() {
       const message = await sendMessage(selected.id, text.trim())
       setMessages((prev) => [...prev, message])
       setText('')
+      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 50)
     } catch (error) {
       toast({
         title: 'Não foi possível enviar',
@@ -126,16 +218,16 @@ export default function ConversationsPage() {
     )
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[940px] border-x border-zinc-200">
+    <div className="mx-auto min-h-screen w-full max-w-[940px] border-x border-zinc-200 bg-white">
       <PageHeader title="Conversas" subtitle="Mensagens privadas individuais" />
       {loading ? (
         <div className="grid h-72 place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
         </div>
       ) : (
-        <div className="flex h-[calc(100vh-68px)]">
+        <div className="flex h-[calc(100vh-140px)]">
           <aside
-            className={cn('w-full shrink-0 border-r sm:w-[300px]', selected && 'hidden sm:block')}
+            className={cn('w-full shrink-0 border-r sm:w-[320px]', selected && 'hidden sm:block')}
           >
             <div className="p-3">
               <div className="relative">
@@ -144,94 +236,137 @@ export default function ConversationsPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar pessoas"
-                  className="rounded-full bg-zinc-100 pl-9"
+                  className="rounded-full bg-zinc-100 pl-9 text-xs"
                 />
               </div>
             </div>
-            <div className="overflow-y-auto">
+            <div className="overflow-y-auto divide-y divide-zinc-100">
               {contacts.map((person) => {
                 const last = [...messages]
                   .reverse()
                   .find((m) => m.sender === person.id || m.recipient === person.id)
+                const unread = userStats.unreadCounts[person.id] || 0
+
                 return (
                   <button
                     key={person.id}
                     onClick={() => setSelected(person)}
                     className={cn(
-                      'flex w-full gap-3 px-4 py-3 text-left hover:bg-zinc-50',
-                      selected?.id === person.id && 'bg-violet-50',
+                      'flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-zinc-50',
+                      selected?.id === person.id && 'bg-violet-50/80',
                     )}
                   >
-                    <ProfileAvatar user={person} size="md" />
+                    <div className="relative shrink-0">
+                      <ProfileAvatar user={person} size="md" />
+                      {unread > 0 && (
+                        <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#4d0cff] px-1 text-[10px] font-black text-white">
+                          {unread > 9 ? '9+' : unread}
+                        </span>
+                      )}
+                    </div>
                     <span className="min-w-0 flex-1">
-                      <span className="flex justify-between">
-                        <b className="truncate text-sm">{person.name}</b>
-                        <small className="text-[10px] text-zinc-400">
+                      <span className="flex items-center justify-between gap-1">
+                        <b
+                          className={cn(
+                            'truncate text-sm',
+                            unread > 0 ? 'font-black text-zinc-900' : 'font-bold text-zinc-800',
+                          )}
+                        >
+                          {person.name}
+                        </b>
+                        <small className="text-[10px] text-zinc-400 shrink-0">
                           {timeAgo(last?.created)}
                         </small>
                       </span>
-                      <span className="block truncate text-xs text-zinc-500">
+                      <span
+                        className={cn(
+                          'block truncate text-xs',
+                          unread > 0 ? 'font-bold text-[#4d0cff]' : 'text-zinc-500',
+                        )}
+                      >
                         {last?.text || `Comece uma conversa com @${person.username}`}
                       </span>
                     </span>
                   </button>
                 )
               })}
+              {contacts.length === 0 && (
+                <div className="p-6 text-center text-xs text-zinc-400">
+                  Nenhum contato encontrado.
+                </div>
+              )}
             </div>
           </aside>
+
           <section className={cn('hidden min-w-0 flex-1 flex-col sm:flex', selected && 'flex')}>
             {selected ? (
               <>
-                <header className="flex h-16 items-center gap-3 border-b px-4">
-                  <button
-                    onClick={() => setSelected(null)}
-                    className="text-xs font-bold text-[#4d0cff] sm:hidden"
-                  >
-                    Voltar
-                  </button>
-                  <ProfileAvatar user={selected} size="sm" />
-                  <div>
-                    <p className="text-sm font-black">{selected.name}</p>
-                    <p className="text-[11px] text-zinc-500">@{selected.username}</p>
+                <header className="flex h-16 items-center justify-between border-b px-4 bg-white">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <button
+                      onClick={() => setSelected(null)}
+                      className="text-xs font-bold text-[#4d0cff] sm:hidden"
+                    >
+                      Voltar
+                    </button>
+                    <ProfileAvatar user={selected} size="sm" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-black text-zinc-900">{selected.name}</p>
+                      <p className="text-[11px] text-zinc-500">@{selected.username}</p>
+                    </div>
                   </div>
                 </header>
-                <div className="flex flex-1 flex-col justify-end overflow-y-auto p-4">
-                  <div className="space-y-3">
-                    {!conversation.length && (
-                      <p className="py-16 text-center text-xs text-zinc-400">
-                        Esta é uma nova conversa. Diga olá!
+
+                <div className="flex flex-1 flex-col overflow-y-auto p-4 space-y-3 bg-zinc-50/40">
+                  {!conversation.length ? (
+                    <div className="my-auto py-16 text-center">
+                      <MessageCircle className="mx-auto h-10 w-10 text-violet-200" />
+                      <p className="mt-2 text-xs font-bold text-zinc-600">
+                        Esta é uma nova conversa com {selected.name}
                       </p>
-                    )}
-                    {conversation.map((message) => (
-                      <div
-                        key={message.id}
-                        className={cn(
-                          'flex',
-                          message.sender === user?.id ? 'justify-end' : 'justify-start',
-                        )}
-                      >
+                      <p className="text-[11px] text-zinc-400">Envie uma mensagem para começar!</p>
+                    </div>
+                  ) : (
+                    conversation.map((message) => {
+                      const isMe = message.sender === user?.id
+                      return (
                         <div
-                          className={cn(
-                            'max-w-[78%] rounded-2xl px-4 py-2.5 text-sm',
-                            message.sender === user?.id
-                              ? 'rounded-br-md bg-[#4d0cff] text-white'
-                              : 'rounded-bl-md bg-zinc-100',
-                          )}
+                          key={message.id}
+                          className={cn('flex', isMe ? 'justify-end' : 'justify-start')}
                         >
-                          <p>{message.text}</p>
-                          <p
+                          <div
                             className={cn(
-                              'mt-1 text-[9px]',
-                              message.sender === user?.id ? 'text-violet-200' : 'text-zinc-400',
+                              'max-w-[78%] rounded-2xl px-4 py-2.5 text-xs shadow-xs',
+                              isMe
+                                ? 'rounded-br-none bg-[#4d0cff] text-white'
+                                : 'rounded-bl-none bg-white text-zinc-800 border border-zinc-200',
                             )}
                           >
-                            {timeAgo(message.created)}
-                          </p>
+                            <p className="leading-relaxed whitespace-pre-wrap break-words">
+                              {message.text}
+                            </p>
+                            <p
+                              className={cn(
+                                'mt-1 flex items-center justify-end gap-1 text-[9px]',
+                                isMe ? 'text-violet-200' : 'text-zinc-400',
+                              )}
+                            >
+                              <span>
+                                {new Date(message.created).toLocaleTimeString('pt-BR', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                              {isMe && message.read && <CheckCheck className="h-3 w-3 inline" />}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
+                      )
+                    })
+                  )}
+                  <div ref={messagesEndRef} />
                 </div>
+
                 {selectedBlocked ? (
                   <div className="flex items-center gap-2 border-t p-4 text-xs font-semibold text-red-600 bg-red-50">
                     <ShieldAlert className="h-4 w-4 shrink-0 text-red-500" />
@@ -240,18 +375,18 @@ export default function ConversationsPage() {
                     </span>
                   </div>
                 ) : (
-                  <form onSubmit={send} className="flex gap-2 border-t p-4">
+                  <form onSubmit={send} className="flex gap-2 border-t p-3 bg-white">
                     <Input
                       value={text}
                       onChange={(e) => setText(e.target.value)}
                       placeholder="Digite uma mensagem..."
-                      className="h-11 rounded-full"
+                      className="h-10 rounded-full text-xs"
                     />
                     <Button
                       type="submit"
                       size="icon"
                       disabled={!text.trim() || sending}
-                      className="h-11 w-11 shrink-0 rounded-full bg-[#4d0cff]"
+                      className="h-10 w-10 shrink-0 rounded-full bg-[#4d0cff] hover:bg-[#3d00dc]"
                     >
                       {sending ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -263,10 +398,13 @@ export default function ConversationsPage() {
                 )}
               </>
             ) : (
-              <div className="grid flex-1 place-items-center text-center">
+              <div className="grid flex-1 place-items-center text-center p-8">
                 <div>
                   <MessageCircle className="mx-auto h-12 w-12 text-violet-200" />
-                  <p className="mt-3 text-sm font-bold">Selecione uma conversa</p>
+                  <p className="mt-3 text-sm font-bold text-zinc-700">Selecione uma conversa</p>
+                  <p className="text-xs text-zinc-400">
+                    Escolha um contato na lista lateral para conversar.
+                  </p>
                 </div>
               </div>
             )}

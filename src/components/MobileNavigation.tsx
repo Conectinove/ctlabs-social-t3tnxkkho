@@ -1,4 +1,14 @@
-import { Bell, Home, Menu, MessageSquare, Plus, Search, ShieldCheck } from 'lucide-react'
+import {
+  Bell,
+  Calendar,
+  Home,
+  Menu,
+  MessageSquare,
+  Plus,
+  Search,
+  ShieldCheck,
+  Users2,
+} from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
@@ -39,7 +49,21 @@ export default function MobileNavigation() {
         >
           CTLABS
         </button>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => navigate('/grupos')}
+            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100"
+            title="Grupos"
+          >
+            <Users2 className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => navigate('/eventos')}
+            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100"
+            title="Eventos"
+          >
+            <Calendar className="h-4 w-4" />
+          </button>
           {user ? (
             <button onClick={() => navigate(`/perfil/${user.id}`)}>
               <ProfileAvatar user={user} size="sm" />
@@ -47,14 +71,14 @@ export default function MobileNavigation() {
           ) : (
             <button
               onClick={() => openAuth('login')}
-              className="rounded-full bg-[#4d0cff] px-4 py-2 text-xs font-bold text-white"
+              className="rounded-full bg-[#4d0cff] px-3 py-1.5 text-xs font-bold text-white"
             >
               Entrar
             </button>
           )}
           <button
             onClick={() => navigate('/configuracoes')}
-            className="grid h-9 w-9 place-items-center rounded-full border"
+            className="grid h-8 w-8 place-items-center rounded-full border text-zinc-600"
           >
             <Menu className="h-4 w-4" />
           </button>
