@@ -92,7 +92,7 @@ export default function EventDialog({
       setCommunityId(initialEvent.community || 'none')
       setImagePreview('')
       setImageFile(null)
-      setIsLiveStream(!!initialEvent.is_live_stream)
+      setIsLiveStream(!!(initialEvent.is_live || initialEvent.is_live_stream))
       setStreamPlatform(initialEvent.stream_platform || 'twitch')
       setStreamChannel(initialEvent.stream_channel || '')
       setIsPaid(!!initialEvent.is_paid)
@@ -326,7 +326,7 @@ export default function EventDialog({
                       <SelectContent>
                         {STREAM_PLATFORMS.map((plat) => (
                           <SelectItem key={plat.id} value={plat.id}>
-                            {plat.name}
+                            {plat.label}
                           </SelectItem>
                         ))}
                       </SelectContent>

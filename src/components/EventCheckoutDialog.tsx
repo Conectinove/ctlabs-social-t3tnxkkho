@@ -11,6 +11,7 @@ import { Ticket, Sparkles, CheckCircle2, ShieldCheck, Calendar, Clock } from 'lu
 import { EventItem } from '@/types'
 import { formatBRL } from '@/lib/monetization'
 import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
+import { PaymentMethodType } from '@/services/payments'
 import { purchaseEventTicket } from '@/services/events'
 import { useToast } from '@/hooks/use-toast'
 
@@ -30,6 +31,7 @@ export default function EventCheckoutDialog({
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
     method: 'pix',
     isReady: true,
@@ -42,7 +44,7 @@ export default function EventCheckoutDialog({
   const handleConfirmPurchase = async () => {
     setLoading(true)
     try {
-      await purchaseEventTicket(event.id, paymentDetails.method)
+      await purchaseEventTicket(event.id, paymentDetails.method || paymentMethod)
       setSuccess(true)
       toast({
         title: 'Ingresso adquirido com sucesso!',
@@ -122,9 +124,11 @@ export default function EventCheckoutDialog({
             <div className="space-y-2">
               <label className="text-xs font-bold text-foreground">Forma de pagamento:</label>
               <PaymentMethodSelector
-                value={paymentDetails}
-                onChange={setPaymentDetails}
                 amountCents={priceCents}
+                selectedMethod={paymentMethod}
+                onSelectMethod={setPaymentMethod}
+                onDetailsChange={setPaymentDetails}
+                disabled={loading}
               />
             </div>
 

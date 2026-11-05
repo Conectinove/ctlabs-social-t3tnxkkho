@@ -90,6 +90,7 @@ export const updateProfile = async (data: {
   subscription_title?: string
   subscription_price_cents?: number
   subscription_benefits?: string[]
+  subscription_tiers?: any[]
   subscription_cover?: File | null
   creator_community?: string
 }) => {
@@ -118,6 +119,8 @@ export const updateProfile = async (data: {
     formData.append('subscription_price_cents', String(data.subscription_price_cents))
   if (data.subscription_benefits !== undefined)
     formData.append('subscription_benefits', JSON.stringify(data.subscription_benefits))
+  if (data.subscription_tiers !== undefined)
+    formData.append('subscription_tiers', JSON.stringify(data.subscription_tiers))
   if (data.subscription_cover) formData.append('subscription_cover', data.subscription_cover)
   if (data.creator_community !== undefined)
     formData.append('creator_community', data.creator_community)

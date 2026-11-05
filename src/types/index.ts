@@ -322,6 +322,7 @@ export interface EventItem {
   is_paid?: boolean
   price_cents?: number
   is_live?: boolean
+  is_live_stream?: boolean
   stream_platform?: 'twitch' | 'kick' | 'youtube'
   stream_channel?: string
   created?: string
@@ -339,6 +340,7 @@ export interface CreatorSubscriptionTier {
   description?: string
   benefits: string[]
   is_popular?: boolean
+  color?: string
 }
 
 export interface EventAttendee {
@@ -528,7 +530,7 @@ export interface CreatorBadgeDefinition {
   title: string
   description: string
   icon: string // emoji ou nome
-  category: 'posts' | 'followers' | 'community' | 'media' | 'stream'
+  category: 'posts' | 'followers' | 'community' | 'media' | 'stream' | 'monetization'
   target: number
   unit: string
 }

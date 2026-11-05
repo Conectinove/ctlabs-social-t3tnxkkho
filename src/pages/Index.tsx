@@ -72,9 +72,12 @@ const Index = () => {
 
       // Extrair hashtags em alta das postagens carregadas ou padrões do portal
       const tagSet = new Set<string>()
-      items.forEach((p) => {
-        const matches = (p.content || '').match(/#[\w\u00C0-\u017F]+/g) || []
-        matches.forEach((t) => tagSet.add(t.replace('#', '')))
+      items.forEach((p: { content?: string }) => {
+        const contentStr: string = p.content || ''
+        const matches: RegExpMatchArray | null = contentStr.match(/#[\w\u00C0-\u017F]+/g)
+        if (matches) {
+          matches.forEach((t: string) => tagSet.add(t.replace('#', '')))
+        }
       })
       const defaultTags = [
         'streaming',

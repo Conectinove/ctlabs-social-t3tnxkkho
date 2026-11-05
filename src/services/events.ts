@@ -12,6 +12,7 @@ export interface CreateEventData {
   is_paid?: boolean
   price_cents?: number
   is_live?: boolean
+  is_live_stream?: boolean
   stream_platform?: 'twitch' | 'kick' | 'youtube'
   stream_channel?: string
 }
@@ -28,6 +29,7 @@ export interface UpdateEventData {
   is_paid?: boolean
   price_cents?: number
   is_live?: boolean
+  is_live_stream?: boolean
   stream_platform?: 'twitch' | 'kick' | 'youtube'
   stream_channel?: string
 }
@@ -50,7 +52,8 @@ export const createEvent = async (data: CreateEventData): Promise<EventItem> => 
   formData.append('is_cancelled', 'false')
   if (data.is_paid !== undefined) formData.append('is_paid', String(data.is_paid))
   if (data.price_cents !== undefined) formData.append('price_cents', String(data.price_cents))
-  if (data.is_live !== undefined) formData.append('is_live', String(data.is_live))
+  const isLiveFlag = data.is_live !== undefined ? data.is_live : data.is_live_stream
+  if (isLiveFlag !== undefined) formData.append('is_live', String(isLiveFlag))
   if (data.stream_platform) formData.append('stream_platform', data.stream_platform)
   if (data.stream_channel) formData.append('stream_channel', data.stream_channel)
 
@@ -89,7 +92,8 @@ export const updateEvent = async (id: string, data: UpdateEventData): Promise<Ev
   if (data.image) formData.append('image', data.image)
   if (data.is_paid !== undefined) formData.append('is_paid', String(data.is_paid))
   if (data.price_cents !== undefined) formData.append('price_cents', String(data.price_cents))
-  if (data.is_live !== undefined) formData.append('is_live', String(data.is_live))
+  const isLiveFlag = data.is_live !== undefined ? data.is_live : data.is_live_stream
+  if (isLiveFlag !== undefined) formData.append('is_live', String(isLiveFlag))
   if (data.stream_platform !== undefined) formData.append('stream_platform', data.stream_platform)
   if (data.stream_channel !== undefined) formData.append('stream_channel', data.stream_channel)
 

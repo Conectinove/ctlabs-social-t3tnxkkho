@@ -37,15 +37,22 @@ export interface CreatorPostStats {
 
 export interface CreatorRevenueSummary {
   tipsCents: number
+  tipsCount: number
   postSalesCents: number
+  paidPostsCents: number
+  paidPostsSoldCount: number
   bundleSalesCents: number
+  bundlesCents: number
+  bundlesSoldCount: number
   eventTicketsCents: number
+  paidTicketsCount: number
+  paidAttendeesCount: number
   subscriptionsCents: number
   totalRevenueCents: number
   totalSupporters: number
   activeSubscribers: number
+  activeSubscribersCount: number
   subscribersCount: number
-  paidTicketsCount: number
   postStats: CreatorPostStats
   transactions: {
     id: string
@@ -67,8 +74,11 @@ export interface CreatorRevenueSummary {
  */
 export async function getCreatorRevenueSummary(creatorId: string): Promise<CreatorRevenueSummary> {
   let tipsCents = 0
+  let tipsCount = 0
   let postSalesCents = 0
+  let paidPostsSoldCount = 0
   let bundleSalesCents = 0
+  let bundlesSoldCount = 0
   let eventTicketsCents = 0
   let subscriptionsCents = 0
   let paidTicketsCount = 0
@@ -167,6 +177,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     for (const t of tips) {
       const amt = t.amount_cents || 0
       tipsCents += amt
+      tipsCount += 1
       if (t.sender) supportersSet.add(t.sender)
       const senderName =
         (t.expand as any)?.sender?.username || (t.expand as any)?.sender?.name || 'Apoiador'
@@ -200,6 +211,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
         if (myPostIds.includes(p.post)) {
           const amt = p.price_cents || 0
           postSalesCents += amt
+          paidPostsSoldCount += 1
           if (p.buyer) supportersSet.add(p.buyer)
           const buyerName =
             (p.expand as any)?.buyer?.username || (p.expand as any)?.buyer?.name || 'Comprador'
@@ -236,6 +248,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
         if (myBundleIds.includes(bp.bundle)) {
           const amt = bp.price_cents || 0
           bundleSalesCents += amt
+          bundlesSoldCount += 1
           if (bp.buyer) supportersSet.add(bp.buyer)
           const buyerName =
             (bp.expand as any)?.buyer?.username || (bp.expand as any)?.buyer?.name || 'Comprador'
@@ -349,15 +362,22 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
 
   return {
     tipsCents,
+    tipsCount,
     postSalesCents,
+    paidPostsCents: postSalesCents,
+    paidPostsSoldCount,
     bundleSalesCents,
+    bundlesCents: bundleSalesCents,
+    bundlesSoldCount,
     eventTicketsCents,
+    paidTicketsCount,
+    paidAttendeesCount: paidTicketsCount,
     subscriptionsCents,
     totalRevenueCents,
     totalSupporters: supportersSet.size,
     activeSubscribers: subscribersCount,
+    activeSubscribersCount: subscribersCount,
     subscribersCount,
-    paidTicketsCount,
     postStats: {
       totalPosts,
       totalViews,

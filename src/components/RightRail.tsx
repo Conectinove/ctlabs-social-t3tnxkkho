@@ -53,7 +53,7 @@ export default function RightRail() {
         setSuggestions(smartList)
         setCommunities(comms)
         const activeLiveEvents = allEvents.filter(
-          (e) => (e.isLive || e.is_live_stream) && !e.is_cancelled && e.stream_channel,
+          (e) => (e.is_live || e.is_live_stream) && !e.is_cancelled && e.stream_channel,
         )
         setLiveEvents(activeLiveEvents.slice(0, 3))
       })
