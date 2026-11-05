@@ -51,13 +51,16 @@ export interface CommunityMember {
   }
 }
 
-export type PostType = 'text' | 'image' | 'video' | 'gif' | 'poll' | 'audio'
+export type PostType = 'text' | 'image' | 'video' | 'gif' | 'poll' | 'audio' | 'article' | 'repost'
 
 export interface Post {
   id: string
   author: string
   community?: string
+  title?: string
   content?: string
+  repost_of?: string
+  reposts_count?: number
   image?: string
   video?: string
   gif_url?: string
@@ -86,6 +89,7 @@ export interface Post {
   expand?: {
     author?: User
     community?: Community
+    repost_of?: Post
   }
 }
 
@@ -230,15 +234,25 @@ export interface PostPurchase {
   updated?: string
 }
 
+export type NotificationType =
+  | 'like'
+  | 'comment'
+  | 'follow'
+  | 'tip'
+  | 'purchase'
+  | 'poll_vote'
+  | 'repost'
+  | 'subscription'
+
 export interface NotificationItem {
   id: string
   user: string
   actor: string
-  type: 'like' | 'comment' | 'follow' | 'exclusive'
+  type: NotificationType
   post?: string
-  read?: boolean
-  created?: string
-  updated?: string
+  amount_cents?: number
+  read: boolean
+  created: string
   expand?: {
     actor?: User
     post?: Post

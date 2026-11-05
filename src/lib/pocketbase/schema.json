@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T18:14:19.151Z",
+  "generatedAt": "2026-11-05T18:27:05.685Z",
   "collections": [
     {
       "name": "users",
@@ -249,7 +249,7 @@
         "list": "",
         "view": "",
         "create": "@request.auth.id != '' && author = @request.auth.id",
-        "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.video:changed = false && @request.body.audio:changed = false && @request.body.gif_url:changed = false && @request.body.poll_question:changed = false && @request.body.poll_options:changed = false && @request.body.is_exclusive:changed = false && @request.body.is_paid:changed = false && @request.body.price_cents:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false))",
+        "update": "@request.auth.id != '' && (author = @request.auth.id || (@request.body.author:changed = false && @request.body.community:changed = false && @request.body.content:changed = false && @request.body.image:changed = false && @request.body.video:changed = false && @request.body.audio:changed = false && @request.body.gif_url:changed = false && @request.body.poll_question:changed = false && @request.body.poll_options:changed = false && @request.body.is_exclusive:changed = false && @request.body.is_paid:changed = false && @request.body.price_cents:changed = false && @request.body.is_live_post:changed = false && @request.body.stream_title:changed = false && @request.body.stream_url:changed = false && @request.body.stream_platform:changed = false && @request.body.title:changed = false && @request.body.repost_of:changed = false))",
         "delete": "@request.auth.id != '' && (author = @request.auth.id || @request.auth.is_moderator = true)"
       },
       "fields": [
@@ -394,6 +394,25 @@
           "type": "json",
           "required": false,
           "system": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reposts_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "repost_of",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "posts"
         }
       ],
       "indexes": [
@@ -644,6 +663,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "amount_cents",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_notifications_user ON notifications (user)"]

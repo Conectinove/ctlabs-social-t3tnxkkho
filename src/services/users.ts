@@ -136,3 +136,35 @@ export const getFollowingCount = async (userId: string) => {
     return 0
   }
 }
+
+/** Retorna a lista de usuários que seguem determinado usuário (seguidores). */
+export const getFollowersList = async (userId: string): Promise<User[]> => {
+  try {
+    const records = await pb.collection('follows').getFullList({
+      filter: `following='${userId}'`,
+      expand: 'follower',
+      sort: '-created',
+    })
+    return records
+      .map((r: any) => r.expand?.follower as User | undefined)
+      .filter((u): u is User => Boolean(u))
+  } catch {
+    return []
+  }
+}
+
+/** Retorna a lista de usuários que determinado usuário segue (seguindo). */
+export const getFollowingList = async (userId: string): Promise<User[]> => {
+  try {
+    const records = await pb.collection('follows').getFullList({
+      filter: `follower='${userId}'`,
+      expand: 'following',
+      sort: '-created',
+    })
+    return records
+      .map((r: any) => r.expand?.following as User | undefined)
+      .filter((u): u is User => Boolean(u))
+  } catch {
+    return []
+  }
+}

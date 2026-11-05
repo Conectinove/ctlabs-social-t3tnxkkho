@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Flag, HandCoins, MoreVertical } from 'lucide-react'
+import { Flag, HandCoins, MoreVertical, Repeat2 } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import TipDialog from '@/components/TipDialog'
 import ReportDialog from '@/components/ReportDialog'
+import RepostDialog from '@/components/RepostDialog'
 import { cn } from '@/lib/utils'
 import { Post } from '@/types'
 
@@ -50,23 +51,46 @@ export function TipButton({ post, compact }: { post: Post; compact?: boolean }) 
 }
 
 /** Menu de ações do post (⋯) — contém a opção "Denunciar". */
-export function PostMenu({ post }: { post: Post }) {
+export function PostMenu({
+  post,
+  onReposted,
+}: {
+  post: Post
+  onReposted?: (newPost: Post) => void
+}) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const [reportOpen, setReportOpen] = useState(false)
+  const [repostOpen, setRepostOpen] = useState(false)
   const isOwnPost = user?.id === post.expand?.author?.id
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button className="rounded-full p-1 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800">
+          <button
+            aria-label="Opções da publicação"
+            className="rounded-full p-1 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-800"
+          >
             <MoreVertical className="h-5 w-5" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem
-            className="text-red-600 focus:text-red-600"
+            className="cursor-pointer text-zinc-700"
+            onSelect={() => {
+              if (!user) {
+                openAuth('login')
+                return
+              }
+              setRepostOpen(true)
+            }}
+          >
+            <Repeat2 className="mr-2 h-4 w-4 text-[#4d0cff]" />
+            Repostar
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="cursor-pointer text-red-600 focus:text-red-600"
             onSelect={() => {
               if (!user) {
                 openAuth('login')
@@ -80,6 +104,12 @@ export function PostMenu({ post }: { post: Post }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <RepostDialog
+        post={post}
+        open={repostOpen}
+        onOpenChange={setRepostOpen}
+        onReposted={onReposted}
+      />
       {!isOwnPost && (
         <ReportDialog postId={post.id} open={reportOpen} onOpenChange={setReportOpen} />
       )}

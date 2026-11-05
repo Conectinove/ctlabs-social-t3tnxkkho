@@ -15,12 +15,28 @@ export const sendTip = async ({ creatorId, postId, amountCents }: SendTipData) =
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
   if (currentUserId === creatorId) throw new Error('Você não pode gorjetar seu próprio post')
-  return await pb.collection('tips').create<Tip>({
+  const created = await pb.collection('tips').create<Tip>({
     sender: currentUserId,
     creator: creatorId,
     ...(postId ? { post: postId } : {}),
     amount_cents: Math.max(1, Math.round(amountCents)),
   })
+
+  // Gerar notificação para o criador
+  try {
+    await pb.collection('notifications').create({
+      user: creatorId,
+      actor: currentUserId,
+      type: 'tip',
+      post: postId || undefined,
+      amount_cents: Math.max(1, Math.round(amountCents)),
+      read: false,
+    })
+  } catch {
+    /* falha não-bloqueante */
+  }
+
+  return created
 }
 
 /** Últimas gorjetas RECEBIDAS por um criador (visível para o próprio criador). */

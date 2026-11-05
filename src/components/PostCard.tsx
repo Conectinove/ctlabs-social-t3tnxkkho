@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import {
   Bookmark,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Crown,
   ExternalLink,
   Heart,
@@ -11,6 +14,7 @@ import {
   MessageCircle,
   Radio,
   Loader2,
+  Repeat2,
   Share2,
   ShieldCheck,
   ShoppingBag,
@@ -38,6 +42,7 @@ import { cn } from '@/lib/utils'
 import CommentsDialog from '@/components/CommentsDialog'
 import PollCard from '@/components/PollCard'
 import ShareDialog from '@/components/ShareDialog'
+import ProfileAvatar from '@/components/ProfileAvatar'
 import { PostMenu, TipButton } from '@/components/PostExtras'
 import AudioPlayer from '@/components/AudioPlayer'
 
@@ -63,6 +68,7 @@ export default function PostCard({
   const [checkoutStep, setCheckoutStep] = useState<'resumo' | 'confirmar' | 'concluido'>('resumo')
   const [card, setCard] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [articleExpanded, setArticleExpanded] = useState(false)
   const image = postImageUrl(post)
 
   const isOwnPost = user?.id === author?.id
@@ -196,7 +202,14 @@ export default function PostCard({
             {following ? 'Seguindo' : 'Seguir'}
           </button>
         )}
-        <PostMenu post={post} />
+        <PostMenu
+          post={post}
+          onReposted={(newPost) => {
+            onMetricsChange?.(post.id, {
+              reposts_count: (post.reposts_count || 0) + 1,
+            })
+          }}
+        />
       </header>
 
       <div className="ml-0 mt-3 sm:ml-14">
@@ -274,7 +287,59 @@ export default function PostCard({
           </div>
         ) : (
           <>
-            {post.content && (
+            {/* Título e corpo de ARTIGO com destaque visual e Ler mais */}
+            {post.title ? (
+              <div className="space-y-3 rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50/40 via-white to-zinc-50/50 p-4 sm:p-5">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#4d0cff] px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+                    <BookOpen className="h-3 w-3" />
+                    Artigo
+                  </span>
+                </div>
+                <h3 className="text-xl font-black leading-snug tracking-tight text-zinc-900 sm:text-2xl">
+                  {post.title}
+                </h3>
+                <div className="whitespace-pre-wrap text-[15px] leading-7 text-zinc-700">
+                  <p>
+                    {translated ? 'Tradução: ' : ''}
+                    {articleExpanded
+                      ? post.content
+                      : (post.content?.length || 0) > 300
+                        ? `${post.content?.slice(0, 300)}...`
+                        : post.content}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  {(post.content?.length || 0) > 300 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setArticleExpanded(!articleExpanded)}
+                      className="rounded-full border-violet-200 text-xs font-black text-[#4d0cff] hover:bg-violet-50"
+                    >
+                      {articleExpanded ? (
+                        <>
+                          <ChevronUp className="mr-1 h-3.5 w-3.5" />
+                          Ler menos
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="mr-1 h-3.5 w-3.5" />
+                          Ler mais
+                        </>
+                      )}
+                    </Button>
+                  )}
+                  <button
+                    onClick={() => setTranslated(!translated)}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-zinc-500 hover:text-[#4d0cff]"
+                  >
+                    <Languages className="h-3.5 w-3.5" />
+                    {translated ? 'Original' : 'Traduzir'}
+                  </button>
+                </div>
+              </div>
+            ) : post.content ? (
               <div className="whitespace-pre-wrap text-[15px] leading-6">
                 <p>
                   {translated ? 'Tradução disponível: ' : ''}
@@ -288,7 +353,52 @@ export default function PostCard({
                   {translated ? 'Ver original' : 'Traduzir'}
                 </button>
               </div>
+            ) : null}
+
+            {/* Card do post original quando este post é um REPOST */}
+            {post.expand?.repost_of && (
+              <div
+                onClick={() => navigate(`/post/${post.expand?.repost_of?.id}`)}
+                className="mt-3 cursor-pointer overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-50/70 p-4 transition hover:border-[#4d0cff]/40 hover:bg-violet-50/20"
+              >
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ProfileAvatar user={post.expand.repost_of.expand?.author} size="sm" />
+                    <div className="min-w-0">
+                      <span className="block truncate text-xs font-black text-zinc-900">
+                        {post.expand.repost_of.expand?.author?.name || 'Autor original'}
+                      </span>
+                      <span className="block truncate text-[11px] text-zinc-500">
+                        @{post.expand.repost_of.expand?.author?.username || 'usuario'} ·{' '}
+                        {timeAgo(post.expand.repost_of.created)}
+                      </span>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-[#4d0cff]">
+                    <Repeat2 className="h-3 w-3" />
+                    Post original
+                  </span>
+                </div>
+                {post.expand.repost_of.title && (
+                  <h4 className="mb-1 text-sm font-black text-zinc-900">
+                    {post.expand.repost_of.title}
+                  </h4>
+                )}
+                {post.expand.repost_of.content && (
+                  <p className="line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-zinc-700">
+                    {post.expand.repost_of.content}
+                  </p>
+                )}
+                {postImageUrl(post.expand.repost_of) && (
+                  <img
+                    src={postImageUrl(post.expand.repost_of)}
+                    alt=""
+                    className="mt-2 max-h-48 w-full rounded-xl object-cover"
+                  />
+                )}
+              </div>
             )}
+
             {image && (
               <div className="relative mt-3 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
                 <img
@@ -385,9 +495,28 @@ export default function PostCard({
           <button
             onClick={share}
             className="flex items-center gap-1.5 rounded-full px-1 py-1 text-xs hover:text-[#4d0cff]"
+            title="Compartilhar"
           >
             <Share2 className="h-5 w-5" />
             {post.shares_count || 0}
+          </button>
+          <button
+            onClick={() => {
+              if (!user) {
+                openAuth('login')
+                return
+              }
+              // Abre modal de repost acionando o PostMenu correspondente
+              const target = document.querySelector<HTMLButtonElement>(
+                `[aria-label="Opções da publicação"]`,
+              )
+              target?.click()
+            }}
+            className="flex items-center gap-1.5 rounded-full px-1 py-1 text-xs hover:text-[#4d0cff]"
+            title="Repostar no seu perfil"
+          >
+            <Repeat2 className="h-5 w-5" />
+            {post.reposts_count || 0}
           </button>
           <TipButton post={post} compact />
           <button className="rounded-full p-1 hover:text-[#4d0cff]">

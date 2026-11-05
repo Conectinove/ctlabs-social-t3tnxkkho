@@ -55,6 +55,23 @@ export const votePoll = async (postId: string, option: number) => {
       user: currentUserId,
       option,
     })
+
+    // Notificar o autor do post da enquete sobre o voto (sem revelar a opção escolhida)
+    try {
+      const post = await pb.collection('posts').getOne(postId, { fields: 'id,author' })
+      if (post.author && post.author !== currentUserId) {
+        await pb.collection('notifications').create({
+          user: post.author,
+          actor: currentUserId,
+          type: 'poll_vote',
+          post: postId,
+          read: false,
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
     return { changed: true }
   }
 }

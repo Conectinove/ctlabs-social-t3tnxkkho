@@ -14,6 +14,7 @@ import CommunitiesPage from '@/pages/CommunitiesPage'
 import CommunityPage from '@/pages/CommunityPage'
 import ProfilePage from '@/pages/ProfilePage'
 import PostPage from '@/pages/PostPage'
+import FollowsListPage from '@/pages/FollowsListPage'
 import MarketplacePage from '@/pages/MarketplacePage'
 import ProductDetailPage from '@/pages/ProductDetailPage'
 import SellProductPage from '@/pages/SellProductPage'
@@ -40,6 +41,8 @@ const App = () => (
               <Route path="/comunidades" element={<CommunitiesPage />} />
               <Route path="/comunidade/:slug" element={<CommunityPage />} />
               <Route path="/perfil/:id" element={<ProfilePage />} />
+              <Route path="/perfil/:id/seguidores" element={<FollowsListPage mode="followers" />} />
+              <Route path="/perfil/:id/seguindo" element={<FollowsListPage mode="following" />} />
               <Route path="/post/:id" element={<PostPage />} />
               <Route path="/live/:id" element={<LivePage />} />
               <Route path="/moderacao" element={<ModerationPage />} />

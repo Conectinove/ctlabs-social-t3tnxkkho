@@ -14,7 +14,7 @@ export const getSubscription = async (userId: string): Promise<Subscription | nu
 }
 
 /** Registra (ou reativa) a assinatura ilustrativa e marca o perfil como premium. */
-export const subscribe = async (userId: string) => {
+export const subscribe = async (userId: string, creatorId?: string) => {
   const existing = await getSubscription(userId)
   if (existing) {
     await pb.collection('subscriptions').update<Subscription>(existing.id, {
@@ -31,6 +31,22 @@ export const subscribe = async (userId: string) => {
     })
   }
   const updated = await pb.collection('users').update(userId, { is_premium: true })
+
+  // Se a assinatura foi realizada com referência a um criador específico ou para os criadores seguidos
+  if (creatorId && creatorId !== userId) {
+    try {
+      await pb.collection('notifications').create({
+        user: creatorId,
+        actor: userId,
+        type: 'subscription',
+        amount_cents: PREMIUM_PLAN.priceCents,
+        read: false,
+      })
+    } catch {
+      /* ignore */
+    }
+  }
+
   return updated
 }
 

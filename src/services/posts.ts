@@ -13,13 +13,15 @@ export const getPosts = async (options?: {
     .getList<Post>(options?.page || 1, options?.perPage || 30, {
       sort: options?.sort || '-created',
       filter: options?.filter || '',
-      expand: 'author,community',
+      expand: 'author,community,repost_of,repost_of.author,repost_of.community',
     })
   return result.items
 }
 
 export interface CreatePostData {
   content: string
+  title?: string
+  repost_of?: string
   image?: File | null
   video?: File | null
   audio?: File | null
@@ -44,6 +46,8 @@ export const createPost = async (data: CreatePostData) => {
   const formData = new FormData()
   formData.append('author', currentUserId)
   formData.append('content', data.content)
+  if (data.title) formData.append('title', data.title)
+  if (data.repost_of) formData.append('repost_of', data.repost_of)
   if (data.community) formData.append('community', data.community)
   if (data.is_live_post) formData.append('is_live_post', 'true')
   if (data.stream_title) formData.append('stream_title', data.stream_title)
@@ -71,7 +75,7 @@ export const createPost = async (data: CreatePostData) => {
   if (data.isPaid && data.priceCents) formData.append('price_cents', String(data.priceCents))
 
   const created = await pb.collection('posts').create<Post>(formData, {
-    expand: 'author,community',
+    expand: 'author,community,repost_of,repost_of.author,repost_of.community',
   })
 
   // Se foram anexadas imagens de opções e o PocketBase salvou em poll_images,
@@ -258,4 +262,58 @@ export const sharePost = async (postId: string) => {
   } catch (_) {
     return 0
   }
+}
+
+/**
+ * Cria um repost: publicação referenciando o post original,
+ * incrementa `reposts_count` no post original e gera notificação de 'repost'.
+ */
+export const repostPost = async (originalPostId: string, commentary?: string) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  const original = await pb.collection('posts').getOne<Post>(originalPostId, {
+    expand: 'author',
+  })
+
+  // Se repostar um post que já é repost, referenciar o conteúdo principal ou o original direto
+  const targetId = original.repost_of || original.id
+  const targetAuthorId = original.expand?.author?.id || original.author
+
+  const created = await pb.collection('posts').create<Post>(
+    {
+      author: currentUserId,
+      content: commentary?.trim() || '',
+      repost_of: targetId,
+    },
+    {
+      expand: 'author,community,repost_of,repost_of.author,repost_of.community',
+    },
+  )
+
+  // Incrementar contagem no post original
+  try {
+    const target = await pb.collection('posts').getOne<Post>(targetId)
+    const nextCount = (target.reposts_count || 0) + 1
+    await pb.collection('posts').update(targetId, { reposts_count: nextCount })
+  } catch {
+    /* falha não-bloqueante */
+  }
+
+  // Notificação para o autor do post original (se não for o próprio autor)
+  if (targetAuthorId && targetAuthorId !== currentUserId) {
+    try {
+      await pb.collection('notifications').create({
+        user: targetAuthorId,
+        actor: currentUserId,
+        type: 'repost',
+        post: created.id,
+        read: false,
+      })
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return created
 }

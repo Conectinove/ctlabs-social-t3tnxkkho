@@ -16,6 +16,22 @@ export const markNotificationRead = async (id: string) => {
   await pb.collection('notifications').update(id, { read: true })
 }
 
+export const markAllNotificationsRead = async (userId?: string) => {
+  const currentUserId = userId || pb.authStore.record?.id
+  if (!currentUserId) return
+  const unread = await pb.collection('notifications').getList<NotificationItem>(1, 100, {
+    filter: `user='${currentUserId}' && read=false`,
+  })
+  await Promise.all(
+    unread.items.map((item) =>
+      pb
+        .collection('notifications')
+        .update(item.id, { read: true })
+        .catch(() => {}),
+    ),
+  )
+}
+
 export const getMessages = async () => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) return []

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   BarChart3,
+  BookOpen,
   Crown,
   ImagePlus,
   Loader2,
@@ -39,6 +40,7 @@ import { cn } from '@/lib/utils'
 
 const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'text', label: 'Texto', icon: Send },
+  { id: 'article', label: 'Artigo', icon: BookOpen },
   { id: 'image', label: 'Imagem', icon: ImagePlus },
   { id: 'video', label: 'Vídeo', icon: Video },
   { id: 'gif', label: 'GIF', icon: Smile },
@@ -68,6 +70,7 @@ export default function CreatePostDialog({
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
   const [type, setType] = useState<PostType>('text')
+  const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
@@ -108,6 +111,7 @@ export default function CreatePostDialog({
   )
 
   const reset = () => {
+    setTitle('')
     setContent('')
     setImage(null)
     setPreview('')
@@ -264,6 +268,7 @@ export default function CreatePostDialog({
   }
 
   const canPublish = () => {
+    if (type === 'article') return Boolean(title.trim() && content.trim())
     if (type === 'image') return Boolean(content.trim() || image)
     if (type === 'video') return Boolean(content.trim() || video)
     if (type === 'gif') return Boolean(content.trim() || gifUrl.trim())
@@ -291,11 +296,13 @@ export default function CreatePostDialog({
     if (!canPublish()) {
       toast({
         title:
-          type === 'poll'
-            ? 'Defina a pergunta e pelo menos 2 opções'
-            : type === 'audio'
-              ? 'Grave ou anexe um áudio'
-              : 'Escreva algo ou anexe uma mídia',
+          type === 'article'
+            ? 'Defina o título e o corpo do artigo'
+            : type === 'poll'
+              ? 'Defina a pergunta e pelo menos 2 opções'
+              : type === 'audio'
+                ? 'Grave ou anexe um áudio'
+                : 'Escreva algo ou anexe uma mídia',
       })
       return
     }
@@ -305,6 +312,7 @@ export default function CreatePostDialog({
         ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0
         : 0
       const post = await createPost({
+        title: type === 'article' ? title.trim() : undefined,
         content: content.trim(),
         image,
         video,
@@ -371,6 +379,22 @@ export default function CreatePostDialog({
           ))}
         </div>
 
+        {type === 'article' && (
+          <div className="space-y-2 rounded-2xl border border-violet-100 bg-violet-50/40 p-3.5">
+            <div className="flex items-center gap-2 text-xs font-black text-[#4d0cff]">
+              <BookOpen className="h-4 w-4" />
+              Título do Artigo
+            </div>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex: Como estruturar uma comunidade de alto engajamento"
+              className="border-zinc-200 bg-white font-black text-base"
+              maxLength={150}
+            />
+          </div>
+        )}
+
         <div className="flex gap-3">
           <ProfileAvatar user={user} size="md" />
           <Textarea
@@ -378,14 +402,19 @@ export default function CreatePostDialog({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={
-              type === 'poll'
-                ? 'Escreva um comentário sobre a enquete (opcional)'
-                : type === 'audio'
-                  ? 'Escreva um comentário sobre o áudio (opcional)'
-                  : 'O que está acontecendo?'
+              type === 'article'
+                ? 'Escreva o corpo completo do seu artigo aqui. Pode ser um texto longo e detalhado...'
+                : type === 'poll'
+                  ? 'Escreva um comentário sobre a enquete (opcional)'
+                  : type === 'audio'
+                    ? 'Escreva um comentário sobre o áudio (opcional)'
+                    : 'O que está acontecendo?'
             }
-            className="min-h-[100px] resize-none border-0 px-1 text-base shadow-none focus-visible:ring-0"
-            maxLength={2000}
+            className={cn(
+              'resize-none border-0 px-1 text-base shadow-none focus-visible:ring-0',
+              type === 'article' ? 'min-h-[220px]' : 'min-h-[100px]',
+            )}
+            maxLength={type === 'article' ? 10000 : 2000}
           />
         </div>
 

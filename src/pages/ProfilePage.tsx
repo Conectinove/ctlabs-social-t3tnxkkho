@@ -128,13 +128,21 @@ export default function ProfilePage() {
             LIVE · Assistir agora
           </a>
         )}
-        <div className="mt-5 flex gap-5 text-sm">
-          <span>
-            <b>{followingCount}</b> <span className="text-zinc-500">seguindo</span>
-          </span>
-          <span>
-            <b>{followers}</b> <span className="text-zinc-500">seguidores</span>
-          </span>
+        <div className="mt-5 flex flex-wrap items-center gap-5 text-sm">
+          <button
+            onClick={() => navigate(`/perfil/${profile.id}/seguindo`)}
+            className="group inline-flex items-center gap-1 text-left transition hover:text-[#4d0cff]"
+          >
+            <b className="text-zinc-900 group-hover:text-[#4d0cff]">{followingCount}</b>{' '}
+            <span className="text-zinc-500 group-hover:text-[#4d0cff]">seguindo</span>
+          </button>
+          <button
+            onClick={() => navigate(`/perfil/${profile.id}/seguidores`)}
+            className="group inline-flex items-center gap-1 text-left transition hover:text-[#4d0cff]"
+          >
+            <b className="text-zinc-900 group-hover:text-[#4d0cff]">{followers}</b>{' '}
+            <span className="text-zinc-500 group-hover:text-[#4d0cff]">seguidores</span>
+          </button>
           {profile.is_premium && (
             <span className="flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-black text-[#4d0cff]">
               <Crown className="h-3 w-3" />

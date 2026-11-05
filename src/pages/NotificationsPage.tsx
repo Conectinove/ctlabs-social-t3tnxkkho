@@ -1,23 +1,41 @@
-import { useEffect, useState } from 'react'
-import { Bell, Heart, Loader2, MessageCircle, UserPlus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  BarChart3,
+  Bell,
+  CheckCheck,
+  Crown,
+  HandCoins,
+  Heart,
+  Loader2,
+  MessageCircle,
+  Repeat2,
+  ShoppingBag,
+  UserPlus,
+} from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { NotificationItem } from '@/types'
-import { getNotifications, markNotificationRead } from '@/services/social'
+import { getNotifications, markAllNotificationsRead, markNotificationRead } from '@/services/social'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { Button } from '@/components/ui/button'
 import { timeAgo } from '@/lib/media'
+import { formatBRL } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
+
+type FilterTab = 'all' | 'interactions' | 'revenue' | 'followers'
 
 export default function NotificationsPage() {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const [items, setItems] = useState<NotificationItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [markingAll, setMarkingAll] = useState(false)
+  const [activeTab, setActiveTab] = useState<FilterTab>('all')
   const navigate = useNavigate()
+
   useEffect(() => {
     if (!user) {
       setLoading(false)
@@ -27,6 +45,7 @@ export default function NotificationsPage() {
       .then(setItems)
       .finally(() => setLoading(false))
   }, [user])
+
   const openItem = async (item: NotificationItem) => {
     if (!item.read) {
       await markNotificationRead(item.id)
@@ -34,23 +53,139 @@ export default function NotificationsPage() {
     }
     navigate(item.post ? `/post/${item.post}` : `/perfil/${item.actor}`)
   }
-  const copy = (item: NotificationItem) =>
-    item.type === 'like'
-      ? 'curtiu sua publicação'
-      : item.type === 'comment'
-        ? 'comentou na sua publicação'
-        : 'começou a seguir você'
-  const Icon = ({ type }: { type: NotificationItem['type'] }) =>
-    type === 'like' ? (
-      <Heart className="h-4 w-4 fill-current text-[#ff2449]" />
-    ) : type === 'comment' ? (
-      <MessageCircle className="h-4 w-4 text-[#4d0cff]" />
-    ) : (
-      <UserPlus className="h-4 w-4 text-emerald-500" />
-    )
+
+  const handleMarkAllRead = async () => {
+    if (!user) return
+    setMarkingAll(true)
+    try {
+      await markAllNotificationsRead(user.id)
+      setItems((prev) => prev.map((n) => ({ ...n, read: true })))
+    } finally {
+      setMarkingAll(false)
+    }
+  }
+
+  const unreadCount = useMemo(() => items.filter((i) => !i.read).length, [items])
+
+  const filteredItems = useMemo(() => {
+    switch (activeTab) {
+      case 'interactions':
+        return items.filter((i) => ['like', 'comment', 'repost', 'poll_vote'].includes(i.type))
+      case 'revenue':
+        return items.filter((i) => ['tip', 'purchase', 'subscription'].includes(i.type))
+      case 'followers':
+        return items.filter((i) => i.type === 'follow')
+      default:
+        return items
+    }
+  }, [items, activeTab])
+
+  const copy = (item: NotificationItem) => {
+    switch (item.type) {
+      case 'like':
+        return 'curtiu sua publicação'
+      case 'comment':
+        return 'comentou na sua publicação'
+      case 'follow':
+        return 'começou a seguir você'
+      case 'repost':
+        return 'repostou sua publicação no feed'
+      case 'poll_vote':
+        return 'votou na sua enquete'
+      case 'tip':
+        return item.amount_cents
+          ? `enviou uma gorjeta de ${formatBRL(item.amount_cents)}`
+          : 'enviou uma gorjeta para você'
+      case 'purchase':
+        return item.amount_cents
+          ? `comprou seu post pago por ${formatBRL(item.amount_cents)}`
+          : 'desbloqueou seu post pago'
+      case 'subscription':
+        return item.amount_cents
+          ? `assinou seu plano Ctlabs Premium (${formatBRL(item.amount_cents)}/mês)`
+          : 'assinou seu conteúdo exclusivo Ctlabs Premium'
+      default:
+        return 'interagiu com você'
+    }
+  }
+
+  const Icon = ({ type }: { type: NotificationItem['type'] }) => {
+    switch (type) {
+      case 'like':
+        return <Heart className="h-4 w-4 fill-current text-[#ff2449]" />
+      case 'comment':
+        return <MessageCircle className="h-4 w-4 text-[#4d0cff]" />
+      case 'repost':
+        return <Repeat2 className="h-4 w-4 text-[#4d0cff]" />
+      case 'poll_vote':
+        return <BarChart3 className="h-4 w-4 text-sky-500" />
+      case 'tip':
+        return <HandCoins className="h-4 w-4 text-amber-500" />
+      case 'purchase':
+        return <ShoppingBag className="h-4 w-4 text-violet-600" />
+      case 'subscription':
+        return <Crown className="h-4 w-4 text-amber-600" />
+      case 'follow':
+      default:
+        return <UserPlus className="h-4 w-4 text-emerald-500" />
+    }
+  }
+
   return (
     <div className="mx-auto min-h-screen w-full max-w-[720px] border-x border-zinc-200">
-      <PageHeader title="Notificações" subtitle="Acompanhe o que acontece com seu perfil" />
+      <PageHeader
+        title="Notificações"
+        subtitle={
+          unreadCount > 0
+            ? `${unreadCount} não lida${unreadCount > 1 ? 's' : ''}`
+            : 'Acompanhe o que acontece com seu perfil'
+        }
+        action={
+          user && unreadCount > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleMarkAllRead}
+              disabled={markingAll}
+              className="rounded-full border-zinc-200 text-xs font-bold text-zinc-700 hover:bg-zinc-100"
+            >
+              {markingAll ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCheck className="mr-1.5 h-3.5 w-3.5 text-[#4d0cff]" />
+              )}
+              Marcar todas como lidas
+            </Button>
+          ) : undefined
+        }
+      />
+
+      {/* Abas de filtro por tipo */}
+      {user && (
+        <div className="flex border-b border-zinc-200 bg-white px-2">
+          {[
+            { id: 'all' as FilterTab, label: 'Todas' },
+            { id: 'interactions' as FilterTab, label: 'Interações' },
+            { id: 'revenue' as FilterTab, label: 'Receita / Compradores' },
+            { id: 'followers' as FilterTab, label: 'Seguidores' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={cn(
+                'relative flex-1 py-3 text-center text-xs font-bold transition sm:text-sm',
+                activeTab === tab.id ? 'text-[#4d0cff]' : 'text-zinc-500 hover:text-zinc-800',
+              )}
+            >
+              {tab.label}
+              {activeTab === tab.id && (
+                <span className="absolute bottom-0 left-4 right-4 h-0.5 rounded-full bg-[#4d0cff]" />
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
       {loading ? (
         <div className="grid h-72 place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
@@ -59,48 +194,62 @@ export default function NotificationsPage() {
         <EmptyState
           icon={Bell}
           title="Entre para ver suas notificações"
-          description="Curtidas, comentários e novos seguidores aparecerão aqui."
+          description="Curtidas, comentários, gorjetas, compras e novos seguidores aparecerão aqui."
           action={
             <Button onClick={() => openAuth('login')} className="rounded-full bg-[#4d0cff]">
               Entrar
             </Button>
           }
         />
-      ) : items.length ? (
+      ) : filteredItems.length ? (
         <div>
-          {items.map((item) => (
+          {filteredItems.map((item) => (
             <button
               key={item.id}
               onClick={() => openItem(item)}
               className={cn(
-                'flex w-full items-start gap-3 border-b p-4 text-left sm:px-6',
+                'flex w-full items-start gap-3 border-b border-zinc-100 p-4 text-left transition hover:bg-zinc-50 sm:px-6',
                 !item.read && 'bg-violet-50/50',
               )}
             >
               <div className="relative">
                 <ProfileAvatar user={item.expand?.actor} size="md" />
-                <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-white">
+                <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-white bg-white shadow-sm">
                   <Icon type={item.type} />
                 </span>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm leading-5">
+                <p className="text-sm leading-5 text-zinc-900">
                   <span className="font-black">
-                    {item.expand?.actor?.name || item.expand?.actor?.username}
+                    {item.expand?.actor?.name || item.expand?.actor?.username || 'Usuário'}
                   </span>{' '}
-                  {copy(item)}
+                  <span className="text-zinc-700">{copy(item)}</span>
                 </p>
                 <p className="mt-1 text-xs text-zinc-400">{timeAgo(item.created)}</p>
               </div>
-              {!item.read && <span className="mt-2 h-2.5 w-2.5 rounded-full bg-[#4d0cff]" />}
+              {!item.read && (
+                <span className="mt-2 h-2.5 w-2.5 shrink-0 rounded-full bg-[#4d0cff]" />
+              )}
             </button>
           ))}
         </div>
       ) : (
         <EmptyState
           icon={Bell}
-          title="Tudo tranquilo por aqui"
-          description="Você ainda não recebeu notificações. Participe de conversas e siga novos criadores."
+          title={
+            activeTab === 'all'
+              ? 'Tudo tranquilo por aqui'
+              : activeTab === 'revenue'
+                ? 'Nenhuma receita registrada ainda'
+                : activeTab === 'interactions'
+                  ? 'Nenhuma interação nesta categoria'
+                  : 'Nenhum novo seguidor no momento'
+          }
+          description={
+            activeTab === 'all'
+              ? 'Você ainda não recebeu notificações. Participe de conversas e siga novos criadores.'
+              : 'Quando houver atividades nesta aba, elas serão listadas aqui.'
+          }
         />
       )}
     </div>
