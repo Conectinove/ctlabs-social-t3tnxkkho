@@ -1,0 +1,128 @@
+import pb from '@/lib/pocketbase/client'
+import { User, Follow } from '@/types'
+
+export const getUsers = async (options?: { filter?: string; limit?: number; sort?: string }) => {
+  const result = await pb.collection('users').getList<User>(1, options?.limit || 30, {
+    filter: options?.filter || '',
+    sort: options?.sort || '-created',
+  })
+  return result.items
+}
+
+export const getUserById = async (id: string) => {
+  return await pb.collection('users').getOne<User>(id)
+}
+
+export const checkIsFollowing = async (userId: string) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) return false
+  try {
+    await pb
+      .collection('follows')
+      .getFirstListItem(`follower='${currentUserId}' && following='${userId}'`)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const toggleFollow = async (userId: string) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+  if (currentUserId === userId) throw new Error('Não é possível seguir a si mesmo')
+
+  try {
+    const existing = await pb
+      .collection('follows')
+      .getFirstListItem<Follow>(`follower='${currentUserId}' && following='${userId}'`)
+    await pb.collection('follows').delete(existing.id)
+    return { following: false }
+  } catch {
+    await pb.collection('follows').create({
+      follower: currentUserId,
+      following: userId,
+    })
+
+    // Gerar notificação para o usuário seguido
+    try {
+      await pb.collection('notifications').create({
+        user: userId,
+        actor: currentUserId,
+        type: 'follow',
+        read: false,
+      })
+    } catch {
+      /* intentionally ignored */
+    }
+
+    return { following: true }
+  }
+}
+
+export const getFollowingIds = async (userId: string) => {
+  try {
+    const result = await pb.collection('follows').getList<Follow>(1, 200, {
+      filter: `follower='${userId}'`,
+      expand: 'following',
+    })
+    return result.items.map((f) => f.following)
+  } catch {
+    return []
+  }
+}
+
+export const updateProfile = async (data: {
+  name?: string
+  username?: string
+  bio?: string
+  avatar?: File | null
+  banner?: File | null
+  oldPassword?: string
+  password?: string
+  email_notifications?: boolean
+  show_online_status?: boolean
+  private_profile?: boolean
+}) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  const formData = new FormData()
+  if (data.name !== undefined) formData.append('name', data.name)
+  if (data.username !== undefined)
+    formData.append('username', data.username.toLowerCase().replace(/[^a-z0-9_]/g, ''))
+  if (data.bio !== undefined) formData.append('bio', data.bio)
+  if (data.avatar) formData.append('avatar', data.avatar)
+  if (data.banner) formData.append('banner', data.banner)
+  if (data.email_notifications !== undefined)
+    formData.append('email_notifications', String(data.email_notifications))
+  if (data.show_online_status !== undefined)
+    formData.append('show_online_status', String(data.show_online_status))
+  if (data.private_profile !== undefined)
+    formData.append('private_profile', String(data.private_profile))
+  if (data.password) {
+    if (!data.oldPassword) throw new Error('Informe sua senha atual')
+    formData.append('oldPassword', data.oldPassword)
+    formData.append('password', data.password)
+    formData.append('passwordConfirm', data.password)
+  }
+
+  return await pb.collection('users').update<User>(currentUserId, formData)
+}
+
+export const getFollowersCount = async (userId: string) => {
+  try {
+    const r = await pb.collection('follows').getList(1, 1, { filter: `following='${userId}'` })
+    return r.totalItems
+  } catch {
+    return 0
+  }
+}
+
+export const getFollowingCount = async (userId: string) => {
+  try {
+    const r = await pb.collection('follows').getList(1, 1, { filter: `follower='${userId}'` })
+    return r.totalItems
+  } catch {
+    return 0
+  }
+}

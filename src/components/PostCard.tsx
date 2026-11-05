@@ -1,0 +1,250 @@
+import { useEffect, useState } from 'react'
+import {
+  Bookmark,
+  ExternalLink,
+  Heart,
+  Languages,
+  MessageCircle,
+  MoreVertical,
+  Radio,
+  Share2,
+} from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Post } from '@/types'
+import { avatarUrl, postImageUrl, timeAgo } from '@/lib/media'
+import { checkIsLiked, sharePost, toggleLike } from '@/services/posts'
+import { checkIsFollowing, toggleFollow } from '@/services/users'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAuthDialog } from '@/contexts/AuthDialogContext'
+import { useToast } from '@/hooks/use-toast'
+import { cn } from '@/lib/utils'
+import CommentsDialog from '@/components/CommentsDialog'
+
+export default function PostCard({
+  post,
+  onMetricsChange,
+}: {
+  post: Post
+  onMetricsChange?: (id: string, patch: Partial<Post>) => void
+}) {
+  const author = post.expand?.author
+  const { user } = useAuth()
+  const { openAuth } = useAuthDialog()
+  const { toast } = useToast()
+  const navigate = useNavigate()
+  const [liked, setLiked] = useState(false)
+  const [following, setFollowing] = useState(false)
+  const [commentsOpen, setCommentsOpen] = useState(false)
+  const [translated, setTranslated] = useState(false)
+  const image = postImageUrl(post)
+
+  useEffect(() => {
+    if (!user) return
+    checkIsLiked(post.id).then(setLiked)
+    if (author && author.id !== user.id) checkIsFollowing(author.id).then(setFollowing)
+  }, [post.id, author?.id, user?.id])
+
+  const requireAuth = () => {
+    if (!user) {
+      openAuth('login')
+      return false
+    }
+    return true
+  }
+
+  const like = async () => {
+    if (!requireAuth()) return
+    const previous = liked
+    setLiked(!previous)
+    onMetricsChange?.(post.id, {
+      likes_count: Math.max(0, (post.likes_count || 0) + (previous ? -1 : 1)),
+    })
+    try {
+      const result = await toggleLike(post.id)
+      setLiked(result.liked)
+    } catch {
+      setLiked(previous)
+      toast({ title: 'Não foi possível curtir', variant: 'destructive' })
+    }
+  }
+
+  const follow = async () => {
+    if (!requireAuth() || !author) return
+    try {
+      const result = await toggleFollow(author.id)
+      setFollowing(result.following)
+      toast({
+        title: result.following
+          ? `Agora você segue @${author.username}`
+          : 'Você deixou de seguir este perfil.',
+      })
+    } catch {
+      toast({ title: 'Não foi possível seguir', variant: 'destructive' })
+    }
+  }
+
+  const share = async () => {
+    if (!requireAuth()) return
+    const url = `${window.location.origin}/post/${post.id}`
+    try {
+      if (navigator.share)
+        await navigator.share({
+          title: `Publicação de @${author?.username}`,
+          text: post.content,
+          url,
+        })
+      else await navigator.clipboard.writeText(url)
+      const count = await sharePost(post.id)
+      onMetricsChange?.(post.id, { shares_count: count })
+      toast({ title: navigator.share ? 'Publicação compartilhada' : 'Link copiado!' })
+    } catch {
+      /* ação cancelada */
+    }
+  }
+
+  return (
+    <article className="border-b border-zinc-200 bg-white px-4 py-4 sm:px-6">
+      <header className="flex items-start gap-3">
+        <button
+          onClick={() => author && navigate(`/perfil/${author.id}`)}
+          className={cn(
+            'relative h-11 w-11 shrink-0 rounded-full',
+            author?.is_live && 'ring-2 ring-[#ff2449] ring-offset-2',
+          )}
+        >
+          <img src={avatarUrl(author)} alt="" className="h-full w-full rounded-full object-cover" />
+          {author?.is_live && (
+            <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-sm bg-[#ff2449] px-1 py-0.5 text-[7px] font-black text-white">
+              LIVE
+            </span>
+          )}
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => author && navigate(`/perfil/${author.id}`)}
+              className="truncate text-[15px] font-black hover:underline"
+            >
+              {author?.username || author?.name || 'Usuário'}
+            </button>
+            {author?.verified && (
+              <span className="grid h-3.5 w-3.5 place-items-center rounded-full bg-[#5b1cff] text-[9px] text-white">
+                ✓
+              </span>
+            )}
+            <span className="text-xs text-zinc-400">· {timeAgo(post.created)}</span>
+          </div>
+          {post.expand?.community && (
+            <button
+              onClick={() => navigate(`/comunidade/${post.expand?.community?.slug}`)}
+              className="text-[11px] font-semibold text-[#4d0cff]"
+            >
+              em {post.expand.community.name}
+            </button>
+          )}
+        </div>
+        {user?.id !== author?.id && (
+          <button
+            onClick={follow}
+            className="px-2 text-[13px] font-black text-[#4d0cff] hover:underline"
+          >
+            {following ? 'Seguindo' : 'Seguir'}
+          </button>
+        )}
+        <button className="text-zinc-500">
+          <MoreVertical className="h-5 w-5" />
+        </button>
+      </header>
+
+      <div className="ml-0 mt-3 sm:ml-14">
+        {post.content && (
+          <div className="whitespace-pre-wrap text-[15px] leading-6">
+            <p>
+              {translated ? 'Tradução disponível: ' : ''}
+              {post.content}
+            </p>
+            <button
+              onClick={() => setTranslated(!translated)}
+              className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#4d0cff]"
+            >
+              <Languages className="h-3.5 w-3.5" />
+              {translated ? 'Ver original' : 'Traduzir'}
+            </button>
+          </div>
+        )}
+        {image && (
+          <div className="relative mt-3 overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
+            <img
+              src={image}
+              alt="Imagem da publicação"
+              className="max-h-[560px] w-full object-cover"
+            />
+            {post.is_live_post && (
+              <span className="absolute right-3 top-3 rounded bg-[#ff2449] px-2 py-1 text-[10px] font-black text-white">
+                LIVE
+              </span>
+            )}
+          </div>
+        )}
+        {post.is_live_post && post.stream_url && (
+          <a
+            href={post.stream_url}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 flex items-center gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 p-3 transition hover:border-[#4d0cff]/30 hover:bg-violet-50"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#1b1b1b] text-[#53fc18]">
+              <Radio className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[10px] uppercase tracking-wide text-zinc-500">
+                {post.stream_platform || 'Transmissão externa'}
+              </span>
+              <span className="block truncate text-sm font-black">
+                {post.stream_title || 'Assistir transmissão ao vivo'}
+              </span>
+            </span>
+            <ExternalLink className="h-4 w-4 text-zinc-400" />
+          </a>
+        )}
+        <footer className="mt-3 flex max-w-md items-center justify-between text-zinc-500">
+          <button
+            onClick={like}
+            className={cn(
+              'flex items-center gap-1.5 rounded-full px-1 py-1 text-xs transition hover:text-[#ff2449]',
+              liked && 'font-bold text-[#ff2449]',
+            )}
+          >
+            <Heart className={cn('h-5 w-5', liked && 'fill-current')} />
+            {post.likes_count || 0}
+          </button>
+          <button
+            onClick={() => setCommentsOpen(true)}
+            className="flex items-center gap-1.5 rounded-full px-1 py-1 text-xs hover:text-[#4d0cff]"
+          >
+            <MessageCircle className="h-5 w-5" />
+            {post.comments_count || 0}
+          </button>
+          <button
+            onClick={share}
+            className="flex items-center gap-1.5 rounded-full px-1 py-1 text-xs hover:text-[#4d0cff]"
+          >
+            <Share2 className="h-5 w-5" />
+            {post.shares_count || 0}
+          </button>
+          <button className="rounded-full p-1 hover:text-[#4d0cff]">
+            <Bookmark className="h-5 w-5" />
+          </button>
+        </footer>
+      </div>
+      <CommentsDialog
+        post={post}
+        open={commentsOpen}
+        onOpenChange={setCommentsOpen}
+        onAdded={() =>
+          onMetricsChange?.(post.id, { comments_count: (post.comments_count || 0) + 1 })
+        }
+      />
+    </article>
+  )
+}

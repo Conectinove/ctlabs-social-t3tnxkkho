@@ -1,0 +1,48 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { Toaster } from '@/components/ui/toaster'
+import { Toaster as Sonner } from '@/components/ui/sonner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { AuthProvider } from '@/contexts/AuthContext'
+import { AuthDialogProvider } from '@/contexts/AuthDialogContext'
+import Index from '@/pages/Index'
+import SearchPage from '@/pages/SearchPage'
+import GalleryPage from '@/pages/GalleryPage'
+import NotificationsPage from '@/pages/NotificationsPage'
+import ConversationsPage from '@/pages/ConversationsPage'
+import SettingsPage from '@/pages/SettingsPage'
+import CommunitiesPage from '@/pages/CommunitiesPage'
+import CommunityPage from '@/pages/CommunityPage'
+import ProfilePage from '@/pages/ProfilePage'
+import PostPage from '@/pages/PostPage'
+import NotFound from '@/pages/NotFound'
+import Layout from '@/components/Layout'
+
+const App = () => (
+  <BrowserRouter>
+    <TooltipProvider>
+      <AuthProvider>
+        <AuthDialogProvider>
+          <Toaster />
+          <Sonner />
+          <Routes>
+            <Route element={<Layout />}>
+              <Route path="/" element={<Index />} />
+              <Route path="/buscar" element={<SearchPage />} />
+              <Route path="/galeria" element={<GalleryPage />} />
+              <Route path="/notificacoes" element={<NotificationsPage />} />
+              <Route path="/conversas" element={<ConversationsPage />} />
+              <Route path="/configuracoes" element={<SettingsPage />} />
+              <Route path="/comunidades" element={<CommunitiesPage />} />
+              <Route path="/comunidade/:slug" element={<CommunityPage />} />
+              <Route path="/perfil/:id" element={<ProfilePage />} />
+              <Route path="/post/:id" element={<PostPage />} />
+            </Route>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </AuthDialogProvider>
+      </AuthProvider>
+    </TooltipProvider>
+  </BrowserRouter>
+)
+
+export default App

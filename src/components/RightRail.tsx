@@ -1,0 +1,177 @@
+import { useEffect, useState } from 'react'
+import { ChevronRight, Flame, Radio, UsersRound } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Community, User } from '@/types'
+import { getCommunities } from '@/services/communities'
+import { getUsers, toggleFollow } from '@/services/users'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAuthDialog } from '@/contexts/AuthDialogContext'
+import { useToast } from '@/hooks/use-toast'
+import { communityImageUrl } from '@/lib/media'
+import ProfileAvatar from '@/components/ProfileAvatar'
+
+const railCard = 'rounded-[18px] border border-zinc-200 bg-white p-4'
+
+export default function RightRail() {
+  const [liveUsers, setLiveUsers] = useState<User[]>([])
+  const [suggested, setSuggested] = useState<User[]>([])
+  const [communities, setCommunities] = useState<Community[]>([])
+  const [followed, setFollowed] = useState<Set<string>>(new Set())
+  const { user } = useAuth()
+  const { openAuth } = useAuthDialog()
+  const { toast } = useToast()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    Promise.all([
+      getUsers({ filter: 'is_live=true', limit: 3 }),
+      getUsers({ filter: user ? `id!='${user.id}' && is_live=false` : 'is_live=false', limit: 3 }),
+      getCommunities(3),
+    ])
+      .then(([live, people, comms]) => {
+        setLiveUsers(live)
+        setSuggested(people)
+        setCommunities(comms)
+      })
+      .catch(() => {})
+  }, [user])
+
+  const follow = async (person: User) => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    try {
+      const result = await toggleFollow(person.id)
+      setFollowed((prev) => {
+        const next = new Set(prev)
+        if (result.following) next.add(person.id)
+        else next.delete(person.id)
+        return next
+      })
+      toast({
+        title: result.following
+          ? `Agora você segue @${person.username}`
+          : `Você deixou de seguir @${person.username}`,
+      })
+    } catch (error) {
+      toast({
+        title: 'Não foi possível seguir',
+        description: error instanceof Error ? error.message : '',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  return (
+    <aside className="sticky top-0 hidden h-screen w-[338px] shrink-0 overflow-y-auto px-3 py-7 xl:block">
+      <div className="space-y-4">
+        <section className={railCard}>
+          <h2 className="mb-4 flex items-center gap-2 text-[15px] font-black">
+            <Radio className="h-4 w-4 text-[#ff2449]" />
+            Ao Vivo Agora
+          </h2>
+          <div className="space-y-4">
+            {liveUsers.map((person, index) => (
+              <button
+                key={person.id}
+                onClick={() => navigate(`/perfil/${person.id}`)}
+                className="flex w-full items-center gap-3 text-left"
+              >
+                <ProfileAvatar user={person} size="sm" live />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-bold">{person.name}</span>
+                  <span className="block truncate text-[11px] text-zinc-500">
+                    @{person.username}
+                  </span>
+                </span>
+                <span className="whitespace-nowrap text-[10px] text-zinc-500">
+                  {index === 0 ? 'há 3 horas' : index === 1 ? 'há 2 horas' : 'há 22 min'}
+                </span>
+              </button>
+            ))}
+            {!liveUsers.length && (
+              <p className="text-xs text-zinc-400">Nenhuma transmissão no momento.</p>
+            )}
+          </div>
+        </section>
+
+        <section className={railCard}>
+          <h2 className="mb-4 flex items-center gap-2 text-[15px] font-black">
+            <Flame className="h-4 w-4 text-[#ff8a00]" />
+            Comunidades em Alta
+          </h2>
+          <div className="space-y-4">
+            {communities.map((community) => (
+              <button
+                key={community.id}
+                onClick={() => navigate(`/comunidade/${community.slug}`)}
+                className="flex w-full items-center gap-3 text-left"
+              >
+                <img
+                  src={communityImageUrl(community)}
+                  alt=""
+                  className="h-10 w-10 rounded-lg object-cover"
+                />
+                <span className="min-w-0">
+                  <span className="block truncate text-[14px] font-bold">{community.name}</span>
+                  <span className="block truncate text-[11px] text-zinc-500">
+                    por @{community.expand?.owner?.username || 'criador'} ·{' '}
+                    {community.members_count || 0} membros
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className={railCard}>
+          <h2 className="mb-4 flex items-center gap-2 text-[15px] font-black">
+            <UsersRound className="h-4 w-4 text-[#4d0cff]" />
+            Quem Seguir
+          </h2>
+          <div className="space-y-3.5">
+            {suggested.map((person) => (
+              <div key={person.id} className="flex items-center gap-3">
+                <button onClick={() => navigate(`/perfil/${person.id}`)}>
+                  <ProfileAvatar user={person} size="sm" />
+                </button>
+                <button
+                  onClick={() => navigate(`/perfil/${person.id}`)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <span className="block truncate text-[14px] font-bold">{person.name}</span>
+                  <span className="block truncate text-[11px] text-zinc-500">
+                    @{person.username}
+                  </span>
+                </button>
+                <button
+                  onClick={() => follow(person)}
+                  className="text-[13px] font-black text-[#4d0cff] hover:underline"
+                >
+                  {followed.has(person.id) ? 'Seguindo' : 'Seguir'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <div className="fixed bottom-4 right-3 w-[314px] rounded-[18px] border border-zinc-100 bg-white p-4 shadow-[0_8px_32px_rgba(0,0,0,.15)]">
+        <div className="flex items-center gap-3">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-violet-100 text-lg">
+            🔥
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-black">Inicie sua sequência!</span>
+            <span className="block text-[11px] text-zinc-500">0/7 dias ativos</span>
+          </span>
+          <button className="flex items-center gap-1 text-[11px] font-bold text-zinc-600">
+            Ver Detalhes
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    </aside>
+  )
+}

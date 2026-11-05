@@ -1,0 +1,100 @@
+import { Bell, Home, Menu, MessageSquare, Plus, Search } from 'lucide-react'
+import { NavLink, useNavigate } from 'react-router-dom'
+import { cn } from '@/lib/utils'
+import { useAuth } from '@/contexts/AuthContext'
+import { useAuthDialog } from '@/contexts/AuthDialogContext'
+import ProfileAvatar from '@/components/ProfileAvatar'
+
+export default function MobileNavigation() {
+  const { user } = useAuth()
+  const { openAuth } = useAuthDialog()
+  const navigate = useNavigate()
+
+  const compose = () => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    navigate('/')
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('ctlabs:compose')), 50)
+  }
+
+  const links = [
+    { href: '/', icon: Home, label: 'Início' },
+    { href: '/buscar', icon: Search, label: 'Buscar' },
+    { href: '/notificacoes', icon: Bell, label: 'Alertas' },
+    { href: '/conversas', icon: MessageSquare, label: 'Conversas' },
+  ]
+
+  return (
+    <>
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/95 px-4 backdrop-blur lg:hidden">
+        <button
+          onClick={() => navigate('/')}
+          className="text-xl font-black tracking-[-0.08em] text-[#4d0cff]"
+        >
+          CTLABS
+        </button>
+        <div className="flex items-center gap-2">
+          {user ? (
+            <button onClick={() => navigate(`/perfil/${user.id}`)}>
+              <ProfileAvatar user={user} size="sm" />
+            </button>
+          ) : (
+            <button
+              onClick={() => openAuth('login')}
+              className="rounded-full bg-[#4d0cff] px-4 py-2 text-xs font-bold text-white"
+            >
+              Entrar
+            </button>
+          )}
+          <button
+            onClick={() => navigate('/configuracoes')}
+            className="grid h-9 w-9 place-items-center rounded-full border"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+      <nav className="fixed inset-x-0 bottom-0 z-50 grid h-[66px] grid-cols-5 border-t border-zinc-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {links.slice(0, 2).map((item) => (
+          <NavLink
+            key={item.href}
+            to={item.href}
+            end={item.href === '/'}
+            className={({ isActive }) =>
+              cn(
+                'flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-500',
+                isActive && 'font-bold text-[#4d0cff]',
+              )
+            }
+          >
+            <item.icon className="h-5 w-5" />
+            {item.label}
+          </NavLink>
+        ))}
+        <button
+          onClick={compose}
+          className="mx-auto -mt-3 grid h-12 w-12 place-items-center self-center rounded-full bg-[#4d0cff] text-white shadow-[0_8px_24px_rgba(77,12,255,.35)]"
+        >
+          <Plus className="h-6 w-6" />
+        </button>
+        {links.slice(2).map((item) => (
+          <NavLink
+            key={item.href}
+            to={item.href}
+            className={({ isActive }) =>
+              cn(
+                'flex flex-col items-center justify-center gap-0.5 text-[10px] text-zinc-500',
+                isActive && 'font-bold text-[#4d0cff]',
+              )
+            }
+          >
+            <item.icon className="h-5 w-5" />
+            {item.label}
+          </NavLink>
+        ))}
+      </nav>
+    </>
+  )
+}

@@ -1,0 +1,60 @@
+import { Community, Post, User } from '@/types'
+import pb from '@/lib/pocketbase/client'
+
+const hashSeed = (value: string) => {
+  let hash = 0
+  for (let i = 0; i < value.length; i += 1) hash = (hash * 31 + value.charCodeAt(i)) % 997
+  return Math.abs(hash) + 1
+}
+
+export const fileUrl = (collection: string, id: string, filename?: string) => {
+  if (!filename) return ''
+  return `${pb.baseURL}/api/files/${encodeURIComponent(collection)}/${encodeURIComponent(id)}/${encodeURIComponent(filename)}`
+}
+
+export const avatarUrl = (user?: User | null) => {
+  if (user?.avatar) return fileUrl('users', user.id, user.avatar)
+  return `https://img.usecurling.com/ppl/thumbnail?seed=${hashSeed(user?.id || user?.username || 'ctlabs')}`
+}
+
+export const bannerUrl = (user?: User | null) => {
+  if (user?.banner) return fileUrl('users', user.id, user.banner)
+  return 'https://img.usecurling.com/p/1400/420?q=neon+streaming&color=purple'
+}
+
+export const communityImageUrl = (community?: Community | null) => {
+  if (community?.image) return fileUrl('communities', community.id, community.image)
+  const queries: Record<string, string> = {
+    angels: 'angel esports',
+    'lost-city-family': 'neon city',
+    'mtz-family': 'gaming team',
+  }
+  return `https://img.usecurling.com/p/160/160?q=${queries[community?.slug || ''] || 'stream community'}&color=purple`
+}
+
+export const communityBannerUrl = (community?: Community | null) => {
+  if (community?.banner) return fileUrl('communities', community.id, community.banner)
+  return `https://img.usecurling.com/p/1200/360?q=${community?.slug === 'angels' ? 'angel sky' : 'gaming community'}&color=purple`
+}
+
+export const postImageUrl = (post: Post) => {
+  if (post.image) return fileUrl('posts', post.id, post.image)
+  if (!post.is_live_post) return ''
+  const username = post.expand?.author?.username || ''
+  if (username === 'thejiggyjoe')
+    return 'https://img.usecurling.com/p/1200/720?q=retro+fantasy+game&color=yellow'
+  return 'https://img.usecurling.com/p/1200/720?q=cyberpunk+gaming+stream&color=yellow'
+}
+
+export const timeAgo = (date?: string) => {
+  if (!date) return 'agora'
+  const diff = Math.max(0, Date.now() - new Date(date).getTime())
+  const minutes = Math.floor(diff / 60000)
+  if (minutes < 1) return 'agora'
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} h`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days} d`
+  return new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' }).format(new Date(date))
+}
