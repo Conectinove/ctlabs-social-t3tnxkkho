@@ -257,7 +257,7 @@ export type NotificationType =
   | 'repost'
   | 'subscription'
   | 'community_post'
-  | 'community_join'
+  | 'community_member_joined'
 
 export interface NotificationItem {
   id: string

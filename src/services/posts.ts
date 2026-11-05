@@ -132,10 +132,11 @@ export const createPost = async (data: CreatePostData) => {
   }
 
   // Notificação para membros da comunidade quando um post é publicado nela
-  if (data.communityId) {
+  const communityTargetId = data.community
+  if (communityTargetId) {
     try {
       const membersResult = await pb.collection('community_members').getList(1, 100, {
-        filter: `community='${data.communityId}' && user!='${currentUserId}'`,
+        filter: `community='${communityTargetId}' && user!='${currentUserId}'`,
       })
       if (membersResult.items.length > 0) {
         const { getMyBlockRelationshipIds } = await import('@/services/blocks')
@@ -149,7 +150,7 @@ export const createPost = async (data: CreatePostData) => {
                 actor: currentUserId,
                 type: 'community_post',
                 post: created.id,
-                community: data.communityId,
+                community: communityTargetId,
                 read: false,
               })
               .catch(() => {})
