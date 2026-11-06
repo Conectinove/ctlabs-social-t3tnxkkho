@@ -23,6 +23,7 @@ import {
   Gift,
   CheckCircle2,
   Lock,
+  HeartHandshake,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import { getCreatorRevenueSummary, CreatorRevenueSummary } from '@/services/creator'
@@ -730,10 +731,13 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
                 {(() => {
                   const maxEngagement = Math.max(
                     1,
-                    summary.postStats.topThreePosts[0]?.engagement || 1,
+                    summary.postStats.topThreePosts[0]?.totalInteractions || 1,
                   )
                   return summary.postStats.topThreePosts.map((post, idx) => {
-                    const percent = Math.max(8, Math.round((post.engagement / maxEngagement) * 100))
+                    const percent = Math.max(
+                      8,
+                      Math.round((post.totalInteractions / maxEngagement) * 100),
+                    )
                     return (
                       <div key={post.id} className="pt-3 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
@@ -757,7 +761,7 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
                             <span>❤️ {post.likes}</span>
                             <span>💬 {post.comments}</span>
                             <span className="font-bold text-foreground">
-                              Score: {post.engagement}
+                              Score: {post.totalInteractions}
                             </span>
                           </div>
                         </div>

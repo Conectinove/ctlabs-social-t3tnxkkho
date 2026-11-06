@@ -17,7 +17,7 @@ const sizes = {
   xl: 'h-24 w-24',
 }
 
-export default function ProfileAvatar({ user, size = 'md', live, className }: ProfileAvatarProps) {
+export function ProfileAvatar({ user, size = 'md', live, className }: ProfileAvatarProps) {
   const isLive = live ?? Boolean(user?.is_live)
   return (
     <div
@@ -41,3 +41,5 @@ export default function ProfileAvatar({ user, size = 'md', live, className }: Pr
     </div>
   )
 }
+
+export default ProfileAvatar

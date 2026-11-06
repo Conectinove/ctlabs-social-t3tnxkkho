@@ -22,6 +22,7 @@ import {
   MoreHorizontal,
   Star,
   Tv,
+  HeartHandshake,
   UserCheck,
   UserPlus,
   UserX,

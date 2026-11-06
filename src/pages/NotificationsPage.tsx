@@ -13,6 +13,7 @@ import {
   UserPlus,
   Users2,
   Layers,
+  Coins,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'

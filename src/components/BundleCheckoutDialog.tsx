@@ -14,9 +14,11 @@ import { useToast } from '@/hooks/use-toast'
 import { PostBundle } from '@/types'
 import { getBundleCheckoutDetails, purchaseBundle } from '@/services/bundles'
 import { formatBRL } from '@/lib/monetization'
-import { CheckCircle2, Layers, Loader2, ShieldCheck, Sparkles } from 'lucide-react'
+import { CheckCircle2, Layers, Loader2, ShieldCheck, Sparkles, Tag, Check } from 'lucide-react'
 import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
 import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
+import { validateCoupon, recordCouponUsage, calculateDiscount } from '@/services/couponsAndGoals'
+import { CreatorCoupon } from '@/types'
 
 interface BundleCheckoutDialogProps {
   bundle: PostBundle | null
@@ -53,9 +55,18 @@ export default function BundleCheckoutDialog({
     discountCents: 0,
   })
 
+  // Cupons promocionais de criador
+  const [couponCodeInput, setCouponCodeInput] = useState('')
+  const [appliedCoupon, setAppliedCoupon] = useState<CreatorCoupon | null>(null)
+  const [validatingCoupon, setValidatingCoupon] = useState(false)
+  const [couponError, setCouponError] = useState('')
+
   useEffect(() => {
     if (!open || !bundle) {
       setStep('resumo')
+      setCouponCodeInput('')
+      setAppliedCoupon(null)
+      setCouponError('')
       return
     }
     setLoadingDetails(true)
@@ -82,9 +93,14 @@ export default function BundleCheckoutDialog({
     setSubmitting(true)
     try {
       if (paymentMethod === 'ctlabs_cash') {
-        await debitCtlabsCashBalance(details.finalPriceCents, user.id)
+        await debitCtlabsCashBalance(payableCents, user.id)
       }
-      await purchaseBundle(bundle.id, details.finalPriceCents, paymentMethod)
+      await purchaseBundle(bundle.id, payableCents, paymentMethod)
+
+      if (appliedCoupon) {
+        await recordCouponUsage(appliedCoupon.id)
+      }
+
       setStep('concluido')
       toast({
         title: 'Pacote desbloqueado!',
@@ -101,6 +117,47 @@ export default function BundleCheckoutDialog({
       setSubmitting(false)
     }
   }
+  // Validar cupom no checkout
+  const handleApplyCoupon = async () => {
+    if (!couponCodeInput.trim() || !bundle) return
+    setValidatingCoupon(true)
+    setCouponError('')
+    try {
+      const authorId =
+        typeof bundle.author === 'string'
+          ? bundle.author
+          : (bundle.author as any)?.id || bundle.expand?.author?.id
+      if (!authorId) {
+        setCouponError('Autor do pacote não identificado')
+        return
+      }
+
+      const res = await validateCoupon(authorId, couponCodeInput, 'bundle')
+      if (res.valid && res.coupon) {
+        setAppliedCoupon(res.coupon)
+        toast({
+          title: 'Cupom aplicado!',
+          description: `Desconto de ${
+            res.coupon.discount_type === 'percent'
+              ? `${res.coupon.discount_value}%`
+              : formatBRL(res.coupon.discount_value)
+          } ativado.`,
+        })
+      } else {
+        setAppliedCoupon(null)
+        setCouponError(res.message || 'Cupom inválido')
+      }
+    } catch {
+      setAppliedCoupon(null)
+      setCouponError('Erro ao validar cupom')
+    } finally {
+      setValidatingCoupon(false)
+    }
+  }
+
+  // Desconto e preço final com cupom sobre o valor residual (details.finalPriceCents)
+  const couponDiscountCalc = calculateDiscount(details.finalPriceCents, appliedCoupon)
+  const payableCents = couponDiscountCalc.finalCents
   const hasDeduction = details.discountCents > 0
 
   return (
@@ -148,13 +205,75 @@ export default function BundleCheckoutDialog({
               </div>
             )}
 
+            {/* Seção de cupom promocional */}
+            <div className="rounded-2xl border border-violet-200 bg-violet-50/60 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-violet-900 flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-violet-600" />
+                  Tem um cupom de desconto?
+                </span>
+              </div>
+              <div className="flex gap-1.5">
+                <Input
+                  value={couponCodeInput}
+                  onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                  placeholder="Código do cupom"
+                  className="h-8 text-xs bg-white uppercase font-mono tracking-wider"
+                />
+                <Button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  disabled={validatingCoupon || !couponCodeInput.trim()}
+                  variant="outline"
+                  className="h-8 text-xs font-bold border-violet-300 text-violet-800 hover:bg-violet-100 shrink-0"
+                >
+                  {validatingCoupon ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Aplicar'}
+                </Button>
+              </div>
+              {couponError && <p className="text-[10px] text-red-600 font-medium">{couponError}</p>}
+              {appliedCoupon && (
+                <div className="flex items-center justify-between text-[11px] text-emerald-700 font-bold bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                  <span className="flex items-center gap-1">
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    Cupom {appliedCoupon.code}: -
+                    {appliedCoupon.discount_type === 'percent'
+                      ? `${appliedCoupon.discount_value}%`
+                      : formatBRL(appliedCoupon.discount_value)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedCoupon(null)
+                      setCouponCodeInput('')
+                    }}
+                    className="text-[10px] text-zinc-500 hover:text-red-600 font-normal underline"
+                  >
+                    Remover
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div className="flex items-center justify-between rounded-xl bg-zinc-100 p-3.5 text-sm">
               <span className="font-bold text-zinc-700">
                 {hasDeduction ? 'Você paga apenas a diferença:' : 'Valor total do combo:'}
               </span>
-              <span className="text-lg font-black text-[#4d0cff]">
-                {formatBRL(details.finalPriceCents)}
-              </span>
+              <div className="text-right">
+                {appliedCoupon ? (
+                  <div>
+                    <span className="text-xs text-zinc-400 line-through mr-1.5">
+                      {formatBRL(details.finalPriceCents)}
+                    </span>
+                    <span className="text-lg font-black text-[#4d0cff]">
+                      {formatBRL(payableCents)}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-lg font-black text-[#4d0cff]">
+                    {formatBRL(payableCents)}
+                  </span>
+                )}
+              </div>
             </div>
 
             <Button
@@ -173,14 +292,27 @@ export default function BundleCheckoutDialog({
         ) : step === 'confirmar' ? (
           <div className="space-y-4 pt-2">
             <div className="flex items-center justify-between rounded-xl border p-3 text-xs">
-              <span className="text-zinc-500 font-medium">Valor total do combo:</span>
-              <span className="font-black text-[#4d0cff] text-sm">
-                {formatBRL(details.finalPriceCents)}
-              </span>
+              <span className="text-zinc-500 font-medium">Valor a pagar:</span>
+              <div className="text-right">
+                {appliedCoupon ? (
+                  <div>
+                    <span className="text-xs text-zinc-400 line-through mr-1.5">
+                      {formatBRL(details.finalPriceCents)}
+                    </span>
+                    <span className="font-black text-[#4d0cff] text-sm">
+                      {formatBRL(payableCents)}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="font-black text-[#4d0cff] text-sm">
+                    {formatBRL(payableCents)}
+                  </span>
+                )}
+              </div>
             </div>
 
             <PaymentMethodSelector
-              amountCents={details.finalPriceCents}
+              amountCents={payableCents}
               selectedMethod={paymentMethod}
               onSelectMethod={setPaymentMethod}
               onDetailsChange={setPaymentDetails}
@@ -200,7 +332,11 @@ export default function BundleCheckoutDialog({
                 disabled={submitting || !paymentDetails.isReady}
                 className="flex-1 rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
               >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar Compra'}
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  `Confirmar ${formatBRL(payableCents)}`
+                )}
               </Button>
             </div>
           </div>

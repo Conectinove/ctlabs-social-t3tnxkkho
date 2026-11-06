@@ -47,6 +47,7 @@ export function CreatorDonationDialog({
   const [message, setMessage] = useState<string>('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
+    method: 'pix',
     isReady: true,
   })
   const [loading, setLoading] = useState<boolean>(false)
