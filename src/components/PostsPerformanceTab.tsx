@@ -21,6 +21,7 @@ interface PostsPerformanceTabProps {
   posts: CreatorPostPerformanceItem[]
   loading?: boolean
   userName?: string
+  onRefresh?: () => Promise<void> | void
 }
 
 type SortField = 'revenue' | 'views' | 'likes' | 'comments' | 'engagement' | 'date'
@@ -29,6 +30,7 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   posts,
   loading,
   userName,
+  onRefresh,
 }) => {
   const [sortField, setSortField] = useState<SortField>('revenue')
   const [sortAsc, setSortAsc] = useState<boolean>(false)

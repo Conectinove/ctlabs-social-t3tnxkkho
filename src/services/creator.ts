@@ -643,3 +643,81 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     transactions,
   }
 }
+
+/**
+ * Informações do status da conta Instagram conectada do criador
+ */
+export interface CreatorInstagramInfo {
+  connected: boolean
+  username?: string
+  followersCount?: number
+  followsCount?: number
+  mediaCount?: number
+  name?: string
+  profilePictureUrl?: string
+}
+
+/**
+ * Busca o status de conexão e número de seguidores reais da conta Instagram
+ * conectada via Skip Connectors (Individual do usuário)
+ */
+export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
+  try {
+    const { listConnectors, execute } = await import('@/lib/skipConnectors')
+    const list = await listConnectors()
+    const found = list.find((c) => c.toolkit === 'instagram')
+
+    if (!found || found.status !== 'connected') {
+      return { connected: false }
+    }
+
+    // Tenta buscar informações do usuário autenticado no Instagram
+    try {
+      const res = await execute('INSTAGRAM_GET_USER_INFO', {
+        ig_user_id: 'me',
+        fields: 'id,username,name,followers_count,follows_count,media_count,profile_picture_url',
+      })
+
+      if (res.successful && res.data && typeof res.data === 'object') {
+        const raw = res.data as Record<string, any>
+        const dataObj = raw.data && typeof raw.data === 'object' ? raw.data : raw
+
+        const followersCount =
+          typeof dataObj.followers_count === 'number'
+            ? dataObj.followers_count
+            : typeof dataObj.followers === 'number'
+              ? dataObj.followers
+              : undefined
+
+        const followsCount =
+          typeof dataObj.follows_count === 'number'
+            ? dataObj.follows_count
+            : typeof dataObj.following === 'number'
+              ? dataObj.following
+              : undefined
+
+        const mediaCount = typeof dataObj.media_count === 'number' ? dataObj.media_count : undefined
+
+        return {
+          connected: true,
+          username: dataObj.username || undefined,
+          name: dataObj.name || undefined,
+          followersCount,
+          followsCount,
+          mediaCount,
+          profilePictureUrl: dataObj.profile_picture_url || undefined,
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao chamar INSTAGRAM_GET_USER_INFO:', err)
+    }
+
+    // Se a chamada de campos falhar ou não retornar followers mas estiver conectado
+    return {
+      connected: true,
+    }
+  } catch (err) {
+    console.warn('Erro ao verificar conexão Instagram:', err)
+    return { connected: false }
+  }
+}

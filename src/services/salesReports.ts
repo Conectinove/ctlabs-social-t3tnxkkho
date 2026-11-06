@@ -591,11 +591,7 @@ export async function getConsolidatedCreatorsRanking(options?: {
   }
 
   // 4. Tips & Donations
-  if (
-    selected.includes('tips') ||
-    selected.includes('donations') ||
-    selected.includes('instagram')
-  ) {
+  if (selected.includes('tips') || selected.includes('instagram')) {
     try {
       const tips = await pb.collection('tips').getFullList({
         filter: dateFilter || undefined,
@@ -605,11 +601,8 @@ export async function getConsolidatedCreatorsRanking(options?: {
       for (const t of tips) {
         if (t.creator) {
           const amt = t.amount_cents || 0
-          const isDonation = Boolean(t.is_donation)
-          if (isDonation) {
-            if (selected.includes('donations')) credit(t.creator, 'donations', amt)
-          } else {
-            if (selected.includes('tips')) credit(t.creator, 'tips', amt)
+          if (selected.includes('tips')) {
+            credit(t.creator, 'tips', amt)
           }
           if (selected.includes('instagram') && (t.expand as any)?.post?.shared_to_instagram) {
             credit(t.creator, 'instagram', amt)

@@ -5,24 +5,29 @@ import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Trophy, Download, Sparkles, TrendingUp, DollarSign } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
-import { avatarUrl } from '@/lib/media'
+import { avatarUrl, fileUrl } from '@/lib/media'
 import { SalesReportCreator, exportCreatorsRankingToCSV } from '@/services/salesReports'
 
 interface CreatorsRankingSectionProps {
   creators: SalesReportCreator[]
   loading?: boolean
   referenceLabel?: string
+  periodLabel?: string
   limit?: number
   showHeaderExport?: boolean
+  onRefresh?: () => Promise<void> | void
 }
 
 export const CreatorsRankingSection: React.FC<CreatorsRankingSectionProps> = ({
   creators,
   loading,
   referenceLabel = 'Período Atual',
+  periodLabel,
   limit,
   showHeaderExport = false,
+  onRefresh,
 }) => {
+  const activeLabel = periodLabel || referenceLabel
   const displayedCreators = useMemo(() => {
     if (!limit) return creators
     return creators.slice(0, limit)
@@ -35,8 +40,8 @@ export const CreatorsRankingSection: React.FC<CreatorsRankingSectionProps> = ({
   const handleExportCSV = () => {
     exportCreatorsRankingToCSV({
       creators: displayedCreators,
-      referenceLabel,
-      filename: `ranking-criadores-${referenceLabel.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+      referenceLabel: activeLabel,
+      filename: `ranking-criadores-${activeLabel.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
     })
   }
 
@@ -137,7 +142,22 @@ export const CreatorsRankingSection: React.FC<CreatorsRankingSectionProps> = ({
 
                   <div className="flex items-center gap-3 my-3">
                     <Avatar className="w-10 h-10 border shadow-sm">
-                      <AvatarImage src={avatarUrl(c.avatar, c.userId)} alt={c.name || c.username} />
+                      <AvatarImage
+                        src={
+                          c.avatar && c.userId
+                            ? fileUrl('users', c.userId, c.avatar)
+                            : avatarUrl(
+                                c.userId
+                                  ? ({
+                                      id: c.userId,
+                                      avatar: c.avatar,
+                                      username: c.username,
+                                    } as any)
+                                  : null,
+                              )
+                        }
+                        alt={c.name || c.username}
+                      />
                       <AvatarFallback className="text-xs font-bold">
                         {(c.name || c.username || 'CR').slice(0, 2).toUpperCase()}
                       </AvatarFallback>
@@ -190,7 +210,18 @@ export const CreatorsRankingSection: React.FC<CreatorsRankingSectionProps> = ({
 
                 <div className="flex-1 px-3 flex items-center gap-2.5 min-w-0">
                   <Avatar className="w-8 h-8 shrink-0 border">
-                    <AvatarImage src={avatarUrl(c.avatar, c.userId)} alt={c.name || c.username} />
+                    <AvatarImage
+                      src={
+                        c.avatar && c.userId
+                          ? fileUrl('users', c.userId, c.avatar)
+                          : avatarUrl(
+                              c.userId
+                                ? ({ id: c.userId, avatar: c.avatar, username: c.username } as any)
+                                : null,
+                            )
+                      }
+                      alt={c.name || c.username}
+                    />
                     <AvatarFallback className="text-[10px] font-bold">
                       {(c.name || c.username || 'CR').slice(0, 2).toUpperCase()}
                     </AvatarFallback>

@@ -22,19 +22,25 @@ import {
 
 interface SalesDashboardTabProps {
   dailyReportsList: DailySalesReport[]
+  activeDailyReport?: DailySalesReport | null
   activeMonthlyReport: MonthlySalesReport | null
-  currentBreakdown: SalesSourcesBreakdown | null
+  currentBreakdown?: SalesSourcesBreakdown | null
   selectedSources: SalesSourceKey[]
+  onSelectSources?: (sources: SalesSourceKey[]) => void
   loading?: boolean
 }
 
 export const SalesDashboardTab: React.FC<SalesDashboardTabProps> = ({
   dailyReportsList,
+  activeDailyReport,
   activeMonthlyReport,
-  currentBreakdown,
+  currentBreakdown: propBreakdown,
   selectedSources,
+  onSelectSources,
   loading,
 }) => {
+  const currentBreakdown =
+    propBreakdown || activeDailyReport?.breakdown || activeMonthlyReport?.breakdown || null
   // 1. Dados dos últimos 30 dias (usando dailyReportsList + interpolação de dias faltantes)
   const last30DaysData = useMemo(() => {
     const days: { dateStr: string; label: string; totalCents: number; count: number }[] = []
@@ -148,7 +154,6 @@ export const SalesDashboardTab: React.FC<SalesDashboardTabProps> = ({
       orders: '#10b981', // verde
       event_attendees: '#f97316', // laranja
       group_payments: '#06b6d4', // ciano
-      donations: '#14b8a6', // teal
       instagram: '#ec4899', // rosa instagram
     }
 
@@ -287,7 +292,7 @@ export const SalesDashboardTab: React.FC<SalesDashboardTabProps> = ({
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             {activeMonthlyReport?.previous_month_comparison?.has_previous_data
-              ? `Comparado com faturamento do mês anterior (${formatBRL(activeMonthlyReport.previous_month_comparison.previous_month_cents || 0)})`
+              ? `Comparado com faturamento do mês anterior (${formatBRL(activeMonthlyReport.previous_month_comparison.previous_total_cents || 0)})`
               : 'Histórico consolidado automaticamente no 1º dia de cada mês'}
           </CardContent>
         </Card>

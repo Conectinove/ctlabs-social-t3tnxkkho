@@ -13,6 +13,9 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Share2,
+  Trophy,
+  BarChart3,
+  FileText,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -20,12 +23,15 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/PageHeader'
 import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/contexts/AuthContext'
 import {
   ALL_SALES_SOURCES,
   DEFAULT_SOURCE_KEYS,
   SalesSourceKey,
   DailySalesReport,
   MonthlySalesReport,
+  SalesReportCreator,
+  CreatorPostPerformanceItem,
   getLatestDailySalesReport,
   getLatestMonthlySalesReport,
   listDailySalesReports,
@@ -34,14 +40,22 @@ import {
   triggerMonthlySalesReportRun,
   calculateFilteredTotals,
   exportReportToCSV,
+  getConsolidatedCreatorsRanking,
+  getCreatorPostsPerformance,
 } from '@/services/salesReports'
 import { formatBRL } from '@/lib/monetization'
+import { CreatorsRankingSection } from '@/components/CreatorsRankingSection'
+import { SalesDashboardTab } from '@/components/SalesDashboardTab'
+import { PostsPerformanceTab } from '@/components/PostsPerformanceTab'
 
 export function SalesReportsPage() {
   const { toast } = useToast()
+  const { user } = useAuth()
 
-  // Tab: 'daily' | 'monthly'
-  const [activeTab, setActiveTab] = useState<'daily' | 'monthly'>('daily')
+  // Tab: 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts'
+  const [activeTab, setActiveTab] = useState<
+    'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts'
+  >('daily')
 
   // Filtros de fontes selecionadas
   const [selectedSources, setSelectedSources] = useState<SalesSourceKey[]>(DEFAULT_SOURCE_KEYS)
@@ -65,6 +79,58 @@ export function SalesReportsPage() {
   // Relatórios mensais
   const [monthlyReportsList, setMonthlyReportsList] = useState<MonthlySalesReport[]>([])
   const [activeMonthlyReport, setActiveMonthlyReport] = useState<MonthlySalesReport | null>(null)
+
+  // Ranking de criadores e Posts Performance
+  const [rankingCreators, setRankingCreators] = useState<SalesReportCreator[]>([])
+  const [loadingRanking, setLoadingRanking] = useState<boolean>(false)
+  const [postsPerformance, setPostsPerformance] = useState<CreatorPostPerformanceItem[]>([])
+  const [loadingPosts, setLoadingPosts] = useState<boolean>(false)
+
+  // Carregar ranking consolidado de criadores
+  const loadRankingData = useCallback(async () => {
+    setLoadingRanking(true)
+    try {
+      const now = new Date()
+      let fromDate: string | undefined
+      let toDate: string | undefined
+
+      if (periodPreset === '7d') {
+        fromDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      } else if (periodPreset === '14d') {
+        fromDate = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      } else if (periodPreset === '30d') {
+        fromDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+      } else if (periodPreset === 'custom') {
+        if (customFrom) fromDate = customFrom
+        if (customTo) toDate = customTo
+      }
+
+      const list = await getConsolidatedCreatorsRanking({
+        selectedSources,
+        fromDate,
+        toDate,
+      })
+      setRankingCreators(list)
+    } catch (err) {
+      console.warn('Erro ao carregar ranking de criadores:', err)
+    } finally {
+      setLoadingRanking(false)
+    }
+  }, [selectedSources, periodPreset, customFrom, customTo])
+
+  // Carregar desempenho de posts do usuário logado
+  const loadPostsPerformance = useCallback(async () => {
+    if (!user?.id) return
+    setLoadingPosts(true)
+    try {
+      const items = await getCreatorPostsPerformance(user.id)
+      setPostsPerformance(items)
+    } catch (err) {
+      console.warn('Erro ao carregar posts performance:', err)
+    } finally {
+      setLoadingPosts(false)
+    }
+  }, [user?.id])
 
   // Carregar dados diários
   const loadDailyData = useCallback(async () => {
@@ -150,6 +216,14 @@ export function SalesReportsPage() {
   useEffect(() => {
     loadMonthlyData()
   }, [loadMonthlyData])
+
+  useEffect(() => {
+    loadRankingData()
+  }, [loadRankingData])
+
+  useEffect(() => {
+    loadPostsPerformance()
+  }, [loadPostsPerformance])
 
   // Toggle de fonte
   const handleToggleSource = (sourceKey: SalesSourceKey) => {
@@ -410,32 +484,55 @@ export function SalesReportsPage() {
         </CardContent>
       </Card>
 
-      {/* Abas: Diário vs Mensal */}
+      {/* Abas: Diário, Mensal, Dashboard, Ranking e Posts */}
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as 'daily' | 'monthly')}
+        onValueChange={(v) =>
+          setActiveTab(v as 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts')
+        }
         className="space-y-6"
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
-          <TabsList className="grid grid-cols-2 w-full sm:w-80">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b pb-3">
+          <TabsList className="grid grid-cols-2 sm:grid-cols-5 w-full lg:w-auto h-auto p-1 gap-1">
             <TabsTrigger
               value="daily"
-              className="text-xs sm:text-sm font-medium flex items-center gap-2"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
             >
-              <Calendar className="w-4 h-4" />
-              Relatório Diário
+              <Calendar className="w-4 h-4 shrink-0" />
+              <span>Diário</span>
             </TabsTrigger>
             <TabsTrigger
               value="monthly"
-              className="text-xs sm:text-sm font-medium flex items-center gap-2"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
             >
-              <TrendingUp className="w-4 h-4" />
-              Relatório Mensal
+              <TrendingUp className="w-4 h-4 shrink-0" />
+              <span>Mensal</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="dashboard"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+            >
+              <BarChart3 className="w-4 h-4 shrink-0" />
+              <span>Dashboard</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="ranking"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+            >
+              <Trophy className="w-4 h-4 shrink-0" />
+              <span>Ranking</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="posts"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3 col-span-2 sm:col-span-1"
+            >
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>Posts</span>
             </TabsTrigger>
           </TabsList>
 
-          <div className="flex items-center gap-2 self-end sm:self-auto">
-            {activeTab === 'daily' ? (
+          <div className="flex items-center gap-2 self-end lg:self-auto">
+            {activeTab === 'daily' && (
               <>
                 <Button
                   variant="outline"
@@ -457,7 +554,8 @@ export function SalesReportsPage() {
                   Exportar CSV Diário
                 </Button>
               </>
-            ) : (
+            )}
+            {activeTab === 'monthly' && (
               <>
                 <Button
                   variant="outline"
@@ -1073,6 +1171,46 @@ export function SalesReportsPage() {
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: DASHBOARD VISUAL ===================== */}
+        <TabsContent value="dashboard" className="space-y-6 mt-0">
+          <SalesDashboardTab
+            dailyReportsList={dailyReportsList}
+            activeDailyReport={activeDailyReport}
+            activeMonthlyReport={activeMonthlyReport}
+            selectedSources={selectedSources}
+            onSelectSources={setSelectedSources}
+          />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: RANKING DE CRIADORES ===================== */}
+        <TabsContent value="ranking" className="space-y-6 mt-0">
+          <CreatorsRankingSection
+            creators={rankingCreators}
+            loading={loadingRanking}
+            periodLabel={
+              periodPreset === 'latest'
+                ? 'Último Dia'
+                : periodPreset === '7d'
+                  ? 'Últimos 7 dias'
+                  : periodPreset === '14d'
+                    ? 'Últimos 14 dias'
+                    : periodPreset === '30d'
+                      ? 'Últimos 30 dias'
+                      : 'Período Personalizado'
+            }
+            onRefresh={loadRankingData}
+          />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: DESEMPENHO DE POSTS ===================== */}
+        <TabsContent value="posts" className="space-y-6 mt-0">
+          <PostsPerformanceTab
+            posts={postsPerformance}
+            loading={loadingPosts}
+            onRefresh={loadPostsPerformance}
+          />
         </TabsContent>
       </Tabs>
     </div>

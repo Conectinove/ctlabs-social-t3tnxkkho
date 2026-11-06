@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import {
   Users,
   TrendingUp,
@@ -15,6 +17,9 @@ import {
   Video,
   Mic,
   PieChart,
+  Instagram,
+  ArrowRight,
+  CheckCircle2,
 } from 'lucide-react'
 import {
   getCreatorAudienceMetrics,
@@ -22,6 +27,7 @@ import {
   WeeklyFollowerGrowth,
   PostTypeInteraction,
 } from '@/services/audienceMetrics'
+import { getCreatorInstagramInfo, CreatorInstagramInfo } from '@/services/creator'
 
 interface CreatorAudienceSectionProps {
   creatorId: string
@@ -30,6 +36,8 @@ interface CreatorAudienceSectionProps {
 export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ creatorId }) => {
   const [metrics, setMetrics] = useState<AudienceMetrics | null>(null)
   const [loading, setLoading] = useState(true)
+  const [igInfo, setIgInfo] = useState<CreatorInstagramInfo>({ connected: false })
+  const [loadingIg, setLoadingIg] = useState(true)
 
   useEffect(() => {
     let isMounted = true
@@ -41,6 +49,16 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
       .catch((err) => console.error('Erro ao carregar métricas de audiência:', err))
       .finally(() => {
         if (isMounted) setLoading(false)
+      })
+
+    setLoadingIg(true)
+    getCreatorInstagramInfo()
+      .then((info) => {
+        if (isMounted) setIgInfo(info)
+      })
+      .catch((err) => console.warn('Erro ao carregar status do Instagram:', err))
+      .finally(() => {
+        if (isMounted) setLoadingIg(false)
       })
 
     return () => {
@@ -87,6 +105,92 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
           <Info className="h-3 w-3 text-[#4d0cff]" />
           Alcance Estimado com base em interações reais
         </Badge>
+      </div>
+
+      {/* Card do Instagram: Conectado com seguidores reais ou convite amigável */}
+      <div className="rounded-2xl border border-pink-200 bg-gradient-to-r from-pink-500/5 via-purple-500/5 to-rose-500/5 p-4 sm:p-5 shadow-2xs">
+        {igInfo.connected ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white shadow-sm">
+                <Instagram className="h-6 w-6" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-sm font-black text-zinc-900">Instagram Conectado</h4>
+                  <Badge
+                    variant="outline"
+                    className="border-pink-300 text-pink-700 bg-pink-50 text-[10px] gap-1"
+                  >
+                    <CheckCircle2 className="w-3 h-3 text-pink-600" />
+                    Ativo
+                  </Badge>
+                  {igInfo.username && (
+                    <span className="text-xs font-semibold text-zinc-500">@{igInfo.username}</span>
+                  )}
+                </div>
+                <p className="text-xs text-zinc-600 mt-0.5">
+                  Sua conta está integrada para compartilhamento direto e atribuição de vendas no
+                  Ctlabs.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-6 self-start sm:self-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-pink-200/60">
+              <div className="text-left sm:text-right">
+                <span className="text-xs font-semibold text-zinc-500 block">
+                  Seguidores no Instagram
+                </span>
+                <p className="text-2xl font-black text-pink-600">
+                  {typeof igInfo.followersCount === 'number'
+                    ? igInfo.followersCount.toLocaleString('pt-BR')
+                    : 'Conectado'}
+                </p>
+                {typeof igInfo.mediaCount === 'number' && (
+                  <span className="text-[10px] text-zinc-400">{igInfo.mediaCount} publicações</span>
+                )}
+              </div>
+              <Link to="/configuracoes">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs border-pink-200 text-pink-700 hover:bg-pink-50"
+                >
+                  Gerenciar
+                </Button>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-pink-600 border border-pink-200 shadow-2xs">
+                <Instagram className="h-6 w-6" />
+              </div>
+              <div>
+                <h4 className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                  Conecte seu Instagram
+                  <Badge variant="secondary" className="text-[10px]">
+                    Recomendado
+                  </Badge>
+                </h4>
+                <p className="text-xs text-zinc-500 mt-0.5 max-w-xl">
+                  Conecte sua conta do Instagram para acompanhar seus seguidores, publicar posts
+                  diretamente e rastrear vendas atribuídas com relatórios em tempo real.
+                </p>
+              </div>
+            </div>
+            <Link to="/configuracoes" className="self-start sm:self-auto shrink-0">
+              <Button
+                size="sm"
+                className="bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white gap-2 text-xs shadow-sm"
+              >
+                <span>Conectar Instagram</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Button>
+            </Link>
+          </div>
+        )}
       </div>
 
       {/* Cards Resumo de Audiência */}
