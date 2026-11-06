@@ -128,7 +128,6 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
     let paidPostCount = 0
     let totalLikes = 0
     let totalComments = 0
-    let totalViews = 0
 
     const hourInteractions = new Map<number, number>()
     const dayInteractions = new Map<number, number>()
@@ -146,12 +145,10 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
 
       const likes = post.likes_count || 0
       const comments = post.comments_count || 0
-      const views = post.views_count || 0
-      const score = likes * 2 + comments * 3 + views
+      const score = likes * 2 + comments * 3
 
       totalLikes += likes
       totalComments += comments
-      totalViews += views
 
       const date = new Date(post.created)
       const hour = date.getHours()
