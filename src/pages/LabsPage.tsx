@@ -33,6 +33,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -50,6 +57,8 @@ import {
   getLabsTemplates,
   generateLabsMedia,
 } from '@/services/labs'
+import { listConnectors, execute } from '@/lib/skipConnectors'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
 
 // Modelos fixos dos cards de 2 colunas abaixo do hero com textos verbatim solicitados
 interface ModelCardData {
@@ -270,6 +279,19 @@ export default function LabsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedLocalFile, setSelectedLocalFile] = useState<File | null>(null)
 
+  // Integração Google Drive
+  const [gdriveDialogOpen, setGdriveDialogOpen] = useState(false)
+  const [gdriveConnected, setGdriveConnected] = useState(false)
+  const [gdriveLoading, setGdriveLoading] = useState(false)
+  const [gdriveFiles, setGdriveFiles] = useState<
+    Array<{ id: string; name: string; mimeType?: string }>
+  >([])
+  const [selectedGdriveFile, setSelectedGdriveFile] = useState<{
+    id: string
+    name: string
+    mimeType?: string
+  } | null>(null)
+
   // Referências para seções rolarem suavemente com as abas do topo
   const heroRef = useRef<HTMLElement>(null)
   const modelsRef = useRef<HTMLElement>(null)
@@ -394,16 +416,73 @@ export default function LabsPage() {
     })
   }
 
+  // Carrega status e arquivos do Google Drive
+  const checkGdriveStatus = async () => {
+    try {
+      const all = await listConnectors()
+      const gd = all.find((c) => c.toolkit === 'googledrive')
+      const isConn = gd?.status === 'connected'
+      setGdriveConnected(isConn)
+      if (isConn) {
+        await fetchGdriveFiles()
+      }
+    } catch {
+      setGdriveConnected(false)
+    }
+  }
+
+  const fetchGdriveFiles = async () => {
+    setGdriveLoading(true)
+    try {
+      const res = await execute('googledrive', 'GOOGLEDRIVE_LIST_FILES', {
+        pageSize: 20,
+        fields: 'files(id, name, mimeType, thumbnailLink)',
+      })
+      if (res.successful && res.data) {
+        const rawList =
+          (res.data as any).files ||
+          (res.data as any).data?.files ||
+          (Array.isArray(res.data) ? res.data : [])
+        const normalized = Array.isArray(rawList)
+          ? rawList.map((f: any) => ({
+              id: f.id || String(Math.random()),
+              name: f.name || 'Arquivo sem nome',
+              mimeType: f.mimeType,
+            }))
+          : []
+        setGdriveFiles(normalized)
+      } else {
+        setGdriveFiles([])
+      }
+    } catch {
+      setGdriveFiles([])
+    } finally {
+      setGdriveLoading(false)
+    }
+  }
+
+  const openGoogleDrivePicker = async () => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    setGdriveDialogOpen(true)
+    await checkGdriveStatus()
+  }
+
   // Ação: Menu suspenso do botão "+"
   const handlePlusMenuItem = (item: string) => {
     if (item === 'local') {
       fileInputRef.current?.click()
       return
     }
+    if (item === 'gdrive') {
+      openGoogleDrivePicker()
+      return
+    }
     // Itens sem integração real avisam amigavelmente "Em breve"
     const labels: Record<string, string> = {
       ai_drive: 'AI Drive',
-      gdrive: 'Google Drive',
       sharepoint: 'SharePoint',
       capture: 'Capturar elemento web',
       skills: 'Habilidades',
@@ -421,7 +500,7 @@ export default function LabsPage() {
       openAuth('login')
       return
     }
-    if (!promptText.trim() && !selectedLocalFile) {
+    if (!promptText.trim() && !selectedLocalFile && !selectedGdriveFile) {
       toast({
         title: 'Descreva o que você quer criar',
         description: 'Digite um prompt na caixa ou anexe um arquivo de referência.',
@@ -444,6 +523,17 @@ export default function LabsPage() {
           quality,
         })
 
+        // Se houver anexo do Google Drive, também salvamos um canvas com o vínculo
+        if (selectedGdriveFile && (!result.canvas || !result.canvas.id)) {
+          await createLabsCanvas({
+            prompt: promptClean || 'Criação com Google Drive',
+            media_type: activeMediaTab,
+            quality,
+            status: 'concluido',
+            gdrive_file: selectedGdriveFile,
+          })
+        }
+
         toast({
           title: result.provider === 'openai' ? 'Gerado com sucesso via OpenAI!' : 'Canvas criado!',
           description: result.message,
@@ -451,6 +541,7 @@ export default function LabsPage() {
 
         setPromptText('')
         setSelectedLocalFile(null)
+        setSelectedGdriveFile(null)
         if (result.canvas?.id) {
           navigate(`/labs/canvas/${result.canvas.id}`)
         } else {
@@ -464,6 +555,7 @@ export default function LabsPage() {
           quality,
           status: 'fila_demo',
           asset_file: selectedLocalFile,
+          gdrive_file: selectedGdriveFile,
         })
 
         toast({
@@ -473,6 +565,7 @@ export default function LabsPage() {
         })
         setPromptText('')
         setSelectedLocalFile(null)
+        setSelectedGdriveFile(null)
         navigate(`/labs/canvas/${created.id}`)
       }
     } catch (err: any) {
@@ -587,6 +680,97 @@ export default function LabsPage() {
         onChange={handleLocalFileSelect}
         accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
       />
+
+      {/* Modal Seletor de Arquivos do Google Drive */}
+      <Dialog open={gdriveDialogOpen} onOpenChange={setGdriveDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">
+              <Cloud className="h-5 w-5 text-amber-500" />
+              Google Drive
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Conecte sua conta do Google Drive para anexar arquivos e mídias diretamente ao seu
+              canvas do Labs.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="text-xs">
+                <p className="font-semibold text-zinc-900 dark:text-zinc-100">Status da conexão</p>
+                <p className="text-zinc-500 dark:text-zinc-400">
+                  {gdriveConnected
+                    ? 'Sua conta do Google Drive está conectada'
+                    : 'Nenhuma conta conectada'}
+                </p>
+              </div>
+              <ConnectorButton toolkit="googledrive" name="Google Drive" className="text-xs" />
+            </div>
+
+            {gdriveConnected ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                    Seus arquivos no Google Drive
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={fetchGdriveFiles}
+                    disabled={gdriveLoading}
+                  >
+                    {gdriveLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Atualizar'}
+                  </Button>
+                </div>
+
+                {gdriveLoading ? (
+                  <div className="flex flex-col items-center justify-center py-8 text-zinc-400">
+                    <Loader2 className="h-6 w-6 animate-spin mb-2" />
+                    <span className="text-xs">Carregando seus arquivos...</span>
+                  </div>
+                ) : gdriveFiles.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-zinc-200 p-6 text-center text-xs text-zinc-500 dark:border-zinc-800">
+                    Nenhum arquivo encontrado no seu Google Drive ou permissão pendente.
+                  </div>
+                ) : (
+                  <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
+                    {gdriveFiles.map((file) => (
+                      <button
+                        key={file.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedGdriveFile(file)
+                          setGdriveDialogOpen(false)
+                          toast({
+                            title: 'Arquivo do Google Drive anexado',
+                            description: `${file.name} pronto para ser vinculado ao canvas.`,
+                          })
+                        }}
+                        className="flex w-full items-center justify-between rounded-lg border border-zinc-200 p-2.5 text-left text-xs transition hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800"
+                      >
+                        <div className="flex items-center gap-2 overflow-hidden">
+                          <Cloud className="h-4 w-4 shrink-0 text-amber-500" />
+                          <span className="truncate font-medium text-zinc-800 dark:text-zinc-200">
+                            {file.name}
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-[11px] text-zinc-400">Selecionar</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+                Clique no botão <b>Conectar Google Drive</b> acima para autorizar o acesso aos seus
+                arquivos do Drive.
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ------------------------------------------------------------------ */}
       {/* 1. SIDEBAR ESQUERDA: AI MEDIA STUDIO (VERBATIM COM O PRINT)       */}
@@ -999,13 +1183,25 @@ export default function LabsPage() {
             />
           </div>
 
-          {/* Se houver arquivo local selecionado, mostra tag */}
+          {/* Se houver arquivo local ou do Google Drive selecionado, mostra tag */}
           {selectedLocalFile && (
             <div className="mb-2 flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
               <FileUp className="h-3.5 w-3.5" />
               <span>Anexo local: {selectedLocalFile.name}</span>
               <button
                 onClick={() => setSelectedLocalFile(null)}
+                className="ml-auto text-xs font-bold hover:underline"
+              >
+                Remover
+              </button>
+            </div>
+          )}
+          {selectedGdriveFile && (
+            <div className="mb-2 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+              <Cloud className="h-3.5 w-3.5 text-amber-600" />
+              <span>Anexo do Google Drive: {selectedGdriveFile.name}</span>
+              <button
+                onClick={() => setSelectedGdriveFile(null)}
                 className="ml-auto text-xs font-bold hover:underline"
               >
                 Remover

@@ -19,6 +19,7 @@ export interface CreateCanvasInput {
   thumbnail_url?: string
   preview_url?: string
   asset_file?: File | null
+  gdrive_file?: { id: string; name: string; mimeType?: string } | null
 }
 
 export interface GenerateAiResult {
@@ -132,6 +133,26 @@ export async function createLabsCanvas(input: CreateCanvasInput): Promise<LabsCa
     } catch {
       // Se a coleção não tiver o campo físico de arquivo, segue com o payload padrão sem quebrar
     }
+  }
+
+  // Caso haja arquivo do Google Drive anexado
+  if (input.gdrive_file) {
+    const payloadGdrive = {
+      user: user.id,
+      title,
+      prompt: promptTrimmed,
+      media_type: mediaType,
+      quality,
+      status,
+      thumbnail_url: thumb,
+      preview_url: input.preview_url || thumb,
+      model_name: input.model_name || 'Ctlabs Diffusion Studio v1',
+      result_notes: `Arquivo do Google Drive anexado: ${input.gdrive_file.name} (ID: ${input.gdrive_file.id}).`,
+      tags: [mediaType, quality, 'google_drive'],
+    }
+    return await withNetworkRetry(async () => {
+      return await pb.collection('labs_canvases').create<LabsCanvas>(payloadGdrive)
+    })
   }
 
   const payload = {

@@ -52,7 +52,7 @@ const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'audio', label: 'Áudio', icon: Mic },
 ]
 
-const MAX_VIDEO_MB = 50
+const MAX_VIDEO_MB = 100
 const MAX_AUDIO_MB = 25
 const AUDIO_MIME = 'audio/webm'
 const AUDIO_EXT = '.webm'
