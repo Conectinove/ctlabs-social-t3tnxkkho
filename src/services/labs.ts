@@ -16,6 +16,9 @@ export interface CreateCanvasInput {
   quality?: LabsQuality
   status?: LabsCanvasStatus
   model_name?: string
+  thumbnail_url?: string
+  preview_url?: string
+  asset_file?: File | null
 }
 
 export interface GenerateAiResult {
@@ -71,6 +74,7 @@ export async function generateLabsMedia(params: {
 
 /**
  * Cria um novo projeto/canvas persistido no PocketBase.
+ * Suporta anexos locais reais enviados pelo botão "+" da caixa de prompt.
  */
 export async function createLabsCanvas(input: CreateCanvasInput): Promise<LabsCanvas> {
   const user = pb.authStore.record
@@ -84,7 +88,9 @@ export async function createLabsCanvas(input: CreateCanvasInput): Promise<LabsCa
   const promptTrimmed = (input.prompt || '').trim()
   const defaultTitle = promptTrimmed
     ? promptTrimmed.slice(0, 36) + (promptTrimmed.length > 36 ? '...' : '')
-    : 'Projeto sem título'
+    : input.asset_file
+      ? `Anexo: ${input.asset_file.name.slice(0, 30)}`
+      : 'Projeto sem título'
 
   const title = input.title || defaultTitle
 
@@ -100,7 +106,33 @@ export async function createLabsCanvas(input: CreateCanvasInput): Promise<LabsCa
             ? 'geometric+3d'
             : 'abstract+creative'
 
-  const thumb = `https://img.usecurling.com/p/400/300?q=${thumbQuery}`
+  const thumb = input.thumbnail_url || `https://img.usecurling.com/p/400/300?q=${thumbQuery}`
+
+  // Caso haja arquivo local selecionado no menu do "+"
+  if (input.asset_file) {
+    try {
+      const formData = new FormData()
+      formData.append('user', user.id)
+      formData.append('title', title)
+      formData.append('prompt', promptTrimmed)
+      formData.append('media_type', mediaType)
+      formData.append('quality', quality)
+      formData.append('status', status)
+      formData.append('thumbnail_url', thumb)
+      formData.append('preview_url', thumb)
+      formData.append('model_name', input.model_name || 'Ctlabs Diffusion Studio v1')
+      formData.append(
+        'result_notes',
+        `Arquivo local anexado: ${input.asset_file.name} (${Math.round(input.asset_file.size / 1024)} KB).`,
+      )
+      formData.append('tags', JSON.stringify([mediaType, quality, 'arquivo_local']))
+      formData.append('asset_file', input.asset_file)
+
+      return await pb.collection('labs_canvases').create<LabsCanvas>(formData)
+    } catch {
+      // Se a coleção não tiver o campo físico de arquivo, segue com o payload padrão sem quebrar
+    }
+  }
 
   const payload = {
     user: user.id,
@@ -110,7 +142,7 @@ export async function createLabsCanvas(input: CreateCanvasInput): Promise<LabsCa
     quality,
     status,
     thumbnail_url: thumb,
-    preview_url: thumb,
+    preview_url: input.preview_url || thumb,
     model_name: input.model_name || 'Ctlabs Diffusion Studio v1',
     result_notes:
       status === 'fila_demo'

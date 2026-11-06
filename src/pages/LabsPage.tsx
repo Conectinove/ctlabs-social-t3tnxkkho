@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Sparkles,
@@ -16,11 +16,18 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Flame,
-  FileCode,
-  SlidersHorizontal,
+  ChevronDown,
   Loader2,
-  Info,
+  FileUp,
+  HardDrive,
+  Cloud,
+  Share2,
+  Globe,
+  Sliders,
+  BookOpen,
+  ArrowRight,
+  Check,
+  Zap,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -29,6 +36,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/contexts/AuthContext'
@@ -43,12 +51,233 @@ import {
   generateLabsMedia,
 } from '@/services/labs'
 
+// Modelos fixos dos cards de 2 colunas abaixo do hero com textos verbatim solicitados
+interface ModelCardData {
+  id: string
+  title: string
+  badgeText: string
+  badgeType: 'novo' | 'em_alta'
+  typeLabel: string
+  description: string
+  iconColor: string
+  promptTemplate: string
+  mediaType: LabsMediaType
+}
+
+const MODEL_CARDS: ModelCardData[] = [
+  {
+    id: 'seedance-25-draft',
+    title: 'Seedance 2.5 Draft',
+    badgeText: 'NOVO',
+    badgeType: 'novo',
+    typeLabel: 'Vídeo',
+    description: 'Prévia em 480p, finalize a melhor tomada',
+    iconColor: 'bg-blue-500',
+    promptTemplate:
+      'Seedance 2.5 Draft: gerar prévia em 480p com movimentos de câmera suaves, iluminação realista e ângulo cinematográfico.',
+    mediaType: 'video',
+  },
+  {
+    id: 'video-explicativo',
+    title: 'Vídeo explicativo',
+    badgeText: 'EM ALTA',
+    badgeType: 'em_alta',
+    typeLabel: 'Agente',
+    description: 'Vídeo em código, cada quadro editável',
+    iconColor: 'bg-rose-500',
+    promptTemplate:
+      'Vídeo explicativo animado para SaaS com 4 quadros estruturados, tipografia fluida e narração sincronizada.',
+    mediaType: 'video',
+  },
+  {
+    id: '3d-box',
+    title: '3D-BOX',
+    badgeText: 'EM ALTA',
+    badgeType: 'em_alta',
+    typeLabel: '3D',
+    description: 'Monte em 3D, finalize com realismo',
+    iconColor: 'bg-amber-500',
+    promptTemplate:
+      'Composição volumétrica em 3D-BOX de produto minimalista com iluminação de estúdio e texturas fotorrealistas.',
+    mediaType: '3d',
+  },
+  {
+    id: 'genspark-magia',
+    title: 'Genspark Magia',
+    badgeText: 'NOVO',
+    badgeType: 'novo',
+    typeLabel: 'Troca',
+    description: 'Mesmos movimentos, troque o resto',
+    iconColor: 'bg-emerald-500',
+    promptTemplate:
+      'Genspark Magia: Manter a mesma trajetória e gestos do vídeo original, substituindo personagem e cenário por estética moderna.',
+    mediaType: 'video',
+  },
+]
+
+// Hero slides verbatim do Genspark com os prints de referência
+interface HeroSlideData {
+  id: string
+  title: string
+  subtitle?: string
+  proCredits?: string
+  bgImage: string
+  tag?: string
+  buttonText: string
+  promptTemplate: string
+  mediaType: LabsMediaType
+}
+
+const HERO_SLIDES: HeroSlideData[] = [
+  {
+    id: 'hero-seedance',
+    title: 'Seedance 2.5\n428 vídeos/mês',
+    subtitle: '125.000 créditos/mês no Pro',
+    proCredits: '125.000 créditos/mês no Pro',
+    bgImage: 'https://img.usecurling.com/p/1400/600?q=medieval+warrior+cinematic&color=orange',
+    tag: 'SEEDANCE 2.5',
+    buttonText: 'Usar este modelo',
+    promptTemplate:
+      'Cena cinemática épica de guerreiros medievais marchando ao entardecer, iluminação dourada e fumaça atmosférica.',
+    mediaType: 'video',
+  },
+  {
+    id: 'hero-explicativo',
+    title: 'Vídeo explicativo',
+    subtitle: 'The Moon falls 1.4 mm toward Earth every second.',
+    bgImage: 'https://img.usecurling.com/p/1400/600?q=manuscript+physics&color=yellow',
+    tag: 'AGENTE EXPLICATIVO',
+    buttonText: 'Usar este modelo',
+    promptTemplate:
+      'Vídeo explicativo didático com estética de manuscrito iluminado, destacando equações e gráficos animados com física de movimento.',
+    mediaType: 'video',
+  },
+  {
+    id: 'hero-kling',
+    title: 'UP TO 10 IMAGES + 5 VIDEOS IN ONE PROMPT',
+    subtitle: 'Crie campanhas inteiras com um único comando multimodal.',
+    bgImage: 'https://img.usecurling.com/p/1400/600?q=dark+grid+character+lineup&color=black',
+    tag: 'MULTI-ASSET',
+    buttonText: 'Experimentar Kling 4.0 →',
+    promptTemplate:
+      'Lineup completo de 6 variações de armadura medieval em grade escura com poses dinâmicas e renders individuais.',
+    mediaType: 'video',
+  },
+]
+
+// Exemplos de templates do Genspark Magia (Personagem + cenário)
+const MAGIA_TILES = [
+  {
+    id: 'magia-1',
+    title: 'Dança Urbana → Fantasia Neon',
+    tag: 'Personagem + cenário',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=street+dance+neon&color=cyan',
+    prompt:
+      'Genspark Magia: Substitua a dançarina urbana por uma androide estilizada e transforme a rua em um mercado cyberpunk noturno.',
+  },
+  {
+    id: 'magia-2',
+    title: 'Corrida Matinal → Pista Espacial',
+    tag: 'Personagem + cenário',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=runner+space+track&color=orange',
+    prompt:
+      'Genspark Magia: Mantenha o movimento do corredor e troque o parque por uma passarela orbital com vista para o planeta Terra.',
+  },
+  {
+    id: 'magia-3',
+    title: 'Apresentação de Produto → Minimalista Luxo',
+    tag: 'Personagem + cenário',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=luxury+minimalist+interior&color=white',
+    prompt:
+      'Genspark Magia: Preserve os gestos das mãos segurando a garrafa e troque a bancada por mármore branco com iluminação suave.',
+  },
+  {
+    id: 'magia-4',
+    title: 'Discurso no Palco → Holo-Auditório',
+    tag: 'Personagem + cenário',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=keynote+stage+lights&color=purple',
+    prompt:
+      'Genspark Magia: Conserve os movimentos e expressões do orador no palco, transformando a plateia em projeções holográficas azuis.',
+  },
+]
+
+// Exemplos de UGC e categorias do Estúdio de Anúncios
+const ANUNCIOS_CATEGORIES = ['Beleza', 'Bem-estar', 'Esportes', 'Moda', 'Comidas e bebidas', 'Casa']
+
+const ANUNCIOS_TILES = [
+  {
+    id: 'ugc-beleza',
+    category: 'Beleza',
+    title: 'Sérum Facial — Reação Genuína',
+    duration: '15s',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=skincare+serum+natural&color=pink',
+    prompt:
+      'Anúncio UGC de alta conversão para Sérum Facial: criadora de 25 anos segurando o frasco, aplicação em close-up, textura iluminada e gancho nos primeiros 3 segundos.',
+  },
+  {
+    id: 'ugc-bem-estar',
+    category: 'Bem-estar',
+    title: 'Suplemento Matinal — Rotina Diária',
+    duration: '20s',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=morning+smoothie+wellness&color=green',
+    prompt:
+      'Anúncio UGC de Bem-estar: rotina matinal preparando suplemento na cozinha iluminada, com legenda dinâmica e CTA chamativo para compra com cupom.',
+  },
+  {
+    id: 'ugc-esportes',
+    category: 'Esportes',
+    title: 'Tênis Running — Impacto e Velocidade',
+    duration: '18s',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=running+shoes+street&color=orange',
+    prompt:
+      'Anúncio UGC para Tênis de Corrida: cortes dinâmicos de passos no asfalto, amortecimento em slow motion e depoimento entusiasmado sobre conforto.',
+  },
+  {
+    id: 'ugc-moda',
+    category: 'Moda',
+    title: 'Jaqueta Streetwear — Try-on Haul',
+    duration: '22s',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=streetwear+jacket+model&color=black',
+    prompt:
+      'Anúncio UGC estilo Try-on Haul: modelo vestindo jaqueta oversized com 3 combinações de look, transições de estalo de dedos e trilha envolvente.',
+  },
+  {
+    id: 'ugc-comidas',
+    category: 'Comidas e bebidas',
+    title: 'Bebida Energética — Refrescância 4K',
+    duration: '15s',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=cold+drink+can+ice&color=cyan',
+    prompt:
+      'Anúncio UGC para Bebida Energética: lata gelada estalando ao abrir, gotas condensadas em macro e som ASMR refrescante.',
+  },
+  {
+    id: 'ugc-casa',
+    category: 'Casa',
+    title: 'Luminária Smart — Demonstração Noturna',
+    duration: '19s',
+    thumbnail: 'https://img.usecurling.com/p/500/350?q=smart+lamp+desk+setup&color=purple',
+    prompt:
+      'Anúncio UGC para Luminária Smart: setup aconchegante à noite, mudança de cor pelo app e reação de surpresa com a atmosfera do ambiente.',
+  },
+]
+
 export default function LabsPage() {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const navigate = useNavigate()
 
-  // Navegação de abas no topo da área principal
+  // Referência para input de arquivo local escondido (botão "+")
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [selectedLocalFile, setSelectedLocalFile] = useState<File | null>(null)
+
+  // Referências para seções rolarem suavemente com as abas do topo
+  const heroRef = useRef<HTMLElement>(null)
+  const modelsRef = useRef<HTMLElement>(null)
+  const inspireRef = useRef<HTMLElement>(null)
+  const magiaRef = useRef<HTMLElement>(null)
+  const anunciosRef = useRef<HTMLElement>(null)
+
+  // Abas de navegação no topo da página
   const [topTab, setTopTab] = useState<
     'inicio' | 'destaques' | 'inspire-se' | 'magia' | 'anuncios'
   >('inicio')
@@ -63,9 +292,8 @@ export default function LabsPage() {
 
   // Dados do banco
   const [recentCanvases, setRecentCanvases] = useState<LabsCanvas[]>([])
-  const [featuredTemplates, setFeaturedTemplates] = useState<LabsTemplate[]>([])
-  const [toolCards, setToolCards] = useState<LabsTemplate[]>([])
   const [inspireTemplates, setInspireTemplates] = useState<LabsTemplate[]>([])
+  const [visibleInspireCount, setVisibleInspireCount] = useState(12)
 
   // Carrossel hero de modelos
   const [heroIndex, setHeroIndex] = useState(0)
@@ -75,6 +303,9 @@ export default function LabsPage() {
     'todos' | 'video' | 'imagem' | 'audio' | '3d' | 'html'
   >('todos')
   const [searchQuery, setSearchQuery] = useState('')
+
+  // Categoria ativa no Estúdio de Anúncios
+  const [selectedAdCategory, setSelectedAdCategory] = useState<string>('Todas')
 
   // Carrega canvases recentes e templates do banco
   useEffect(() => {
@@ -88,7 +319,7 @@ export default function LabsPage() {
       return
     }
     try {
-      const list = await getRecentCanvases(8)
+      const list = await getRecentCanvases(10)
       setRecentCanvases(list)
     } catch {
       setRecentCanvases([])
@@ -97,19 +328,26 @@ export default function LabsPage() {
 
   const loadTemplates = async () => {
     try {
-      const [destaques, ferramentas, inspira, todosTemplates] = await Promise.all([
-        getLabsTemplates({ category: 'destaque' }),
-        getLabsTemplates({ category: 'ferramenta', limit: 20 }),
-        getLabsTemplates({ category: 'inspire_se', limit: 40 }),
-        getLabsTemplates({ limit: 60 }),
-      ])
-      // Junta todos os templates que não sejam ferramentas de sistema para a grade de inspiração
-      const allCommunity = todosTemplates.length > 0 ? todosTemplates : inspira
-      setFeaturedTemplates(destaques)
-      setToolCards(ferramentas)
-      setInspireTemplates(allCommunity)
+      const allTemplates = await getLabsTemplates({ limit: 80 })
+      setInspireTemplates(allTemplates)
     } catch {
       // tolerante a falhas
+    }
+  }
+
+  // Rola suavemente para a seção clicada nas abas
+  const handleTabClick = (tab: 'inicio' | 'destaques' | 'inspire-se' | 'magia' | 'anuncios') => {
+    setTopTab(tab)
+    if (tab === 'inicio') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (tab === 'destaques' && modelsRef.current) {
+      modelsRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else if (tab === 'inspire-se' && inspireRef.current) {
+      inspireRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else if (tab === 'magia' && magiaRef.current) {
+      magiaRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else if (tab === 'anuncios' && anunciosRef.current) {
+      anunciosRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }
 
@@ -122,7 +360,7 @@ export default function LabsPage() {
     setIsCreating(true)
     try {
       const created = await createLabsCanvas({
-        title: 'Novo Canvas Sem Título',
+        title: 'Projeto sem título',
         prompt: '',
         media_type: activeMediaTab,
         quality,
@@ -133,7 +371,7 @@ export default function LabsPage() {
         description: 'Seu espaço criativo está pronto.',
       })
       navigate(`/labs/canvas/${created.id}`)
-    } catch (err) {
+    } catch {
       toast({
         title: 'Erro ao criar canvas',
         description: 'Não foi possível salvar o novo projeto.',
@@ -144,16 +382,49 @@ export default function LabsPage() {
     }
   }
 
+  // Ação: Selecionar arquivo local pelo botão "+"
+  const handleLocalFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setSelectedLocalFile(file)
+    toast({
+      title: 'Arquivo anexado',
+      description: `${file.name} pronto para ser vinculado ao novo canvas.`,
+    })
+  }
+
+  // Ação: Menu suspenso do botão "+"
+  const handlePlusMenuItem = (item: string) => {
+    if (item === 'local') {
+      fileInputRef.current?.click()
+      return
+    }
+    // Itens sem integração real avisam amigavelmente "Em breve"
+    const labels: Record<string, string> = {
+      ai_drive: 'AI Drive',
+      gdrive: 'Google Drive',
+      sharepoint: 'SharePoint',
+      capture: 'Capturar elemento web',
+      skills: 'Habilidades',
+      bible: 'Bíblia de história',
+    }
+    toast({
+      title: `${labels[item] || item} (Em breve)`,
+      description: 'Esta integração estará disponível na próxima atualização do Ctlabs Labs.',
+    })
+  }
+
   // Ação: Botão "Gerar"
   const handleGenerate = async () => {
     if (!user) {
       openAuth('login')
       return
     }
-    if (!promptText.trim()) {
+    if (!promptText.trim() && !selectedLocalFile) {
       toast({
-        title: 'Digite uma descrição',
-        description: 'Informe o que você deseja criar com IA no estúdio.',
+        title: 'Descreva o que você quer criar',
+        description: 'Digite um prompt na caixa ou anexe um arquivo de referência.',
       })
       return
     }
@@ -168,7 +439,7 @@ export default function LabsPage() {
         })
 
         const result = await generateLabsMedia({
-          prompt: promptClean,
+          prompt: promptClean || 'Criação visual com IA no Ctlabs Studio',
           media_type: activeMediaTab,
           quality,
         })
@@ -179,6 +450,7 @@ export default function LabsPage() {
         })
 
         setPromptText('')
+        setSelectedLocalFile(null)
         if (result.canvas?.id) {
           navigate(`/labs/canvas/${result.canvas.id}`)
         } else {
@@ -191,6 +463,7 @@ export default function LabsPage() {
           media_type: activeMediaTab,
           quality,
           status: 'fila_demo',
+          asset_file: selectedLocalFile,
         })
 
         toast({
@@ -199,6 +472,7 @@ export default function LabsPage() {
             'Aviso: Geração real deste formato (Vídeo/Áudio/3D) não está disponível nesta plataforma. Mockup de pré-visualização pronto no canvas.',
         })
         setPromptText('')
+        setSelectedLocalFile(null)
         navigate(`/labs/canvas/${created.id}`)
       }
     } catch (err: any) {
@@ -213,49 +487,76 @@ export default function LabsPage() {
     }
   }
 
-  // Ação: Usar modelo do hero
-  const handleUseHeroTemplate = async (template?: LabsTemplate) => {
-    const target = template || currentHero
-    if (!target) return
-
-    setPromptText(target.prompt_template || target.title)
-    if (['video', 'imagem', 'audio', '3d'].includes(target.media_type)) {
-      setActiveMediaTab(target.media_type as 'video' | 'imagem' | 'audio' | '3d')
+  // Ação: Usar slide do Hero
+  const handleUseHeroSlide = (slide: HeroSlideData) => {
+    setPromptText(slide.promptTemplate)
+    if (['video', 'imagem', 'audio', '3d'].includes(slide.mediaType)) {
+      setActiveMediaTab(slide.mediaType as 'video' | 'imagem' | 'audio' | '3d')
+    } else {
+      setActiveMediaTab('geral')
     }
     toast({
-      title: `Modelo "${target.title}" carregado`,
+      title: `Modelo "${slide.title.replace('\n', ' — ')}" carregado`,
       description: 'Edite o prompt ou clique em Gerar para criar seu canvas.',
     })
-    window.scrollTo({ top: 320, behavior: 'smooth' })
+    window.scrollTo({ top: 120, behavior: 'smooth' })
   }
 
-  const currentHero =
-    featuredTemplates.length > 0
-      ? featuredTemplates[heroIndex % featuredTemplates.length]
-      : {
-          id: 'hero-fallback',
-          title: 'Anúncio promocional',
-          description: 'Vídeo cinemático de calçado esportivo em cenário urbano realista',
-          prompt_template:
-            'Vídeo cinemático de tênis esportivo laranja correndo na rua, iluminação dourada e reflexos dinâmicos',
-          thumbnail_url: 'https://img.usecurling.com/p/1200/600?q=sneakers&color=orange',
-          badge: 'EM ALTA',
-          media_type: 'video' as LabsMediaType,
-          category: 'destaque' as const,
-          likes_count: 320,
-          created: new Date().toISOString(),
-          updated: new Date().toISOString(),
-        }
+  // Ação: Clicar num Card de Modelo (Seedance, Vídeo explicativo, 3D-BOX, Genspark Magia)
+  const handleSelectModelCard = (card: ModelCardData) => {
+    setPromptText(card.promptTemplate)
+    if (['video', 'imagem', 'audio', '3d'].includes(card.mediaType)) {
+      setActiveMediaTab(card.mediaType as 'video' | 'imagem' | 'audio' | '3d')
+    } else {
+      setActiveMediaTab('geral')
+    }
+    toast({
+      title: `Modelo "${card.title}" selecionado`,
+      description: `${card.description}. Edite o prompt e gere quando quiser.`,
+    })
+    window.scrollTo({ top: 120, behavior: 'smooth' })
+  }
+
+  // Ação: Recriar a partir de Magia ou Anúncios (cria canvas direto)
+  const handleRecreate = async (item: { title: string; prompt: string }) => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    setIsCreating(true)
+    try {
+      const created = await createLabsCanvas({
+        title: item.title,
+        prompt: item.prompt,
+        media_type: 'video',
+        quality: 'standard',
+        status: 'fila_demo',
+      })
+      toast({
+        title: 'Canvas criado com modelo!',
+        description: `"${item.title}" pronto para edição.`,
+      })
+      navigate(`/labs/canvas/${created.id}`)
+    } catch {
+      toast({
+        title: 'Erro ao criar projeto',
+        description: 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setIsCreating(false)
+    }
+  }
 
   const prevHero = () => {
-    const count = featuredTemplates.length || 1
-    setHeroIndex((prev) => (prev - 1 + count) % count)
+    setHeroIndex((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
   }
 
   const nextHero = () => {
-    const count = featuredTemplates.length || 1
-    setHeroIndex((prev) => (prev + 1) % count)
+    setHeroIndex((prev) => (prev + 1) % HERO_SLIDES.length)
   }
+
+  const currentHero = HERO_SLIDES[heroIndex % HERO_SLIDES.length]
 
   // Filtragem da seção Inspire-se
   const filteredInspirations = inspireTemplates.filter((item) => {
@@ -267,169 +568,227 @@ export default function LabsPage() {
     return matchesTab && matchesSearch
   })
 
+  // Filtragem de anúncios
+  const filteredAnuncios =
+    selectedAdCategory === 'Todas'
+      ? ANUNCIOS_TILES
+      : ANUNCIOS_TILES.filter((item) => item.category === selectedAdCategory)
+
+  // Nome do usuário logado para o rodapé
+  const userDisplayName = user?.name || user?.username || 'Ronaldo Barreto'
+
   return (
-    <div className="flex min-h-[calc(100vh-68px)] w-full bg-[#fafafa] dark:bg-zinc-950">
+    <div className="flex min-h-[calc(100vh-68px)] w-full bg-[#f8f9fa] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      {/* Input de arquivo local invisível */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        onChange={handleLocalFileSelect}
+        accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
+      />
+
       {/* ------------------------------------------------------------------ */}
-      {/* SIDEBAR ESQUERDA DO LABS STUDIO                                    */}
+      {/* 1. SIDEBAR ESQUERDA: AI MEDIA STUDIO (VERBATIM COM O PRINT)       */}
       {/* ------------------------------------------------------------------ */}
-      <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-64 shrink-0 flex-col border-r border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 md:flex">
-        {/* Título & Badge */}
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="grid h-8 w-8 place-items-center rounded-xl bg-violet-100 text-[#4d0cff] dark:bg-violet-950/60 dark:text-violet-400">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div>
-              <h1 className="text-base font-black tracking-tight text-zinc-900 dark:text-white">
-                Ctlabs Labs
-              </h1>
-              <p className="text-[10px] text-zinc-400">AI Media Studio</p>
-            </div>
-          </div>
-          <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-bold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-            PRO
-          </span>
-        </div>
-
-        {/* Botão Destacado: + Novo Canvas */}
-        <Button
-          onClick={handleNewCanvas}
-          disabled={isCreating}
-          className="h-11 w-full rounded-2xl bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 font-bold text-white shadow-md transition hover:opacity-95 dark:from-zinc-100 dark:via-zinc-200 dark:to-zinc-100 dark:text-zinc-950"
-        >
-          {isCreating ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Plus className="mr-2 h-4 w-4" />
-          )}
-          Novo canvas
-        </Button>
-
-        {/* Aviso de quota estilo Genspark */}
-        <div className="mt-2 px-1 text-[11px] text-rose-500 dark:text-rose-400">
-          Você atingiu o limite de uso gratuito hoje
-        </div>
-
-        {/* Navegação principal do Labs */}
-        <nav className="mt-5 space-y-1">
-          <button
-            onClick={() => setTopTab('inicio')}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-              topTab === 'inicio'
-                ? 'bg-zinc-100 font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white'
-                : 'text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900 dark:hover:bg-zinc-800/50'
-            }`}
-          >
-            <Home className="h-4 w-4" />
-            Início
-          </button>
-          <button
-            onClick={() => {
-              if (recentCanvases.length > 0) {
-                navigate(`/labs/canvas/${recentCanvases[0].id}`)
-              } else {
-                handleNewCanvas()
-              }
-            }}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900 dark:hover:bg-zinc-800/50"
-          >
-            <FolderKanban className="h-4 w-4" />
-            Projetos
-          </button>
-          <button
-            onClick={() => setTopTab('magia')}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900 dark:hover:bg-zinc-800/50"
-          >
-            <Wand2 className="h-4 w-4" />
-            Skills
-          </button>
-          <button
-            onClick={() => setTopTab('inspire-se')}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900 dark:hover:bg-zinc-800/50"
-          >
-            <Palette className="h-4 w-4" />
-            Estilos
-          </button>
-          <button
-            onClick={() => navigate('/diretrizes')}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-500 transition hover:bg-zinc-50 hover:text-zinc-900 dark:hover:bg-zinc-800/50"
-          >
-            <HelpCircle className="h-4 w-4" />
-            Central de Ajuda
-          </button>
-        </nav>
-
-        {/* Seção Recentes */}
-        <div className="mt-6 flex-1 overflow-y-auto">
-          <div className="flex items-center justify-between px-2 pb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-              Recentes
-            </span>
+      <aside className="sticky top-[68px] hidden h-[calc(100vh-68px)] w-64 shrink-0 flex-col justify-between border-r border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 md:flex">
+        <div className="flex flex-col">
+          {/* Título no topo */}
+          <div className="mb-4">
+            <h1 className="text-lg font-black tracking-tight text-zinc-900 dark:text-white">
+              AI Media Studio
+            </h1>
           </div>
 
-          <div className="space-y-1">
-            {recentCanvases.length === 0 ? (
-              <p className="px-2 text-[11px] text-zinc-400">
-                Nenhum projeto ainda. Crie seu primeiro canvas!
-              </p>
+          {/* Botão escuro arredondado: + Novo canvas */}
+          <Button
+            onClick={handleNewCanvas}
+            disabled={isCreating}
+            className="h-11 w-full rounded-2xl bg-zinc-900 font-bold text-white shadow-sm transition hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+          >
+            {isCreating ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
-              recentCanvases.map((c) => (
-                <button
-                  key={c.id}
-                  onClick={() => navigate(`/labs/canvas/${c.id}`)}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                >
-                  <img
-                    src={c.thumbnail_url || 'https://img.usecurling.com/p/80/80?q=creative+canvas'}
-                    alt={c.title}
-                    className="h-7 w-7 rounded-lg object-cover ring-1 ring-zinc-200 dark:ring-zinc-800 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-medium text-zinc-800 dark:text-zinc-200">
-                      {c.title}
-                    </p>
-                    <span className="text-[10px] text-zinc-400 capitalize">{c.media_type}</span>
-                  </div>
-                </button>
-              ))
+              <Plus className="mr-2 h-4 w-4" />
             )}
+            Novo canvas
+          </Button>
+
+          {/* Aviso vermelho verbatim quando não houver créditos / cota */}
+          <p className="mt-2 text-[11px] font-medium leading-snug text-red-600 dark:text-red-400">
+            Você atingiu o limite de uso gratuito hoje
+          </p>
+
+          {/* Itens de menu com ícones */}
+          <nav className="mt-5 space-y-1">
+            <button
+              onClick={() => handleTabClick('inicio')}
+              className="flex w-full items-center gap-3 rounded-xl bg-zinc-100 px-3 py-2 text-xs font-bold text-zinc-900 dark:bg-zinc-800 dark:text-white"
+            >
+              <Home className="h-4 w-4 text-zinc-700 dark:text-zinc-300" />
+              Início
+            </button>
+            <button
+              onClick={() => {
+                if (recentCanvases.length > 0) {
+                  navigate(`/labs/canvas/${recentCanvases[0].id}`)
+                } else {
+                  handleNewCanvas()
+                }
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+            >
+              <FolderKanban className="h-4 w-4" />
+              Projetos
+            </button>
+            <button
+              onClick={() => {
+                toast({
+                  title: 'Skills Studio',
+                  description: 'Biblioteca de habilidades e automações criativas de IA.',
+                })
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+            >
+              <Sparkles className="h-4 w-4" />
+              Skills
+            </button>
+            <button
+              onClick={() => {
+                toast({
+                  title: 'Estilos de IA',
+                  description: 'Selecione e salve presets visuais, iluminação e modelos.',
+                })
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+            >
+              <Palette className="h-4 w-4" />
+              Estilos
+            </button>
+            <button
+              onClick={() => {
+                toast({
+                  title: 'Central de Ajuda',
+                  description: 'Tutoriais rápidos sobre geração de vídeo, imagem e canvas.',
+                })
+              }}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
+            >
+              <HelpCircle className="h-4 w-4" />
+              Central de Ajuda
+            </button>
+          </nav>
+
+          {/* Seção "Recentes" listando canvases com miniatura e título */}
+          <div className="mt-6">
+            <div className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              Recentes
+            </div>
+            <div className="space-y-1.5">
+              {recentCanvases.length > 0 ? (
+                recentCanvases.slice(0, 4).map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => navigate(`/labs/canvas/${c.id}`)}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                  >
+                    <img
+                      src={c.thumbnail_url || 'https://img.usecurling.com/p/80/80?q=artwork'}
+                      alt={c.title}
+                      className="h-6 w-6 shrink-0 rounded object-cover"
+                    />
+                    <span className="truncate text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                      {c.title}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                <>
+                  <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+                    <img
+                      src="https://img.usecurling.com/p/80/80?q=matcha+drink&color=green"
+                      alt="Matcha Rengō EP.1"
+                      className="h-6 w-6 shrink-0 rounded object-cover"
+                    />
+                    <span className="truncate text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                      Matcha Rengō EP.1
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+                    <img
+                      src="https://img.usecurling.com/p/80/80?q=storyboard+sketch&color=purple"
+                      alt="Criação do quadro inicial do storyboard"
+                      className="h-6 w-6 shrink-0 rounded object-cover"
+                    />
+                    <span className="truncate text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                      Criação do quadro inicial...
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+                    <img
+                      src="https://img.usecurling.com/p/80/80?q=lesson+plan&color=orange"
+                      alt="Pedido de plano de aula"
+                      className="h-6 w-6 shrink-0 rounded object-cover"
+                    />
+                    <span className="truncate text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                      Pedido de plano de aula...
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2.5 rounded-lg px-2 py-1.5">
+                    <img
+                      src="https://img.usecurling.com/p/80/80?q=abstract+art&color=gray"
+                      alt="Projeto sem título"
+                      className="h-6 w-6 shrink-0 rounded object-cover"
+                    />
+                    <span className="truncate text-xs font-medium text-zinc-700 dark:text-zinc-200">
+                      Projeto sem título
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Link "Ver tudo →" */}
+            <button
+              onClick={() => {
+                if (recentCanvases.length > 0) {
+                  navigate(`/labs/canvas/${recentCanvases[0].id}`)
+                } else {
+                  handleNewCanvas()
+                }
+              }}
+              className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+            >
+              Ver tudo →
+            </button>
           </div>
         </div>
 
-        {/* Rodapé: Usuário autenticado */}
-        <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
-          {user ? (
-            <div className="flex items-center justify-between">
-              <button
-                onClick={() => navigate(`/perfil/${user.id}`)}
-                className="flex items-center gap-2.5 text-left"
-              >
-                <ProfileAvatar user={user} size="sm" />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-zinc-900 dark:text-white">
-                    {user.name || user.username}
-                  </p>
-                  <p className="text-[10px] text-zinc-400">Criador Labs</p>
-                </div>
-              </button>
-              <button
-                onClick={() => navigate('/configuracoes')}
-                className="grid h-8 w-8 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800"
-                title="Configurações do Estúdio"
-              >
-                <SlidersHorizontal className="h-4 w-4" />
-              </button>
+        {/* Rodapé da sidebar: avatar + nome do usuário logado */}
+        <div className="border-t border-zinc-100 pt-3 dark:border-zinc-800">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5 overflow-hidden">
+              <ProfileAvatar user={user} className="h-8 w-8 shrink-0 text-xs" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-zinc-900 dark:text-white">
+                  {userDisplayName}
+                </p>
+                <p className="text-[10px] text-zinc-400">Plano Gratuito</p>
+              </div>
             </div>
-          ) : (
-            <Button
-              onClick={() => openAuth('login')}
-              variant="outline"
-              size="sm"
-              className="w-full rounded-xl text-xs font-bold"
+            <button
+              onClick={() =>
+                toast({
+                  title: 'Plano Pro',
+                  description: 'Upgrades de créditos e modelos em alta resolução.',
+                })
+              }
+              aria-label="Opções Pro"
+              className="grid h-7 w-7 place-items-center rounded-lg text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
-              Conectar conta
-            </Button>
-          )}
+              <Sparkles className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -437,54 +796,54 @@ export default function LabsPage() {
       {/* ÁREA PRINCIPAL DO ESTÚDIO                                          */}
       {/* ------------------------------------------------------------------ */}
       <main className="flex-1 overflow-x-hidden p-4 md:p-6 lg:p-8">
-        {/* Topo com Abas Centrais estilo Genspark */}
-        <header className="mb-6 flex flex-wrap items-center justify-center gap-2 md:gap-6 border-b border-zinc-200/60 pb-3 dark:border-zinc-800">
+        {/* ABAS DE NAVEGAÇÃO NO TOPO (Pílula azul na ativa: Início, Destaques, Inspire-se, Genspark Magia, Estúdio de Anúncios) */}
+        <header className="mb-5 flex flex-wrap items-center justify-center gap-2 sm:gap-4 border-b border-zinc-200/80 pb-3 text-sm font-medium dark:border-zinc-800">
           <button
-            onClick={() => setTopTab('inicio')}
-            className={`text-sm font-semibold transition pb-1 ${
+            onClick={() => handleTabClick('inicio')}
+            className={`rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold transition ${
               topTab === 'inicio'
-                ? 'border-b-2 border-zinc-950 font-bold text-zinc-950 dark:border-white dark:text-white'
-                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                ? 'border border-blue-500 bg-transparent text-blue-600 shadow-sm dark:border-blue-400 dark:text-blue-400'
+                : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
             }`}
           >
             Início
           </button>
           <button
-            onClick={() => setTopTab('destaques')}
-            className={`text-sm font-semibold transition pb-1 ${
+            onClick={() => handleTabClick('destaques')}
+            className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold transition ${
               topTab === 'destaques'
-                ? 'border-b-2 border-zinc-950 font-bold text-zinc-950 dark:border-white dark:text-white'
-                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                ? 'border border-blue-500 bg-transparent text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
             }`}
           >
             Destaques
           </button>
           <button
-            onClick={() => setTopTab('inspire-se')}
-            className={`text-sm font-semibold transition pb-1 ${
+            onClick={() => handleTabClick('inspire-se')}
+            className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold transition ${
               topTab === 'inspire-se'
-                ? 'border-b-2 border-zinc-950 font-bold text-zinc-950 dark:border-white dark:text-white'
-                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                ? 'border border-blue-500 bg-transparent text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
             }`}
           >
             Inspire-se
           </button>
           <button
-            onClick={() => setTopTab('magia')}
-            className={`text-sm font-semibold transition pb-1 ${
+            onClick={() => handleTabClick('magia')}
+            className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold transition ${
               topTab === 'magia'
-                ? 'border-b-2 border-zinc-950 font-bold text-zinc-950 dark:border-white dark:text-white'
-                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                ? 'border border-blue-500 bg-transparent text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
             }`}
           >
-            Ctlabs Magia
+            Genspark Magia
           </button>
           <button
-            onClick={() => setTopTab('anuncios')}
-            className={`text-sm font-semibold transition pb-1 ${
+            onClick={() => handleTabClick('anuncios')}
+            className={`rounded-full px-3 py-1.5 text-xs sm:text-sm font-semibold transition ${
               topTab === 'anuncios'
-                ? 'border-b-2 border-zinc-950 font-bold text-zinc-950 dark:border-white dark:text-white'
-                : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400'
+                ? 'border border-blue-500 bg-transparent text-blue-600 dark:border-blue-400 dark:text-blue-400'
+                : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
             }`}
           >
             Estúdio de Anúncios
@@ -492,71 +851,73 @@ export default function LabsPage() {
         </header>
 
         {/* ------------------------------------------------------------------ */}
-        {/* HERO / CARROSSEL DE MODELOS EM DESTAQUE                             */}
+        {/* 2. CARROSSEL HERO NO TOPO                                          */}
         {/* ------------------------------------------------------------------ */}
-        <section className="relative mb-6 overflow-hidden rounded-3xl bg-zinc-900 text-white shadow-xl">
-          <div className="relative aspect-[16/7] md:aspect-[21/8] w-full overflow-hidden">
+        <section
+          ref={heroRef}
+          className="relative mb-6 overflow-hidden rounded-3xl bg-zinc-900 text-white shadow-xl"
+        >
+          <div className="relative aspect-[16/8] md:aspect-[21/8] w-full overflow-hidden">
             <img
-              src={
-                currentHero.thumbnail_url ||
-                'https://img.usecurling.com/p/1200/600?q=sneakers&color=orange'
-              }
+              src={currentHero.bgImage}
               alt={currentHero.title}
-              className="h-full w-full object-cover brightness-[0.75] transition-all duration-700 ease-in-out"
+              className="h-full w-full object-cover brightness-[0.72] transition-all duration-700 ease-in-out"
             />
             {/* Gradientes e Overlay */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/30" />
 
             {/* Conteúdo Central Sobreposto */}
             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
-              {currentHero.badge && (
-                <span className="mb-2 rounded-full bg-white/20 px-3 py-1 text-xs font-black uppercase tracking-wider backdrop-blur-md">
-                  {currentHero.badge}
+              {currentHero.tag && (
+                <span className="mb-2 rounded-full bg-white/20 px-3 py-1 text-[11px] font-black uppercase tracking-wider backdrop-blur-md">
+                  {currentHero.tag}
                 </span>
               )}
-              <h2 className="text-2xl font-black tracking-tight sm:text-4xl md:text-5xl drop-shadow-md">
+              <h2 className="whitespace-pre-line text-2xl font-black tracking-tight sm:text-4xl md:text-5xl drop-shadow-lg">
                 {currentHero.title}
               </h2>
-              {currentHero.description && (
-                <p className="mt-2 max-w-xl text-xs sm:text-sm text-zinc-200 line-clamp-2">
-                  {currentHero.description}
+              {currentHero.subtitle && (
+                <p className="mt-2 max-w-xl text-xs sm:text-sm text-zinc-200">
+                  {currentHero.subtitle}
                 </p>
               )}
               <div className="mt-5">
                 <Button
-                  onClick={() => handleUseHeroTemplate(currentHero as LabsTemplate)}
-                  className="rounded-full bg-white/90 px-6 font-bold text-zinc-950 shadow-lg backdrop-blur hover:bg-white hover:scale-105 transition"
+                  onClick={() => handleUseHeroSlide(currentHero)}
+                  className="rounded-full bg-zinc-900/80 px-6 font-bold text-white shadow-xl backdrop-blur border border-white/20 hover:bg-zinc-950 hover:scale-105 transition"
                 >
-                  Usar este modelo
+                  {currentHero.buttonText}
                 </Button>
               </div>
             </div>
 
-            {/* Setas de navegação do hero */}
+            {/* Setas de navegação do hero ‹ › */}
             <button
               onClick={prevHero}
               aria-label="Modelo anterior"
-              className="absolute left-4 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-zinc-950 shadow backdrop-blur transition hover:bg-white"
+              className="absolute left-4 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-zinc-950 shadow-md backdrop-blur transition hover:bg-white"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
             <button
               onClick={nextHero}
               aria-label="Próximo modelo"
-              className="absolute right-4 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/80 text-zinc-950 shadow backdrop-blur transition hover:bg-white"
+              className="absolute right-4 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-zinc-950 shadow-md backdrop-blur transition hover:bg-white"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
 
-            {/* Marcadores de página (dots) */}
+            {/* Marcadores de página (dots) - o ativo é maior */}
             <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5">
-              {(featuredTemplates.length > 0 ? featuredTemplates : [1, 2, 3]).map((_, idx) => (
-                <span
+              {HERO_SLIDES.map((_, idx) => (
+                <button
                   key={idx}
+                  onClick={() => setHeroIndex(idx)}
+                  aria-label={`Slide ${idx + 1}`}
                   className={`h-1.5 rounded-full transition-all ${
-                    idx === heroIndex % (featuredTemplates.length || 3)
-                      ? 'w-6 bg-white'
-                      : 'w-1.5 bg-white/40'
+                    idx === heroIndex % HERO_SLIDES.length
+                      ? 'w-7 bg-white'
+                      : 'w-1.5 bg-white/50 hover:bg-white/80'
                   }`}
                 />
               ))}
@@ -565,69 +926,69 @@ export default function LabsPage() {
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* GRANDE CAIXA DE PROMPT CENTRAL ESTILO GENSPARK                      */}
+        {/* 3. CAIXA DE PROMPT GRANDE, ARREDONDADA E FLUTUANTE                  */}
         {/* ------------------------------------------------------------------ */}
-        <section className="mb-10 rounded-3xl border border-zinc-200 bg-white p-4 sm:p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-          {/* Abas Superiores do Prompt: Geral / Vídeo / Imagem / Áudio / 3D */}
-          <div className="mb-3 flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <section className="mb-10 rounded-3xl border border-zinc-200/90 bg-white p-4 sm:p-5 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+          {/* Abas com ícones: Geral (ativa, negrito), Vídeo, Imagem, Áudio, 3D */}
+          <div className="mb-3 flex flex-wrap items-center gap-2">
             <button
               onClick={() => setActiveMediaTab('geral')}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                 activeMediaTab === 'geral'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+                  ? 'bg-zinc-100 text-zinc-900 font-extrabold dark:bg-zinc-800 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <Sparkles className="h-4 w-4" />
               Geral
             </button>
             <button
               onClick={() => setActiveMediaTab('video')}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                 activeMediaTab === 'video'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+                  ? 'bg-zinc-100 text-zinc-900 font-extrabold dark:bg-zinc-800 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
-              <Video className="h-3.5 w-3.5" />
+              <Video className="h-4 w-4" />
               Vídeo
             </button>
             <button
               onClick={() => setActiveMediaTab('imagem')}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                 activeMediaTab === 'imagem'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+                  ? 'bg-zinc-100 text-zinc-900 font-extrabold dark:bg-zinc-800 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
-              <ImageIcon className="h-3.5 w-3.5" />
+              <ImageIcon className="h-4 w-4" />
               Imagem
             </button>
             <button
               onClick={() => setActiveMediaTab('audio')}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                 activeMediaTab === 'audio'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+                  ? 'bg-zinc-100 text-zinc-900 font-extrabold dark:bg-zinc-800 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
-              <Music className="h-3.5 w-3.5" />
+              <Music className="h-4 w-4" />
               Áudio
             </button>
             <button
               onClick={() => setActiveMediaTab('3d')}
-              className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                 activeMediaTab === '3d'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950'
-                  : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
+                  ? 'bg-zinc-100 text-zinc-900 font-extrabold dark:bg-zinc-800 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
               }`}
             >
-              <Box className="h-3.5 w-3.5" />
+              <Box className="h-4 w-4" />
               3D
             </button>
           </div>
 
-          {/* Campo de Texto Principal do Prompt */}
+          {/* Campo de Texto Principal com placeholder verbatim */}
           <div className="relative">
             <textarea
               value={promptText}
@@ -638,35 +999,96 @@ export default function LabsPage() {
             />
           </div>
 
-          {/* Barra Inferior com Anexos, Seletor de Qualidade e Botão Gerar */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() =>
-                  toast({
-                    title: 'Upload de referência',
-                    description: 'Anexo de imagem de apoio simulado no estúdio Ctlabs.',
-                  })
-                }
-                className="h-9 w-9 rounded-full border border-zinc-200 text-zinc-600 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300"
-                title="Adicionar anexo ou imagem de referência"
+          {/* Se houver arquivo local selecionado, mostra tag */}
+          {selectedLocalFile && (
+            <div className="mb-2 flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+              <FileUp className="h-3.5 w-3.5" />
+              <span>Anexo local: {selectedLocalFile.name}</span>
+              <button
+                onClick={() => setSelectedLocalFile(null)}
+                className="ml-auto text-xs font-bold hover:underline"
               >
-                <Plus className="h-4 w-4" />
-              </Button>
-              <span className="hidden text-xs text-zinc-400 sm:inline">Anexar referência</span>
+                Remover
+              </button>
             </div>
+          )}
 
+          {/* Barra inferior: Botão "+" com menu suspenso verbatim, seletor Standard e botão Gerar */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+            {/* Botão "+" circular no canto inferior esquerdo com menu suspenso */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  aria-label="Adicionar referência ou recurso"
+                  className="grid h-8 w-8 place-items-center rounded-full border border-zinc-300 text-zinc-700 shadow-sm transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56 p-1.5">
+                <DropdownMenuItem
+                  onClick={() => handlePlusMenuItem('local')}
+                  className="cursor-pointer gap-2.5 text-xs font-medium"
+                >
+                  <FileUp className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                  Procurar Arquivos Locais
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => handlePlusMenuItem('ai_drive')}
+                  className="cursor-pointer gap-2.5 text-xs font-medium"
+                >
+                  <HardDrive className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                  Escolher do AI Drive
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => handlePlusMenuItem('gdrive')}
+                  className="cursor-pointer gap-2.5 text-xs font-medium"
+                >
+                  <Cloud className="h-4 w-4 text-amber-500" />
+                  Escolher do Google Drive
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => handlePlusMenuItem('sharepoint')}
+                  className="cursor-pointer gap-2.5 text-xs font-medium"
+                >
+                  <Share2 className="h-4 w-4 text-teal-600" />
+                  Escolher do SharePoint
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => handlePlusMenuItem('capture')}
+                  className="cursor-pointer gap-2.5 text-xs font-medium"
+                >
+                  <Globe className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                  Capturar elemento web
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
+                  onClick={() => handlePlusMenuItem('skills')}
+                  className="cursor-pointer gap-2.5 text-xs font-medium"
+                >
+                  <Sliders className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                  Habilidades
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => handlePlusMenuItem('bible')}
+                  className="cursor-pointer gap-2.5 text-xs font-medium"
+                >
+                  <BookOpen className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                  Bíblia de história
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+
+            {/* Canto inferior direito: seletor "Standard" e botão escuro "Gerar" */}
             <div className="flex items-center gap-2">
-              {/* Seletor de Qualidade (Standard) */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-9 rounded-full border-zinc-200 text-xs font-semibold dark:border-zinc-700"
+                    className="h-8 rounded-full border-zinc-200 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
                   >
                     <Layers className="mr-1.5 h-3.5 w-3.5 text-zinc-500" />
                     {quality === 'standard'
@@ -674,6 +1096,7 @@ export default function LabsPage() {
                       : quality === 'hd'
                         ? 'HD 1080p'
                         : 'Ultra 4K'}
+                    <ChevronDown className="ml-1 h-3 w-3 text-zinc-400" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-36">
@@ -685,13 +1108,12 @@ export default function LabsPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
 
-              {/* Botão Gerar */}
               <Button
                 onClick={handleGenerate}
                 disabled={isCreating}
-                className="h-9 rounded-full bg-zinc-800 px-5 font-bold text-white transition hover:bg-zinc-950 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-white"
+                className="h-8 rounded-full bg-zinc-800 px-5 text-xs font-bold text-white transition hover:bg-zinc-950 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-white"
               >
-                {isCreating ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+                {isCreating ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
                 Gerar
               </Button>
             </div>
@@ -699,92 +1121,88 @@ export default function LabsPage() {
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* SEÇÃO DE FERRAMENTAS EM CARDS (Geração Rápida, Agente de Vídeo...)  */}
+        {/* 4. CARDS DE MODELO ABAIXO DO CARROSSEL (GRADE 2 COLUNAS)           */}
         {/* ------------------------------------------------------------------ */}
-        <section className="mb-12">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-black tracking-tight text-zinc-900 dark:text-white">
-              Ferramentas Criativas
-            </h3>
-            <span className="text-xs text-zinc-400">Modelos Ctlabs</span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {toolCards.map((tool) => (
+        <section ref={modelsRef} className="mb-12">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {MODEL_CARDS.map((model) => (
               <div
-                key={tool.id}
-                onClick={() => handleUseHeroTemplate(tool)}
-                className="group relative cursor-pointer overflow-hidden rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
+                key={model.id}
+                onClick={() => handleSelectModelCard(model)}
+                className="group relative cursor-pointer overflow-hidden rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:border-zinc-300 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700"
               >
+                {/* Cabeçalho do Card: Ícone à esquerda e Badge de Tipo à direita */}
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-semibold capitalize text-zinc-400">
-                    {tool.media_type}
+                  <div
+                    className={`grid h-10 w-10 place-items-center rounded-xl ${model.iconColor} text-white shadow-sm`}
+                  >
+                    {model.mediaType === 'video' ? (
+                      <Video className="h-5 w-5" />
+                    ) : (
+                      <Box className="h-5 w-5" />
+                    )}
+                  </div>
+                  <span className="rounded-md border border-zinc-200 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-500 dark:border-zinc-700 dark:text-zinc-400">
+                    {model.typeLabel}
                   </span>
-                  {tool.badge && (
-                    <Badge
-                      className={`text-[10px] font-black ${
-                        tool.badge.includes('NOVO')
-                          ? 'bg-blue-500 text-white'
-                          : 'bg-rose-500 text-white'
-                      }`}
-                    >
-                      {tool.badge}
+                </div>
+
+                {/* Nome do Modelo + Badge colorido NOVO ou EM ALTA */}
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-zinc-900 group-hover:text-blue-600 dark:text-white dark:group-hover:text-blue-400">
+                    {model.title}
+                  </h3>
+                  {model.badgeType === 'novo' ? (
+                    <Badge className="bg-blue-600 text-[10px] font-black text-white hover:bg-blue-700">
+                      NOVO
+                    </Badge>
+                  ) : (
+                    <Badge className="bg-rose-500 text-[10px] font-black text-white hover:bg-rose-600">
+                      EM ALTA
                     </Badge>
                   )}
                 </div>
 
-                <div className="relative mb-3 h-28 w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800">
-                  <img
-                    src={tool.thumbnail_url || 'https://img.usecurling.com/p/400/300?q=digital+art'}
-                    alt={tool.title}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-
-                <h4 className="text-sm font-bold text-zinc-900 group-hover:text-[#4d0cff] dark:text-zinc-100 dark:group-hover:text-violet-400">
-                  {tool.title}
-                </h4>
-                <p className="mt-1 text-xs text-zinc-500 line-clamp-2 dark:text-zinc-400">
-                  {tool.description}
-                </p>
+                {/* Descrição curta verbatim */}
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{model.description}</p>
               </div>
             ))}
           </div>
         </section>
 
         {/* ------------------------------------------------------------------ */}
-        {/* SEÇÃO "INSPIRE-SE" COM FILTRO E BUSCA                               */}
+        {/* 5. SEÇÃO "INSPIRE-SE" COM FILTRO, BUSCA E GRADE DE TEMPLATES       */}
         {/* ------------------------------------------------------------------ */}
-        <section className="mb-8">
+        <section ref={inspireRef} className="mb-14">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-xl font-black tracking-tight text-zinc-900 dark:text-white">
                 Inspire-se
               </h3>
-              <p className="text-xs text-zinc-500">
-                Criações da comunidade Ctlabs para explorar, remixar e criar novos canvases.
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Explore criações de outros usuários e use como ponto de partida.
               </p>
             </div>
 
-            {/* Busca */}
-            <div className="relative w-full sm:w-64">
+            {/* Campo "Pesquisar trabalhos" verbatim */}
+            <div className="relative w-full sm:w-72">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-400" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar inspiração..."
+                placeholder="Pesquisar trabalhos"
                 className="h-9 rounded-full pl-8 text-xs"
               />
             </div>
           </div>
 
-          {/* Abas de filtro: Para você (todos) / Vídeo / Imagem / Áudio / 3D / HTML */}
+          {/* Abas: Para você / Vídeo / Imagem / Áudio / 3D / HTML */}
           <div className="mb-6 flex flex-wrap items-center gap-1.5 border-b border-zinc-200 pb-3 dark:border-zinc-800">
             <button
               onClick={() => setInspireTab('todos')}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 inspireTab === 'todos'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold'
+                  ? 'bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
               }`}
             >
@@ -792,9 +1210,9 @@ export default function LabsPage() {
             </button>
             <button
               onClick={() => setInspireTab('video')}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 inspireTab === 'video'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold'
+                  ? 'bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
               }`}
             >
@@ -803,9 +1221,9 @@ export default function LabsPage() {
             </button>
             <button
               onClick={() => setInspireTab('imagem')}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 inspireTab === 'imagem'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold'
+                  ? 'bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
               }`}
             >
@@ -814,9 +1232,9 @@ export default function LabsPage() {
             </button>
             <button
               onClick={() => setInspireTab('audio')}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 inspireTab === 'audio'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold'
+                  ? 'bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
               }`}
             >
@@ -825,9 +1243,9 @@ export default function LabsPage() {
             </button>
             <button
               onClick={() => setInspireTab('3d')}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 inspireTab === '3d'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold'
+                  ? 'bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
               }`}
             >
@@ -836,23 +1254,33 @@ export default function LabsPage() {
             </button>
             <button
               onClick={() => setInspireTab('html')}
-              className={`flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 inspireTab === 'html'
-                  ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-950 font-bold'
+                  ? 'bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950'
                   : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
               }`}
             >
-              <FileCode className="h-3 w-3" />
+              <Zap className="h-3 w-3" />
               HTML
             </button>
           </div>
 
-          {/* Grade de Trabalhos */}
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
-            {filteredInspirations.map((item) => (
+          {/* Grade de templates da comunidade */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {filteredInspirations.slice(0, visibleInspireCount).map((item) => (
               <div
                 key={item.id}
-                onClick={() => handleUseHeroTemplate(item)}
+                onClick={() => {
+                  setPromptText(item.prompt_template || item.title)
+                  if (['video', 'imagem', 'audio', '3d'].includes(item.media_type)) {
+                    setActiveMediaTab(item.media_type as any)
+                  }
+                  toast({
+                    title: `Template carregado: ${item.title}`,
+                    description: 'Clique em Gerar para produzir sua versão.',
+                  })
+                  window.scrollTo({ top: 120, behavior: 'smooth' })
+                }}
                 className="group cursor-pointer overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
               >
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
@@ -861,28 +1289,28 @@ export default function LabsPage() {
                     alt={item.title}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
-                  <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
+                  <div className="absolute left-2 top-2 flex items-center gap-1.5">
                     <span className="rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-bold uppercase text-white backdrop-blur">
                       {item.media_type}
                     </span>
                     {item.badge && (
-                      <span className="rounded-md bg-[#4d0cff] px-2 py-0.5 text-[10px] font-bold uppercase text-white">
+                      <span className="rounded-md bg-blue-600 px-2 py-0.5 text-[10px] font-bold uppercase text-white">
                         {item.badge}
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="p-3.5">
-                  <h4 className="text-sm font-bold text-zinc-900 group-hover:text-[#4d0cff] dark:text-zinc-100 dark:group-hover:text-violet-400">
+                <div className="p-3">
+                  <h4 className="text-xs font-bold text-zinc-900 line-clamp-1 group-hover:text-blue-600 dark:text-zinc-100 dark:group-hover:text-blue-400">
                     {item.title}
                   </h4>
                   {item.description && (
-                    <p className="mt-1 text-xs text-zinc-500 line-clamp-1 dark:text-zinc-400">
+                    <p className="mt-1 text-[11px] text-zinc-500 line-clamp-1 dark:text-zinc-400">
                       {item.description}
                     </p>
                   )}
-                  <div className="mt-2.5 flex items-center justify-between text-[11px] text-zinc-400">
+                  <div className="mt-2 flex items-center justify-between text-[10px] text-zinc-400">
                     <span>{item.author_name || 'Ctlabs Comunidade'}</span>
                     <span>{item.likes_count ? `${item.likes_count} curtidas` : 'Popular'}</span>
                   </div>
@@ -891,11 +1319,169 @@ export default function LabsPage() {
             ))}
           </div>
 
-          {filteredInspirations.length === 0 && (
-            <div className="my-10 text-center text-sm text-zinc-400">
-              Nenhuma criação encontrada nesta categoria.
+          {/* Link "Ver mais" que carrega mais itens */}
+          {visibleInspireCount < filteredInspirations.length && (
+            <div className="mt-6 text-center">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setVisibleInspireCount((prev) => prev + 12)}
+                className="rounded-full px-6 text-xs font-bold"
+              >
+                Ver mais criações ({filteredInspirations.length - visibleInspireCount} restantes)
+              </Button>
             </div>
           )}
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* 6. SEÇÃO "GENSPARK MAGIA" (NOVO)                                   */}
+        {/* ------------------------------------------------------------------ */}
+        <section ref={magiaRef} className="mb-14">
+          <div className="mb-5">
+            <div className="flex items-center gap-2">
+              <h3 className="text-xl font-black tracking-tight text-zinc-900 dark:text-white">
+                Genspark Magia
+              </h3>
+              <Badge className="bg-blue-600 text-[10px] font-bold text-white">NOVO</Badge>
+            </div>
+            {/* Subtítulo verbatim */}
+            <p className="mt-1 max-w-2xl text-xs text-zinc-500 dark:text-zinc-400">
+              Cada movimento fica; o resto é com você. Use pessoas, cenários ou produtos seus —
+              troque um ou os três.
+            </p>
+          </div>
+
+          {/* Grade de tiles "Personagem + cenário" com botão "Recriar" */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {MAGIA_TILES.map((tile) => (
+              <div
+                key={tile.id}
+                className="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                <div className="relative aspect-[16/11] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+                  <img
+                    src={tile.thumbnail}
+                    alt={tile.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <div className="absolute left-2.5 top-2.5">
+                    <span className="rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
+                      {tile.tag}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3.5">
+                  <h4 className="text-xs font-bold text-zinc-900 dark:text-white line-clamp-1">
+                    {tile.title}
+                  </h4>
+                  <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                    {tile.prompt}
+                  </p>
+                  <div className="mt-3">
+                    <Button
+                      size="sm"
+                      onClick={() => handleRecreate(tile)}
+                      disabled={isCreating}
+                      className="w-full rounded-xl bg-zinc-900 text-xs font-bold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                    >
+                      Recriar
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------------ */}
+        {/* 7. SEÇÃO "ESTÚDIO DE ANÚNCIOS" (NOVO)                               */}
+        {/* ------------------------------------------------------------------ */}
+        <section ref={anunciosRef} className="mb-14">
+          <div className="mb-5">
+            <div className="flex items-center gap-2">
+              <h3 className="text-xl font-black tracking-tight text-zinc-900 dark:text-white">
+                Estúdio de Anúncios
+              </h3>
+              <Badge className="bg-emerald-600 text-[10px] font-bold text-white">UGC</Badge>
+            </div>
+            {/* Subtítulo verbatim */}
+            <p className="mt-1 max-w-2xl text-xs text-zinc-500 dark:text-zinc-400">
+              Anúncios UGC que vendem. Cada gesto e cada pausa ficam; use seu produto, seu
+              apresentador e seu cenário.
+            </p>
+          </div>
+
+          {/* Tiles de Categoria: Beleza, Bem-estar, Esportes, Moda, Comidas e bebidas, Casa */}
+          <div className="mb-6 flex flex-wrap items-center gap-1.5 border-b border-zinc-200 pb-3 dark:border-zinc-800">
+            <button
+              onClick={() => setSelectedAdCategory('Todas')}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                selectedAdCategory === 'Todas'
+                  ? 'bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950'
+                  : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+              }`}
+            >
+              Todas
+            </button>
+            {ANUNCIOS_CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedAdCategory(cat)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  selectedAdCategory === cat
+                    ? 'bg-zinc-900 font-bold text-white dark:bg-white dark:text-zinc-950'
+                    : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Grade de templates de Anúncios UGC com botão "Recriar" */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredAnuncios.map((ad) => (
+              <div
+                key={ad.id}
+                className="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+                  <img
+                    src={ad.thumbnail}
+                    alt={ad.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                  <div className="absolute left-2.5 top-2.5 flex items-center gap-1.5">
+                    <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      {ad.category}
+                    </span>
+                    <span className="rounded-md bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur">
+                      {ad.duration}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-4">
+                  <h4 className="text-sm font-bold text-zinc-900 dark:text-white">{ad.title}</h4>
+                  <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400 line-clamp-2">
+                    {ad.prompt}
+                  </p>
+                  <div className="mt-3.5">
+                    <Button
+                      size="sm"
+                      onClick={() => handleRecreate(ad)}
+                      disabled={isCreating}
+                      className="w-full rounded-xl bg-zinc-900 text-xs font-bold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                    >
+                      Recriar
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       </main>
     </div>
