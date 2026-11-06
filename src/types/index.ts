@@ -117,6 +117,7 @@ export interface Post {
   likes_count?: number
   comments_count?: number
   shares_count?: number
+  views_count?: number
   is_sponsored?: boolean
   sponsor_name?: string
   sponsor_amount_cents?: number
@@ -774,4 +775,95 @@ export interface LabsTemplate {
   featured_order?: number
   created: string
   updated: string
+}
+
+// -------------------------------------------------------------
+// CRM & Google Ads / Campanhas
+// -------------------------------------------------------------
+
+export type CrmLeadStatus =
+  | 'novo'
+  | 'contato_feito'
+  | 'qualificado'
+  | 'proposta'
+  | 'ganho'
+  | 'perdido'
+
+export type CrmLeadSource =
+  | 'instagram'
+  | 'google_ads'
+  | 'indicacao'
+  | 'comunidade'
+  | 'evento'
+  | 'site'
+  | 'outro'
+
+export interface CrmLead {
+  id: string
+  creator: string
+  name: string
+  email?: string
+  phone?: string
+  source?: CrmLeadSource
+  status: CrmLeadStatus
+  notes?: string
+  last_contact_date?: string
+  created: string
+  updated: string
+  expand?: {
+    creator?: User
+  }
+}
+
+export type CrmTaskStatus = 'pendente' | 'concluida' | 'cancelada'
+
+export interface CrmTask {
+  id: string
+  creator: string
+  lead?: string
+  title: string
+  description?: string
+  due_date: string
+  status: CrmTaskStatus
+  trigger_status?: string
+  created: string
+  updated: string
+  expand?: {
+    creator?: User
+    lead?: CrmLead
+  }
+}
+
+export type AdCampaignPlatform =
+  | 'google_ads'
+  | 'instagram'
+  | 'facebook'
+  | 'tiktok'
+  | 'ctlabs_interno'
+  | 'outro'
+
+export type AdCampaignStatus = 'ativo' | 'pausado' | 'concluido' | 'rascunho'
+
+export interface AdCampaign {
+  id: string
+  creator: string
+  post?: string
+  external_id?: string
+  name: string
+  platform: AdCampaignPlatform
+  status: AdCampaignStatus
+  budget_cents?: number
+  spent_cents?: number
+  impressions?: number
+  clicks?: number
+  conversions?: number
+  notes?: string
+  start_date?: string
+  end_date?: string
+  created: string
+  updated: string
+  expand?: {
+    creator?: User
+    post?: Post
+  }
 }

@@ -21,6 +21,8 @@ import {
   Award,
   Sparkles,
   TrendingUp,
+  UserCheck,
+  Megaphone,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -43,6 +45,8 @@ const navigation = [
   { label: 'Eventos', icon: Calendar, href: '/eventos' },
   { label: 'Salvos', icon: Bookmark, href: '/salvos' },
   { label: 'Embaixadores', icon: Award, href: '/embaixadores' },
+  { label: 'CRM & Leads', icon: UserCheck, href: '/crm' },
+  { label: 'Anúncios & Tráfego', icon: Megaphone, href: '/anuncios' },
   { label: 'Relatórios de Vendas', icon: TrendingUp, href: '/relatorios' },
   { label: 'Configurações', icon: Settings, href: '/configuracoes' },
   { label: 'Comunidade', icon: UsersRound, href: '/comunidades' },

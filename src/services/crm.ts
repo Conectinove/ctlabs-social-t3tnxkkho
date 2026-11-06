@@ -1,0 +1,412 @@
+import pb from '@/lib/pocketbase/client'
+import { CrmLead, CrmLeadStatus, CrmLeadSource, CrmTask, CrmTaskStatus } from '@/types'
+
+export interface CreateLeadInput {
+  name: string
+  email?: string
+  phone?: string
+  source?: CrmLeadSource
+  status?: CrmLeadStatus
+  notes?: string
+}
+
+export interface UpdateLeadInput {
+  name?: string
+  email?: string
+  phone?: string
+  source?: CrmLeadSource
+  status?: CrmLeadStatus
+  notes?: string
+  last_contact_date?: string
+}
+
+export interface CreateTaskInput {
+  lead?: string
+  title: string
+  description?: string
+  due_date: string
+  status?: CrmTaskStatus
+  trigger_status?: string
+}
+
+export const CRM_STATUS_LABELS: Record<
+  CrmLeadStatus,
+  { label: string; color: string; badgeClass: string }
+> = {
+  novo: {
+    label: 'Novo Lead',
+    color: '#3b82f6',
+    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+  },
+  contato_feito: {
+    label: 'Contato Feito',
+    color: '#8b5cf6',
+    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
+  },
+  qualificado: {
+    label: 'Qualificado',
+    color: '#06b6d4',
+    badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+  },
+  proposta: {
+    label: 'Proposta Enviada',
+    color: '#f59e0b',
+    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+  },
+  ganho: {
+    label: 'Ganho (Fechado)',
+    color: '#10b981',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+  perdido: {
+    label: 'Perdido',
+    color: '#ef4444',
+    badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+}
+
+export const CRM_SOURCE_LABELS: Record<CrmLeadSource, string> = {
+  instagram: 'Instagram',
+  google_ads: 'Google Ads',
+  indicacao: 'Indicação',
+  comunidade: 'Comunidade Ctlabs',
+  evento: 'Evento',
+  site: 'Site / Landing Page',
+  outro: 'Outro Canal',
+}
+
+export const CRM_TASK_TYPE_LABELS: Record<string, { label: string; icon: string }> = {
+  follow_up: { label: 'Follow-up', icon: 'Phone' },
+  email: { label: 'E-mail', icon: 'Mail' },
+  meeting: { label: 'Reunião', icon: 'Calendar' },
+  proposal: { label: 'Proposta', icon: 'FileText' },
+  other: { label: 'Outro', icon: 'CheckCircle' },
+  novo: { label: 'Novo Contato', icon: 'Sparkles' },
+  contato_feito: { label: 'Contato Realizado', icon: 'Send' },
+  qualificado: { label: 'Qualificação', icon: 'Target' },
+  proposta: { label: 'Acompanhar Proposta', icon: 'Clock' },
+  ganho: { label: 'Boas-vindas', icon: 'Award' },
+  perdido: { label: 'Nutrição Futura', icon: 'HelpCircle' },
+}
+
+/**
+ * Retorna sugestão automática de tarefa para a lista de "Datas Próximas"
+ * acionada ao mudar o status de um lead no funil.
+ */
+export function getAutoTaskSuggestionForStatus(
+  status: CrmLeadStatus,
+  leadName: string,
+): { title: string; description: string; daysOffset: number } {
+  switch (status) {
+    case 'novo':
+      return {
+        title: `Primeiro contato com ${leadName}`,
+        description: `Entrar em contato via e-mail ou WhatsApp para apresentar as soluções do Ctlabs.`,
+        daysOffset: 1, // amanhã
+      }
+    case 'contato_feito':
+      return {
+        title: `Follow-up e diagnóstico de necessidades com ${leadName}`,
+        description: `Confirmar recebimento do primeiro contato e coletar detalhes sobre objetivos do lead.`,
+        daysOffset: 2,
+      }
+    case 'qualificado':
+      return {
+        title: `Elaborar e enviar proposta para ${leadName}`,
+        description: `Estruturar proposta comercial ou pacote de conteúdos customizado.`,
+        daysOffset: 3,
+      }
+    case 'proposta':
+      return {
+        title: `Cobrar feedback sobre a proposta com ${leadName}`,
+        description: `Verificar se restou alguma dúvida contratual, prazo ou forma de pagamento.`,
+        daysOffset: 4,
+      }
+    case 'ganho':
+      return {
+        title: `Onboarding e boas-vindas para ${leadName}`,
+        description: `Liberar acessos exclusivos de comunidade/assinatura e alinhar próximos passos.`,
+        daysOffset: 1,
+      }
+    case 'perdido':
+      return {
+        title: `Pesquisa de motivos de perda / Nutrição futura: ${leadName}`,
+        description: `Registrar objeções apresentadas e agendar recontato em 60 dias.`,
+        daysOffset: 30,
+      }
+  }
+}
+
+/**
+ * Lista todos os leads pertencentes ao criador atual
+ */
+export async function getLeads(): Promise<CrmLead[]> {
+  try {
+    const records = await pb.collection('crm_leads').getFullList({
+      sort: '-created',
+      requestKey: null,
+    })
+    return records as unknown as CrmLead[]
+  } catch (err) {
+    console.warn('Erro ao carregar leads:', err)
+    return []
+  }
+}
+
+/**
+ * Cria um novo lead e gera automaticamente a primeira tarefa de próximo contato
+ */
+export async function createLead(input: CreateLeadInput): Promise<CrmLead> {
+  const currentUserId = pb.authStore.model?.id
+  if (!currentUserId) throw new Error('Usuário não autenticado')
+
+  const initialStatus: CrmLeadStatus = input.status || 'novo'
+  const record = await pb.collection('crm_leads').create({
+    creator: currentUserId,
+    name: input.name.trim(),
+    email: input.email?.trim() || undefined,
+    phone: input.phone?.trim() || undefined,
+    source: input.source || 'outro',
+    status: initialStatus,
+    notes: input.notes?.trim() || undefined,
+  })
+
+  const newLead = record as unknown as CrmLead
+
+  // Automação de Funil: gera automaticamente uma tarefa na lista de "Datas Próximas"
+  try {
+    const autoTask = getAutoTaskSuggestionForStatus(initialStatus, newLead.name)
+    const dueDate = new Date()
+    dueDate.setDate(dueDate.getDate() + autoTask.daysOffset)
+
+    await createTask({
+      lead: newLead.id,
+      title: autoTask.title,
+      description: autoTask.description,
+      due_date: dueDate.toISOString(),
+      trigger_status: initialStatus,
+    })
+  } catch (taskErr) {
+    console.warn('Erro ao gerar tarefa automática de criação do lead:', taskErr)
+  }
+
+  return newLead
+}
+
+/**
+ * Atualiza um lead existente.
+ * Se o status foi alterado, gera AUTOMATICAMENTE uma tarefa na lista de "Datas Próximas"
+ */
+export async function updateLeadStatus(
+  leadId: string,
+  newStatus: CrmLeadStatus,
+  previousStatus?: CrmLeadStatus,
+): Promise<CrmLead> {
+  return updateLead(leadId, { status: newStatus }, previousStatus)
+}
+
+export async function updateLead(
+  leadId: string,
+  input: UpdateLeadInput,
+  previousStatus?: CrmLeadStatus,
+): Promise<CrmLead> {
+  const record = await pb.collection('crm_leads').update(leadId, input)
+  const updatedLead = record as unknown as CrmLead
+
+  // Automação: se o status mudou, gera tarefa com data sugerida na lista de Datas Próximas
+  if (input.status && previousStatus && input.status !== previousStatus) {
+    try {
+      const autoTask = getAutoTaskSuggestionForStatus(input.status, updatedLead.name)
+      const dueDate = new Date()
+      dueDate.setDate(dueDate.getDate() + autoTask.daysOffset)
+
+      await createTask({
+        lead: updatedLead.id,
+        title: autoTask.title,
+        description: autoTask.description,
+        due_date: dueDate.toISOString(),
+        trigger_status: input.status,
+      })
+    } catch (taskErr) {
+      console.warn('Erro ao criar tarefa automática de mudança de status:', taskErr)
+    }
+  }
+
+  return updatedLead
+}
+
+/**
+ * Exclui um lead
+ */
+export async function deleteLead(leadId: string): Promise<boolean> {
+  try {
+    await pb.collection('crm_leads').delete(leadId)
+    return true
+  } catch (err) {
+    console.error('Erro ao deletar lead:', err)
+    return false
+  }
+}
+
+/**
+ * Atualiza a data do último e-mail/contato enviado ao lead
+ */
+export async function markLeadContacted(leadId: string): Promise<void> {
+  try {
+    await pb.collection('crm_leads').update(leadId, {
+      last_contact_date: new Date().toISOString(),
+    })
+  } catch (err) {
+    console.warn('Erro ao atualizar last_contact_date do lead:', err)
+  }
+}
+
+/**
+ * Lista as tarefas / datas próximas do CRM
+ */
+export async function getCrmTasks(options?: { leadId?: string }): Promise<CrmTask[]> {
+  try {
+    let filter = ''
+    if (options?.leadId) {
+      filter = `lead = '${options.leadId}'`
+    }
+    const records = await pb.collection('crm_tasks').getFullList({
+      filter: filter || undefined,
+      sort: 'due_date',
+      expand: 'lead',
+      requestKey: null,
+    })
+    return records as unknown as CrmTask[]
+  } catch (err) {
+    console.warn('Erro ao carregar tarefas do CRM:', err)
+    return []
+  }
+}
+
+/**
+ * Cria uma tarefa do CRM
+ */
+export async function createTask(input: CreateTaskInput): Promise<CrmTask> {
+  const currentUserId = pb.authStore.model?.id
+  if (!currentUserId) throw new Error('Usuário não autenticado')
+
+  const record = await pb.collection('crm_tasks').create({
+    creator: currentUserId,
+    lead: input.lead || undefined,
+    title: input.title.trim(),
+    description: input.description?.trim() || undefined,
+    due_date: input.due_date,
+    status: input.status || 'pendente',
+    trigger_status: input.trigger_status || undefined,
+  })
+
+  return record as unknown as CrmTask
+}
+
+/**
+ * Atualiza status da tarefa
+ */
+export async function updateTaskStatus(taskId: string, status: CrmTaskStatus): Promise<CrmTask> {
+  const record = await pb.collection('crm_tasks').update(taskId, { status })
+  return record as unknown as CrmTask
+}
+
+/**
+ * Marca tarefa como concluída
+ */
+export async function completeCrmTask(taskId: string): Promise<CrmTask> {
+  return updateTaskStatus(taskId, 'concluida')
+}
+
+/**
+ * Deleta uma tarefa
+ */
+export async function deleteTask(taskId: string): Promise<boolean> {
+  try {
+    await pb.collection('crm_tasks').delete(taskId)
+    return true
+  } catch (err) {
+    console.error('Erro ao excluir tarefa:', err)
+    return false
+  }
+}
+
+/**
+ * Alias para deleção de tarefa
+ */
+export async function deleteCrmTask(taskId: string): Promise<boolean> {
+  return deleteTask(taskId)
+}
+
+/**
+ * Criação manual de tarefa
+ */
+export async function createManualTask(input: CreateTaskInput): Promise<CrmTask> {
+  return createTask(input)
+}
+
+/**
+ * Formata data de vencimento relativa
+ */
+export function formatRelativeDueDate(dateString: string): string {
+  try {
+    const due = new Date(dateString)
+    const now = new Date()
+    const diffTime = due.getTime() - now.getTime()
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+
+    if (diffDays < 0) {
+      return `Atrasada (${Math.abs(diffDays)}d)`
+    }
+    if (diffDays === 0) {
+      return 'Vence hoje'
+    }
+    if (diffDays === 1) {
+      return 'Vence amanhã'
+    }
+    return `Vence em ${diffDays} dias`
+  } catch {
+    return dateString
+  }
+}
+
+/**
+ * Exporta lista de leads para formato CSV com BOM UTF-8
+ */
+export function exportLeadsToCSV(leads: CrmLead[], filename = 'leads-crm-ctlabs'): void {
+  const lines: string[] = []
+  lines.push('"CRM CTLABS SOCIAL - EXPORTAÇÃO DE LEADS"')
+  lines.push(`"Gerado em: ${new Date().toLocaleString('pt-BR')}"`)
+  lines.push(`"Total de Leads: ${leads.length}"`)
+  lines.push('')
+  lines.push(
+    '"NOME DO LEAD","E-MAIL","TELEFONE","ORIGEM","STATUS","ULTIMO CONTATO","CRIADO EM","NOTAS"',
+  )
+
+  leads.forEach((l) => {
+    const email = l.email || '-'
+    const phone = l.phone || '-'
+    const sourceLabel = l.source ? CRM_SOURCE_LABELS[l.source] || l.source : 'Outro'
+    const statusLabel = CRM_STATUS_LABELS[l.status]?.label || l.status
+    const lastContact = l.last_contact_date
+      ? new Date(l.last_contact_date).toLocaleDateString('pt-BR')
+      : '-'
+    const created = new Date(l.created).toLocaleDateString('pt-BR')
+    const cleanNotes = (l.notes || '').replace(/"/g, '""').replace(/(\r\n|\n|\r)/gm, ' ')
+
+    lines.push(
+      `"${l.name}","${email}","${phone}","${sourceLabel}","${statusLabel}","${lastContact}","${created}","${cleanNotes}"`,
+    )
+  })
+
+  const csvContent = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.setAttribute('href', url)
+  link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}

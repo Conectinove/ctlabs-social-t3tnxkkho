@@ -32,6 +32,8 @@ import AffiliateLandingPage from '@/pages/AffiliateLandingPage'
 import LabsPage from '@/pages/LabsPage'
 import LabsCanvasDetailPage from '@/pages/LabsCanvasDetailPage'
 import SalesReportsPage from '@/pages/SalesReportsPage'
+import CrmPage from '@/pages/CrmPage'
+import AdsCampaignsPage from '@/pages/AdsCampaignsPage'
 import NotFound from '@/pages/NotFound'
 import Layout from '@/components/Layout'
 
@@ -70,6 +72,11 @@ const App = () => (
                   <Route path="/post/:id" element={<PostPage />} />
                   <Route path="/live/:id" element={<LivePage />} />
                   <Route path="/moderacao" element={<ModerationPage />} />
+                  <Route path="/crm" element={<CrmPage />} />
+                  <Route path="/leads" element={<CrmPage />} />
+                  <Route path="/anuncios" element={<AdsCampaignsPage />} />
+                  <Route path="/campanhas" element={<AdsCampaignsPage />} />
+                  <Route path="/ads" element={<AdsCampaignsPage />} />
                   <Route path="/relatorios" element={<SalesReportsPage />} />
                   <Route path="/relatorios-vendas" element={<SalesReportsPage />} />
                   <Route path="/diretrizes" element={<GuidelinesPage />} />

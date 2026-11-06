@@ -1,0 +1,511 @@
+import React, { useState, useEffect, useMemo } from 'react'
+import { PageHeader } from '@/components/PageHeader'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useToast } from '@/hooks/use-toast'
+import {
+  getLeads,
+  updateLeadStatus,
+  deleteLead,
+  exportLeadsToCSV,
+  getCrmTasks,
+  CRM_STATUS_LABELS,
+  CRM_SOURCE_LABELS,
+} from '@/services/crm'
+import { CrmLead, CrmLeadStatus, CrmLeadSource, CrmTask } from '@/types'
+import { CrmFunnelDashboard } from '@/components/CrmFunnelDashboard'
+import { CrmTasksUpcoming } from '@/components/CrmTasksUpcoming'
+import { CreateEditLeadDialog } from '@/components/CreateEditLeadDialog'
+import { SendLeadEmailDialog } from '@/components/SendLeadEmailDialog'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import {
+  Users,
+  UserPlus,
+  Search,
+  Filter,
+  Download,
+  Mail,
+  Phone,
+  Edit2,
+  Trash2,
+  Calendar,
+  Sparkles,
+  Layers,
+  ArrowUpDown,
+  CheckCircle2,
+  Clock,
+  Send,
+  MoreVertical,
+} from 'lucide-react'
+
+export function CrmPage() {
+  const { toast } = useToast()
+
+  const [leads, setLeads] = useState<CrmLead[]>([])
+  const [tasks, setTasks] = useState<CrmTask[]>([])
+  const [loading, setLoading] = useState<boolean>(true)
+
+  // Filtros & Busca
+  const [searchQuery, setSearchQuery] = useState<string>('')
+  const [selectedStatus, setSelectedStatus] = useState<CrmLeadStatus | null>(null)
+  const [selectedSource, setSelectedSource] = useState<string>('all')
+  const [activeTab, setActiveTab] = useState<'lista' | 'funil' | 'tarefas'>('lista')
+
+  // Modais
+  const [createEditDialogOpen, setCreateEditDialogOpen] = useState<boolean>(false)
+  const [editingLead, setEditingLead] = useState<CrmLead | null>(null)
+  const [emailDialogOpen, setEmailDialogOpen] = useState<boolean>(false)
+  const [emailTargetLead, setEmailTargetLead] = useState<CrmLead | null>(null)
+
+  const loadData = async () => {
+    setLoading(true)
+    try {
+      const [leadsData, tasksData] = await Promise.all([getLeads(), getCrmTasks()])
+      setLeads(leadsData)
+      setTasks(tasksData)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao carregar dados do CRM',
+        description: err?.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadData()
+  }, [])
+
+  // Filtragem dos leads
+  const filteredLeads = useMemo(() => {
+    return leads.filter((lead) => {
+      if (selectedStatus && lead.status !== selectedStatus) return false
+      if (selectedSource !== 'all' && lead.source !== selectedSource) return false
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase()
+        const matchesName = lead.name.toLowerCase().includes(q)
+        const matchesEmail = lead.email ? lead.email.toLowerCase().includes(q) : false
+        const matchesPhone = lead.phone ? lead.phone.toLowerCase().includes(q) : false
+        const matchesNotes = lead.notes ? lead.notes.toLowerCase().includes(q) : false
+        if (!matchesName && !matchesEmail && !matchesPhone && !matchesNotes) return false
+      }
+      return true
+    })
+  }, [leads, selectedStatus, selectedSource, searchQuery])
+
+  // Ações de lead
+  const handleMoveStatus = async (lead: CrmLead, nextStatus: CrmLeadStatus) => {
+    if (lead.status === nextStatus) return
+
+    try {
+      await updateLeadStatus(lead.id, nextStatus, lead.status)
+      toast({
+        title: 'Status atualizado com sucesso!',
+        description: `Lead movido para "${CRM_STATUS_LABELS[nextStatus].label}". Tarefa em Datas Próximas gerada automaticamente!`,
+      })
+      loadData()
+    } catch {
+      toast({
+        title: 'Erro ao mover status do lead',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handleDeleteLead = async (leadId: string, leadName: string) => {
+    if (!window.confirm(`Tem certeza que deseja remover o lead "${leadName}"?`)) return
+    try {
+      await deleteLead(leadId)
+      toast({
+        title: 'Lead removido',
+        description: `${leadName} foi excluído do CRM.`,
+      })
+      loadData()
+    } catch {
+      toast({
+        title: 'Erro ao remover lead',
+        variant: 'destructive',
+      })
+    }
+  }
+
+  const handleOpenEmailDialog = (lead: CrmLead) => {
+    setEmailTargetLead(lead)
+    setEmailDialogOpen(true)
+  }
+
+  const handleOpenEditLead = (lead: CrmLead) => {
+    setEditingLead(lead)
+    setCreateEditDialogOpen(true)
+  }
+
+  const handleOpenNewLead = () => {
+    setEditingLead(null)
+    setCreateEditDialogOpen(true)
+  }
+
+  const handleExportCSV = () => {
+    exportLeadsToCSV(filteredLeads)
+    toast({
+      title: 'Exportação iniciada',
+      description: `${filteredLeads.length} leads exportados para CSV com sucesso.`,
+    })
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+      {/* Page Header */}
+      <PageHeader
+        title="CRM de Leads & Oportunidades"
+        subtitle="Gerencie contatos, envie e-mails reais via Gmail conectado e automatize tarefas do funil"
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCSV}
+              disabled={filteredLeads.length === 0}
+              className="text-xs font-semibold gap-1.5 h-9"
+              aria-label="Exportar leads em CSV"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Exportar CSV</span>
+            </Button>
+
+            <Button
+              size="sm"
+              onClick={handleOpenNewLead}
+              className="bg-[#4d0cff] hover:bg-[#3d00e0] text-white text-xs font-bold gap-1.5 h-9"
+              aria-label="Cadastrar novo lead"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Novo Lead</span>
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Alerta / Banner de Automação & Gmail */}
+      <div className="rounded-xl border border-violet-100 bg-gradient-to-r from-violet-50/60 to-purple-50/40 p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="p-2 rounded-lg bg-[#4d0cff] text-white shrink-0 mt-0.5">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-bold text-zinc-900">
+              Automação de Funil & Disparo Real via Gmail
+            </h3>
+            <p className="text-xs text-zinc-600 leading-relaxed">
+              Mude o status de um lead para agendar automaticamente uma tarefa em{' '}
+              <strong>Datas Próximas</strong>. Envie mensagens reais pela sua caixa do Gmail com 1
+              clique.
+            </p>
+          </div>
+        </div>
+
+        <div className="shrink-0 flex items-center gap-2">
+          <span className="text-xs font-semibold text-zinc-700">Conta Gmail:</span>
+          <ConnectorButton
+            toolkit="gmail"
+            name="Gmail"
+            onConnected={() => {
+              toast({
+                title: 'Gmail conectado!',
+                description: 'Sua conta de e-mail está pronta para disparos reais.',
+              })
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Resumo visual do Funil */}
+      <CrmFunnelDashboard
+        leads={leads}
+        selectedStatus={selectedStatus}
+        onFilterStatus={(st) => setSelectedStatus(st)}
+      />
+
+      {/* Navegação entre Lista, Funil e Datas Próximas */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-zinc-200 pb-3">
+        <div className="flex items-center gap-1 bg-zinc-100 p-1 rounded-xl w-fit">
+          <button
+            onClick={() => setActiveTab('lista')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              activeTab === 'lista'
+                ? 'bg-white text-zinc-900 shadow-2xs'
+                : 'text-zinc-600 hover:text-zinc-900'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>Todos os Leads ({leads.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('tarefas')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              activeTab === 'tarefas'
+                ? 'bg-white text-zinc-900 shadow-2xs'
+                : 'text-zinc-600 hover:text-zinc-900'
+            }`}
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            <span>Datas Próximas ({tasks.filter((t) => t.status === 'pendente').length})</span>
+          </button>
+        </div>
+
+        {/* Barra de Busca & Filtros */}
+        {activeTab === 'lista' && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px]">
+              <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+              <Input
+                placeholder="Buscar por nome, e-mail..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 h-9 text-xs"
+              />
+            </div>
+
+            <Select
+              value={selectedStatus || 'todos'}
+              onValueChange={(val) =>
+                setSelectedStatus(val === 'todos' ? null : (val as CrmLeadStatus))
+              }
+            >
+              <SelectTrigger className="h-9 text-xs min-w-[130px]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os status</SelectItem>
+                {Object.entries(CRM_STATUS_LABELS).map(([k, meta]) => (
+                  <SelectItem key={k} value={k}>
+                    {meta.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={selectedSource} onValueChange={setSelectedSource}>
+              <SelectTrigger className="h-9 text-xs min-w-[130px]">
+                <SelectValue placeholder="Origem" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas origens</SelectItem>
+                {Object.entries(CRM_SOURCE_LABELS).map(([k, lbl]) => (
+                  <SelectItem key={k} value={k}>
+                    {lbl}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+      </div>
+
+      {/* Conteúdo da Aba Ativa */}
+      {activeTab === 'tarefas' ? (
+        <CrmTasksUpcoming
+          tasks={tasks}
+          leads={leads}
+          onTaskUpdated={loadData}
+          onSendEmailToLead={handleOpenEmailDialog}
+        />
+      ) : loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3, 4].map((i) => (
+            <Card key={i} className="border-zinc-200">
+              <CardContent className="p-4 flex items-center justify-between">
+                <div className="space-y-2">
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-64" />
+                </div>
+                <Skeleton className="h-8 w-24" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : filteredLeads.length === 0 ? (
+        <Card className="border-dashed border-2 border-zinc-200 p-12 text-center">
+          <div className="max-w-md mx-auto space-y-3">
+            <div className="p-3 bg-violet-50 text-[#4d0cff] rounded-2xl w-fit mx-auto">
+              <Users className="h-8 w-8" />
+            </div>
+            <h3 className="text-base font-bold text-zinc-900">Nenhum lead encontrado</h3>
+            <p className="text-xs text-zinc-500">
+              {searchQuery || selectedStatus || selectedSource !== 'all'
+                ? 'Nenhum contato corresponde aos filtros selecionados. Tente ajustar a busca.'
+                : 'Cadastre seus primeiros contatos e clientes potenciais para iniciar o funil comercial do Ctlabs.'}
+            </p>
+            <Button
+              onClick={handleOpenNewLead}
+              className="bg-[#4d0cff] hover:bg-[#3d00e0] text-white text-xs font-bold gap-2 mt-2"
+            >
+              <UserPlus className="h-4 w-4" />
+              Cadastrar Primeiro Lead
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <div className="space-y-3">
+          {filteredLeads.map((lead) => {
+            const statusMeta = CRM_STATUS_LABELS[lead.status] || {
+              label: lead.status,
+              color: '#6b7280',
+              badgeClass: 'bg-zinc-100 text-zinc-700 border-zinc-200',
+            }
+            const sourceLabel = CRM_SOURCE_LABELS[lead.source] || lead.source
+
+            return (
+              <Card
+                key={lead.id}
+                className="border-zinc-200 shadow-2xs hover:border-zinc-300 transition"
+              >
+                <CardContent className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  {/* Informações do Lead */}
+                  <div className="space-y-1.5 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="text-sm font-bold text-zinc-900 truncate">{lead.name}</h4>
+                      <Badge
+                        variant="outline"
+                        className={`text-[11px] font-bold ${statusMeta.badgeClass}`}
+                      >
+                        {statusMeta.label}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] bg-zinc-50 text-zinc-600 border-zinc-200"
+                      >
+                        {sourceLabel}
+                      </Badge>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600">
+                      {lead.email ? (
+                        <span className="flex items-center gap-1">
+                          <Mail className="h-3.5 w-3.5 text-zinc-400" />
+                          <span className="font-medium text-zinc-800">{lead.email}</span>
+                        </span>
+                      ) : (
+                        <span className="text-zinc-400 italic">Sem e-mail</span>
+                      )}
+
+                      {lead.phone && (
+                        <span className="flex items-center gap-1">
+                          <Phone className="h-3.5 w-3.5 text-zinc-400" />
+                          <span>{lead.phone}</span>
+                        </span>
+                      )}
+
+                      {lead.last_contact_date && (
+                        <span className="flex items-center gap-1 text-[11px] text-emerald-700">
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                          <span>
+                            Último e-mail:{' '}
+                            {new Date(lead.last_contact_date).toLocaleDateString('pt-BR')}
+                          </span>
+                        </span>
+                      )}
+                    </div>
+
+                    {lead.notes && (
+                      <p className="text-xs text-zinc-500 bg-zinc-50/70 p-2 rounded-md border border-zinc-100 max-w-2xl line-clamp-2">
+                        {lead.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Controle de Etapa do Funil & Ações */}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0 border-zinc-100">
+                    {/* Select de Status que dispara automação */}
+                    <div className="flex items-center gap-1">
+                      <span className="text-[11px] font-bold text-zinc-400 hidden sm:inline">
+                        Mover:
+                      </span>
+                      <Select
+                        value={lead.status}
+                        onValueChange={(val: CrmLeadStatus) => handleMoveStatus(lead, val)}
+                      >
+                        <SelectTrigger className="h-8 text-xs font-semibold min-w-[130px] border-zinc-200">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {Object.entries(CRM_STATUS_LABELS).map(([k, meta]) => (
+                            <SelectItem key={k} value={k}>
+                              {meta.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    {/* Botão Enviar E-mail (Gmail) */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenEmailDialog(lead)}
+                      className="h-8 text-xs font-bold gap-1 text-zinc-800 hover:text-[#4d0cff] hover:border-[#4d0cff]"
+                      aria-label={`Enviar e-mail para ${lead.name}`}
+                    >
+                      <Mail className="h-3.5 w-3.5 text-red-500" />
+                      <span>E-mail</span>
+                    </Button>
+
+                    {/* Botão Editar */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleOpenEditLead(lead)}
+                      className="h-8 w-8 p-0 text-zinc-500 hover:text-zinc-900"
+                      aria-label={`Editar ${lead.name}`}
+                    >
+                      <Edit2 className="h-3.5 w-3.5" />
+                    </Button>
+
+                    {/* Botão Excluir */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDeleteLead(lead.id, lead.name)}
+                      className="h-8 w-8 p-0 text-zinc-400 hover:text-rose-600"
+                      aria-label={`Excluir ${lead.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Modal Criar / Editar Lead */}
+      <CreateEditLeadDialog
+        lead={editingLead}
+        open={createEditDialogOpen}
+        onOpenChange={setCreateEditDialogOpen}
+        onSuccess={() => loadData()}
+      />
+
+      {/* Modal Enviar E-mail via Gmail Conectado */}
+      <SendLeadEmailDialog
+        lead={emailTargetLead}
+        open={emailDialogOpen}
+        onOpenChange={setEmailDialogOpen}
+        onEmailSent={() => loadData()}
+      />
+    </div>
+  )
+}
+export default CrmPage

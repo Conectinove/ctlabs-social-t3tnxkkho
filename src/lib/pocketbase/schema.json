@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T10:45:22.492Z",
+  "generatedAt": "2026-11-06T14:15:49.242Z",
   "collections": [
     {
       "name": "users",
@@ -2969,6 +2969,299 @@
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_monthly_sales_reports_month ON monthly_sales_reports (report_month)"
+      ]
+    },
+    {
+      "name": "crm_leads",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && creator = @request.auth.id",
+        "view": "@request.auth.id != '' && creator = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.creator = @request.auth.id",
+        "update": "@request.auth.id != '' && creator = @request.auth.id",
+        "delete": "@request.auth.id != '' && creator = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "email",
+          "type": "email",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "instagram",
+            "google_ads",
+            "indicacao",
+            "comunidade",
+            "evento",
+            "site",
+            "outro"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["novo", "contato_feito", "qualificado", "proposta", "ganho", "perdido"]
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_contact_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_crm_leads_creator ON crm_leads (creator)",
+        "CREATE INDEX idx_crm_leads_creator_status ON crm_leads (creator, status)"
+      ]
+    },
+    {
+      "name": "crm_tasks",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && creator = @request.auth.id",
+        "view": "@request.auth.id != '' && creator = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.creator = @request.auth.id",
+        "update": "@request.auth.id != '' && creator = @request.auth.id",
+        "delete": "@request.auth.id != '' && creator = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "lead",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "crm_leads"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pendente", "concluida", "cancelada"]
+        },
+        {
+          "name": "trigger_status",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_crm_tasks_creator ON crm_tasks (creator)",
+        "CREATE INDEX idx_crm_tasks_lead ON crm_tasks (lead)",
+        "CREATE INDEX idx_crm_tasks_due ON crm_tasks (creator, due_date)"
+      ]
+    },
+    {
+      "name": "ad_campaigns",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && creator = @request.auth.id",
+        "view": "@request.auth.id != '' && creator = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.creator = @request.auth.id",
+        "update": "@request.auth.id != '' && creator = @request.auth.id",
+        "delete": "@request.auth.id != '' && creator = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "post",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "platform",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "google_ads",
+            "instagram",
+            "facebook",
+            "tiktok",
+            "ctlabs_interno",
+            "outro"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["ativo", "pausado", "concluido", "rascunho"]
+        },
+        {
+          "name": "budget_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "spent_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "impressions",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "clicks",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conversions",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "start_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "end_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_ad_campaigns_creator ON ad_campaigns (creator)",
+        "CREATE INDEX idx_ad_campaigns_post ON ad_campaigns (post)"
       ]
     }
   ]
