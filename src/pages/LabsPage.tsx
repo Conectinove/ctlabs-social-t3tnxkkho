@@ -434,7 +434,7 @@ export default function LabsPage() {
   const fetchGdriveFiles = async () => {
     setGdriveLoading(true)
     try {
-      const res = await execute('googledrive', 'GOOGLEDRIVE_LIST_FILES', {
+      const res = await execute('GOOGLEDRIVE_LIST_FILES', {
         pageSize: 20,
         fields: 'files(id, name, mimeType, thumbnailLink)',
       })

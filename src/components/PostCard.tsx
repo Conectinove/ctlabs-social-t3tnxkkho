@@ -27,7 +27,13 @@ import { avatarUrl, postAudioUrl, postImageUrl, postVideoUrl, timeAgo } from '@/
 import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, toggleLike } from '@/services/posts'
 import { hasPurchasedPost, purchasePost } from '@/services/recommendationPosts'
-import { getBundlesForPost } from '@/services/bundles'
+import {
+  getBundlesForPost,
+  getUserAvailableBundleCredits,
+  unlockPostWithBundleCredit,
+  UserBundleCreditsInfo,
+} from '@/services/bundles'
+import { Layers } from 'lucide-react'
 import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
 import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
 import { checkIsPostSaved, savePost, unsavePost } from '@/services/preferences'
@@ -107,6 +113,15 @@ export default function PostCard({
   const [selectedBundle, setSelectedBundle] = useState<PostBundle | null>(null)
   const [bundleCheckoutOpen, setBundleCheckoutOpen] = useState(false)
 
+  // Desbloqueio via créditos de pacote adquirido
+  const [availableBundleCredits, setAvailableBundleCredits] = useState<UserBundleCreditsInfo[]>([])
+  const [checkingBundleCredits, setCheckingBundleCredits] = useState(false)
+  const [bundleCreditDialogOpen, setBundleCreditDialogOpen] = useState(false)
+  const [selectedBundleCredit, setSelectedBundleCredit] = useState<UserBundleCreditsInfo | null>(
+    null,
+  )
+  const [unlockingWithCredit, setUnlockingWithCredit] = useState(false)
+
   const image = postImageUrl(post)
   const isOwnPost = user?.id === author?.id
   const isExclusive = Boolean(post.is_exclusive) && !isOwnPost && !user?.is_premium
@@ -148,6 +163,11 @@ export default function PostCard({
       getBundlesForPost(post.id)
         .then(setPostBundles)
         .catch(() => {})
+      if (user?.id) {
+        getUserAvailableBundleCredits(post.id)
+          .then(setAvailableBundleCredits)
+          .catch(() => {})
+      }
     }
   }, [post.id, author?.id, user?.id, post.is_paid, isAuthorFollowed])
 
@@ -287,11 +307,67 @@ export default function PostCard({
     setShareOpen(true)
   }
 
-  const openUnlock = () => {
+  const openUnlock = async () => {
     if (!requireAuth()) return
+
+    // ANTES de abrir o checkout de compra avulsa: verificar se há créditos disponíveis em pacotes já adquiridos
+    setCheckingBundleCredits(true)
+    try {
+      const credits = await getUserAvailableBundleCredits(post.id)
+      setAvailableBundleCredits(credits)
+
+      if (credits.length > 0) {
+        // Possui crédito disponível! Oferece desbloquear consumindo 1 crédito do pacote
+        setSelectedBundleCredit(credits[0])
+        setBundleCreditDialogOpen(true)
+        return
+      }
+    } catch {
+      // fallback para checkout avulso se falhar
+    } finally {
+      setCheckingBundleCredits(false)
+    }
+
+    // Se não tiver pacote com créditos, abre checkout de compra avulsa normal
     setCheckoutStep('resumo')
     setCard('')
     setCheckoutOpen(true)
+  }
+
+  const confirmUnlockWithBundleCredit = async () => {
+    if (!selectedBundleCredit) return
+    setUnlockingWithCredit(true)
+    try {
+      await unlockPostWithBundleCredit(post.id, selectedBundleCredit)
+      setPurchased(true)
+      // Atualiza o saldo restante do pacote localmente
+      setAvailableBundleCredits((prev) =>
+        prev
+          .map((c) =>
+            c.bundlePurchaseId === selectedBundleCredit.bundlePurchaseId
+              ? {
+                  ...c,
+                  usedCredits: c.usedCredits + 1,
+                  remainingCredits: Math.max(0, c.remainingCredits - 1),
+                }
+              : c,
+          )
+          .filter((c) => c.remainingCredits > 0),
+      )
+      setBundleCreditDialogOpen(false)
+      toast({
+        title: 'Post desbloqueado com sucesso!',
+        description: `1 crédito foi consumido do combo "${selectedBundleCredit.bundleTitle}". Saldo restante: ${Math.max(0, selectedBundleCredit.remainingCredits - 1)} créditos.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Não foi possível desbloquear com créditos',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUnlockingWithCredit(false)
+    }
   }
 
   const confirmUnlock = async () => {
@@ -577,9 +653,25 @@ export default function PostCard({
               <button
                 type="button"
                 onClick={openUnlock}
-                className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc]"
+                disabled={checkingBundleCredits}
+                className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc] flex items-center gap-1.5"
               >
-                Desbloquear por {formatBRL(post.price_cents)}
+                {checkingBundleCredits ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Verificando...</span>
+                  </>
+                ) : availableBundleCredits.length > 0 ? (
+                  <>
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>
+                      Desbloquear com Crédito ({availableBundleCredits[0].remainingCredits}{' '}
+                      disponíveis)
+                    </span>
+                  </>
+                ) : (
+                  <span>Desbloquear por {formatBRL(post.price_cents)}</span>
+                )}
               </button>
             </div>
           </div>
@@ -867,8 +959,115 @@ export default function PostCard({
         bundle={selectedBundle}
         open={bundleCheckoutOpen}
         onOpenChange={setBundleCheckoutOpen}
-        onPurchased={() => setPurchased(true)}
+        onPurchased={() => {
+          setPurchased(true)
+          if (user?.id) {
+            getUserAvailableBundleCredits(post.id)
+              .then(setAvailableBundleCredits)
+              .catch(() => {})
+          }
+        }}
       />
+
+      {/* Diálogo de Desbloqueio via Créditos de Pacote Adquirido */}
+      <Dialog open={bundleCreditDialogOpen} onOpenChange={setBundleCreditDialogOpen}>
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black">
+              <Layers className="h-5 w-5 text-[#4d0cff]" />
+              Usar Crédito de Pacote
+            </DialogTitle>
+            <DialogDescription>
+              Você possui créditos de combos adquiridos anteriormente.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="rounded-2xl border border-violet-100 bg-violet-50/70 p-4 space-y-2">
+              <p className="text-xs font-semibold text-zinc-500">Conteúdo a desbloquear:</p>
+              <p className="text-sm font-black text-zinc-900">
+                {post.title || `Post exclusivo de @${author?.username || 'criador'}`}
+              </p>
+              <p className="text-xs text-zinc-600">
+                Valor avulso original:{' '}
+                <span className="font-bold text-zinc-800">{formatBRL(post.price_cents || 0)}</span>
+              </p>
+            </div>
+
+            {availableBundleCredits.length > 1 ? (
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-zinc-700">
+                  Selecione o pacote para debitar:
+                </label>
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {availableBundleCredits.map((b) => (
+                    <button
+                      key={b.bundlePurchaseId}
+                      type="button"
+                      onClick={() => setSelectedBundleCredit(b)}
+                      className={cn(
+                        'w-full flex items-center justify-between p-2.5 rounded-xl border text-left text-xs transition',
+                        selectedBundleCredit?.bundlePurchaseId === b.bundlePurchaseId
+                          ? 'border-[#4d0cff] bg-violet-50/80 font-bold text-violet-950 ring-1 ring-[#4d0cff]'
+                          : 'border-zinc-200 hover:bg-zinc-50 text-zinc-800',
+                      )}
+                    >
+                      <span className="truncate pr-2">{b.bundleTitle}</span>
+                      <span className="shrink-0 text-[11px] font-black text-[#4d0cff]">
+                        {b.remainingCredits} crédito{b.remainingCredits > 1 ? 's' : ''}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : selectedBundleCredit ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-emerald-900 space-y-1">
+                <p className="font-bold flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-emerald-600" />
+                  {selectedBundleCredit.bundleTitle}
+                </p>
+                <p className="text-emerald-700">
+                  Saldo restante: <b>{selectedBundleCredit.remainingCredits}</b> de{' '}
+                  {selectedBundleCredit.totalCredits} créditos.
+                </p>
+              </div>
+            ) : null}
+
+            <div className="rounded-xl bg-zinc-100 p-3 text-xs text-zinc-600 flex items-center justify-between">
+              <span>Custo desta ação:</span>
+              <span className="font-black text-[#4d0cff] text-sm">1 Crédito (R$ 0,00)</span>
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setBundleCreditDialogOpen(false)
+                  setCheckoutStep('resumo')
+                  setCard('')
+                  setCheckoutOpen(true)
+                }}
+                className="flex-1 rounded-full text-xs font-bold"
+              >
+                Comprar avulso
+              </Button>
+              <Button
+                type="button"
+                onClick={confirmUnlockWithBundleCredit}
+                disabled={unlockingWithCredit || !selectedBundleCredit}
+                className="flex-1 rounded-full bg-[#4d0cff] text-xs font-black text-white hover:bg-[#3d00dc]"
+              >
+                {unlockingWithCredit ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  'Confirmar Desbloqueio'
+                )}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="sm:max-w-[400px]">

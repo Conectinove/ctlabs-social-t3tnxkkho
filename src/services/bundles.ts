@@ -190,3 +190,137 @@ export const purchaseBundle = async (
 
   return bp
 }
+
+export interface UserBundleCreditsInfo {
+  bundlePurchaseId: string
+  bundleId: string
+  bundleTitle: string
+  authorId: string
+  totalCredits: number
+  usedCredits: number
+  remainingCredits: number
+  isPostInBundle: boolean
+}
+
+/**
+ * Busca pacotes comprados pelo usuário atual que possuem créditos disponíveis.
+ * Se postId for informado, prioriza pacotes cujo autor coincide ou cujo pacote contém o post.
+ */
+export const getUserAvailableBundleCredits = async (
+  postId?: string,
+): Promise<UserBundleCreditsInfo[]> => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) return []
+
+  try {
+    // 1. Buscar todas as compras de pacote do usuário com o pacote expandido
+    const purchases = await pb.collection('bundle_purchases').getFullList<BundlePurchase>({
+      filter: `buyer='${currentUserId}'`,
+      expand: 'bundle,bundle.author',
+      sort: '-created',
+    })
+
+    if (!purchases || purchases.length === 0) return []
+
+    // 2. Buscar compras de posts individuais feitas por este comprador (para contar quantos posts já foram desbloqueados de cada pacote)
+    const userPostPurchases = await pb.collection('post_purchases').getFullList({
+      filter: `buyer='${currentUserId}'`,
+    })
+    const unlockedPostIds = new Set(userPostPurchases.map((p) => p.post))
+
+    // Se postId foi passado, verificar autor do post se possível
+    let postAuthorId: string | null = null
+    if (postId) {
+      try {
+        const post = await pb.collection('posts').getOne(postId, { fields: 'id,author' })
+        postAuthorId = post.author || null
+      } catch {
+        // ignore
+      }
+    }
+
+    const result: UserBundleCreditsInfo[] = []
+
+    for (const purchase of purchases) {
+      const bundle = purchase.expand?.bundle
+      if (!bundle || !bundle.posts || bundle.posts.length === 0) continue
+
+      const bundlePostIds: string[] = Array.isArray(bundle.posts) ? bundle.posts : []
+      const totalCredits = bundlePostIds.length
+
+      // Quantos posts deste pacote já constam desbloqueados pelo usuário
+      const usedCount = bundlePostIds.filter((id) => unlockedPostIds.has(id)).length
+      const remainingCredits = Math.max(0, totalCredits - usedCount)
+
+      const isPostInBundle = Boolean(postId && bundlePostIds.includes(postId))
+      const isSameAuthor = Boolean(postAuthorId && bundle.author === postAuthorId)
+
+      // Se ainda há créditos no pacote (ou se o post está incluso e não foi desbloqueado)
+      if (remainingCredits > 0) {
+        result.push({
+          bundlePurchaseId: purchase.id,
+          bundleId: bundle.id,
+          bundleTitle: bundle.title || 'Pacote de Posts',
+          authorId: bundle.author,
+          totalCredits,
+          usedCredits: usedCount,
+          remainingCredits,
+          isPostInBundle,
+        })
+      }
+    }
+
+    // Ordena: primeiro pacotes que contenham o post ou sejam do mesmo autor
+    result.sort((a, b) => {
+      if (a.isPostInBundle && !b.isPostInBundle) return -1
+      if (!a.isPostInBundle && b.isPostInBundle) return 1
+      return b.remainingCredits - a.remainingCredits
+    })
+
+    return result
+  } catch (err) {
+    console.warn('Erro ao verificar créditos de pacote:', err)
+    return []
+  }
+}
+
+/**
+ * Desbloqueia um post pago consumindo 1 crédito de um pacote adquirido.
+ * Registra o post em post_purchases com price_cents: 0 e payment_method: 'bundle_credit'
+ * e envia notificação ao autor do post.
+ */
+export const unlockPostWithBundleCredit = async (
+  postId: string,
+  bundleCreditInfo: UserBundleCreditsInfo,
+) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  // 1. Criar registro em post_purchases
+  const purchase = await pb.collection('post_purchases').create({
+    post: postId,
+    buyer: currentUserId,
+    price_cents: 0,
+    payment_method: 'bundle_credit',
+  })
+
+  // 2. Se o post não constava no array do pacote original, podemos vincular o post ao pacote se necessário,
+  // ou apenas registrar o consumo do crédito.
+  try {
+    const post = await pb.collection('posts').getOne(postId, { fields: 'id,author,title' })
+    if (post.author && post.author !== currentUserId) {
+      await pb.collection('notifications').create({
+        user: post.author,
+        actor: currentUserId,
+        type: 'purchase',
+        post: postId,
+        amount_cents: 0,
+        read: false,
+      })
+    }
+  } catch {
+    // falha não-bloqueante
+  }
+
+  return purchase
+}
