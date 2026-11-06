@@ -69,7 +69,7 @@ import EditSubscriptionSettingsDialog from '@/components/EditSubscriptionSetting
 import ProfileMediaGrid from '@/components/ProfileMediaGrid'
 import ReportDialog from '@/components/ReportDialog'
 import { CreatorDonationDialog } from '@/components/CreatorDonationDialog'
-import SocialLinksDialog from '@/components/SocialLinksDialog'
+import SocialLinksDialog, { buildSocialUrl, SOCIAL_PLATFORMS } from '@/components/SocialLinksDialog'
 import { CreatorBadgesCard, CreatorBadgesCompact } from '@/components/CreatorBadges'
 import { FeaturedBadgesShowcase } from '@/components/FeaturedBadgesShowcase'
 import { calculateCreatorBadges } from '@/services/creatorBadges'
@@ -383,15 +383,34 @@ export default function ProfilePage() {
                         <Settings className="mr-1.5 h-3.5 w-3.5" />
                         Gerenciar Assinatura
                       </Button>
-                      <Button
-                        onClick={() => navigate('/configuracoes')}
-                        variant="outline"
-                        size="sm"
-                        className="rounded-full font-bold"
-                      >
-                        <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                        Editar
-                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="rounded-full font-bold text-zinc-700 hover:text-zinc-900 border-zinc-200"
+                          >
+                            <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+                            Editar perfil
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onSelect={() => setSocialLinksModalOpen(true)}
+                          >
+                            <Globe className="mr-2 h-4 w-4 text-[#4d0cff]" />
+                            Redes Sociais
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="cursor-pointer"
+                            onSelect={() => navigate('/configuracoes')}
+                          >
+                            <Settings className="mr-2 h-4 w-4 text-zinc-500" />
+                            Editar Perfil &amp; Dados
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   ) : (
                     <>
@@ -564,19 +583,102 @@ export default function ProfilePage() {
                   {profile.username} · {followers} Seguidores
                 </p>
 
-                {/* LINHA DE LINKS COM ÍCONE DE CORRENTE: "kick.com e mais N" */}
-                <div className="flex items-center gap-1.5 text-xs text-zinc-600 font-semibold pt-1">
-                  <LinkIcon className="h-3.5 w-3.5 text-zinc-400" />
-                  <a
-                    href={streamUrl || `https://${streamPlatform}.com/${profile.username}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-zinc-700 hover:text-[#4d0cff] hover:underline"
-                  >
-                    {displayChannelName}
-                  </a>
-                  <span className="text-zinc-400">e mais 2</span>
-                </div>
+                {/* LINHA DE LINKS SOCIAIS CLICÁVEIS DO PERFIL */}
+                {(() => {
+                  const savedLinks = (profile.social_links || {}) as Record<string, string>
+                  const activePlatforms = SOCIAL_PLATFORMS.filter((p) => {
+                    const val = savedLinks[p.key]
+                    return Boolean(val && val.trim())
+                  })
+
+                  // Se houver links sociais salvos, renderiza pills/links com ícones e suporte a nova aba
+                  if (activePlatforms.length > 0) {
+                    const primary = activePlatforms[0]
+                    const primaryUrl = buildSocialUrl(primary.key, savedLinks[primary.key])
+                    const PrimaryIcon = primary.icon
+                    const remainingCount = activePlatforms.length - 1
+
+                    return (
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-600 font-semibold pt-1.5">
+                        <LinkIcon className="h-3.5 w-3.5 text-zinc-400 shrink-0" />
+                        {primaryUrl && (
+                          <a
+                            href={primaryUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-zinc-800 hover:text-[#4d0cff] hover:underline transition font-bold"
+                          >
+                            <PrimaryIcon className="h-3.5 w-3.5 text-zinc-700" />
+                            <span>
+                              {primary.prefix}
+                              {savedLinks[primary.key]}
+                            </span>
+                            <ExternalLink className="h-3 w-3 opacity-60" />
+                          </a>
+                        )}
+
+                        {/* Demais links ou popover/chips clicáveis */}
+                        {remainingCount > 0 && (
+                          <div className="flex items-center gap-1.5">
+                            {activePlatforms.slice(1).map((plat) => {
+                              const url = buildSocialUrl(plat.key, savedLinks[plat.key])
+                              const Icon = plat.icon
+                              if (!url) return null
+                              return (
+                                <a
+                                  key={plat.key}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`${plat.label}: ${savedLinks[plat.key]}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 transition"
+                                >
+                                  <Icon className="h-3 w-3 text-zinc-800" />
+                                  <span className="text-[11px] font-bold">{plat.label}</span>
+                                </a>
+                              )
+                            })}
+                          </div>
+                        )}
+
+                        {/* Botão de atalho para o dono editar seus links */}
+                        {own && (
+                          <button
+                            type="button"
+                            onClick={() => setSocialLinksModalOpen(true)}
+                            className="text-[11px] text-[#4d0cff] hover:underline font-bold ml-1"
+                          >
+                            Editar links
+                          </button>
+                        )}
+                      </div>
+                    )
+                  }
+
+                  // Fallback: se não tiver social_links cadastrados, exibe o link do canal de stream se existir ou prompt para adicionar se for o dono
+                  return (
+                    <div className="flex items-center gap-1.5 text-xs text-zinc-600 font-semibold pt-1">
+                      <LinkIcon className="h-3.5 w-3.5 text-zinc-400" />
+                      <a
+                        href={streamUrl || `https://${streamPlatform}.com/${profile.username}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-zinc-700 hover:text-[#4d0cff] hover:underline"
+                      >
+                        {displayChannelName}
+                      </a>
+                      {own ? (
+                        <button
+                          type="button"
+                          onClick={() => setSocialLinksModalOpen(true)}
+                          className="text-[11px] text-[#4d0cff] hover:underline font-bold ml-1"
+                        >
+                          + Adicionar redes sociais
+                        </button>
+                      ) : null}
+                    </div>
+                  )
+                })()}
 
                 {/* BIO ABAIXO */}
                 <p className="pt-2 text-xs sm:text-sm text-zinc-800 whitespace-pre-wrap leading-relaxed max-w-xl">
@@ -867,6 +969,19 @@ export default function ProfilePage() {
         open={reportProfileOpen}
         onOpenChange={setReportProfileOpen}
       />
+
+      {/* Modal de Redes Sociais do Perfil */}
+      {own && profile && (
+        <SocialLinksDialog
+          user={profile}
+          open={socialLinksModalOpen}
+          onOpenChange={setSocialLinksModalOpen}
+          onUpdated={(updated) => {
+            setProfile(updated)
+            loadProfileData()
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -10,12 +10,13 @@ import { Button } from '@/components/ui/button'
 import { Loader2, ArrowLeft } from 'lucide-react'
 import { User, UserSocialLinks } from '@/types'
 import { updateProfile } from '@/services/users'
+import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
 
 interface SocialLinksDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  user: User
+  user?: User | null
   onUpdated?: (updated: User) => void
 }
 
@@ -184,16 +185,18 @@ export const buildSocialUrl = (platform: keyof UserSocialLinks, value?: string):
 export const SocialLinksDialog: React.FC<SocialLinksDialogProps> = ({
   open,
   onOpenChange,
-  user,
+  user: passedUser,
   onUpdated,
 }) => {
+  const { user: authUser } = useAuth()
+  const targetUser = passedUser || authUser
   const { toast } = useToast()
   const [saving, setSaving] = useState(false)
   const [links, setLinks] = useState<UserSocialLinks>({})
 
   useEffect(() => {
-    if (open) {
-      const existing = (user.social_links as UserSocialLinks) || {}
+    if (open && targetUser) {
+      const existing = (targetUser.social_links as UserSocialLinks) || {}
       setLinks({
         snapchat: existing.snapchat || '',
         twitter: existing.twitter || '',
@@ -201,19 +204,19 @@ export const SocialLinksDialog: React.FC<SocialLinksDialogProps> = ({
         tiktok: existing.tiktok || '',
         kick:
           existing.kick ||
-          (user.stream_platform === 'kick' && user.stream_url
-            ? user.stream_url.replace(/^https?:\/\/kick\.com\/?/, '')
+          (targetUser.stream_platform === 'kick' && targetUser.stream_url
+            ? targetUser.stream_url.replace(/^https?:\/\/kick\.com\/?/, '')
             : ''),
         twitch:
           existing.twitch ||
-          (user.stream_platform === 'twitch' && user.stream_url
-            ? user.stream_url.replace(/^https?:\/\/twitch\.tv\/?/, '')
+          (targetUser.stream_platform === 'twitch' && targetUser.stream_url
+            ? targetUser.stream_url.replace(/^https?:\/\/twitch\.tv\/?/, '')
             : ''),
         facebook: existing.facebook || '',
         youtube: existing.youtube || '',
       })
     }
-  }, [open, user])
+  }, [open, targetUser])
 
   const handleChange = (key: keyof UserSocialLinks, value: string) => {
     // Limpar prefixos caso o usuário cole a URL inteira

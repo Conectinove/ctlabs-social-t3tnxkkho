@@ -6,7 +6,15 @@ import { cn } from '@/lib/utils'
  * Player de áudio compacto: botão play/pause + barras de "waveform" que
  * acompanham o progresso (barras geradas de forma determinística pela duração).
  */
-export default function AudioPlayer({ src, className }: { src: string; className?: string }) {
+export function AudioPlayer({
+  src,
+  className,
+  title,
+}: {
+  src: string
+  className?: string
+  title?: string
+}) {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [playing, setPlaying] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -93,3 +101,5 @@ export default function AudioPlayer({ src, className }: { src: string; className
     </div>
   )
 }
+
+export default AudioPlayer
