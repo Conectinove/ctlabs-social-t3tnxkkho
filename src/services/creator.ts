@@ -671,13 +671,42 @@ export interface CreatorInstagramInfo {
   commentsCount?: number
   reachCount?: number
   impressionsCount?: number
+  accountsReachedCount?: number
   hasEngagementData?: boolean
+  hasReachData?: boolean
+  reachUnavailableReason?: string
+}
+
+export interface CreatorFacebookInfo {
+  connected: boolean
+  name?: string
+  id?: string
+  pictureUrl?: string
+  followersCount?: number
+  likesCount?: number
+  pagesCount?: number
+  pageName?: string
+  hasMetricsData?: boolean
+  metricsUnavailableReason?: string
+}
+
+export interface CreatorLinkedInInfo {
+  connected: boolean
+  id?: string
+  name?: string
+  headline?: string
+  vanityName?: string
+  pictureUrl?: string
+  followersCount?: number
+  connectionsCount?: number
+  hasMetricsData?: boolean
+  metricsUnavailableReason?: string
 }
 
 /**
- * Busca o status de conexão, seguidores e métricas reais de engajamento da conta Instagram
+ * Busca o status de conexão, seguidores e métricas reais de alcance e engajamento da conta Instagram
  * conectada via Skip Connectors (Individual do usuário).
- * Nunca inventa números: se a API não retornar, os campos permanecem undefined.
+ * Nunca inventa números: se a API não retornar alcance ou engajamento, os campos permanecem undefined.
  */
 export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
   try {
@@ -734,6 +763,8 @@ export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
     let commentsCount: number | undefined
     let reachCount: number | undefined
     let impressionsCount: number | undefined
+    let accountsReachedCount: number | undefined
+    const recentMediaIds: string[] = []
 
     // 2. Tenta buscar métricas de engajamento através das mídias recentes (INSTAGRAM_GET_IG_USER_MEDIA)
     try {
@@ -753,6 +784,7 @@ export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
           let foundMetrics = false
 
           for (const item of mediaList) {
+            if (item.id) recentMediaIds.push(String(item.id))
             if (typeof item.like_count === 'number') {
               sumLikes += item.like_count
               foundMetrics = true
@@ -777,7 +809,7 @@ export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
     try {
       const insightsRes = await execute('INSTAGRAM_GET_USER_INSIGHTS', {
         ig_user_id: 'me',
-        metric: ['reach', 'impressions'],
+        metric: ['reach', 'impressions', 'accounts_reached'],
         period: 'day',
       })
 
@@ -795,6 +827,7 @@ export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
           if (typeof val === 'number') {
             if (item.name === 'reach') reachCount = val
             if (item.name === 'impressions') impressionsCount = val
+            if (item.name === 'accounts_reached') accountsReachedCount = val
           }
         }
       }
@@ -803,11 +836,62 @@ export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
       console.warn('INSTAGRAM_GET_USER_INSIGHTS não disponível ou sem suporte:', err)
     }
 
+    // 4. Se não conseguiu alcance pela conta, tenta insights dos posts recentes (INSTAGRAM_GET_IG_MEDIA_INSIGHTS)
+    if (reachCount === undefined && recentMediaIds.length > 0) {
+      try {
+        let totalMediaReach = 0
+        let totalMediaImpressions = 0
+        let mediaWithReachFound = 0
+
+        // Amostra dos 3 primeiros posts para não sobrecarregar
+        for (const mediaId of recentMediaIds.slice(0, 3)) {
+          const mInsightRes = await execute('INSTAGRAM_GET_IG_MEDIA_INSIGHTS', {
+            ig_media_id: mediaId,
+            metric: ['reach', 'impressions'],
+          })
+          if (mInsightRes.successful && mInsightRes.data && typeof mInsightRes.data === 'object') {
+            const mRaw = mInsightRes.data as Record<string, any>
+            const mArr: any[] = Array.isArray(mRaw.data) ? mRaw.data : []
+            for (const item of mArr) {
+              const val =
+                Array.isArray(item.values) &&
+                item.values[0] &&
+                typeof item.values[0].value === 'number'
+                  ? item.values[0].value
+                  : typeof item.total_value?.value === 'number'
+                    ? item.total_value.value
+                    : undefined
+              if (typeof val === 'number') {
+                if (item.name === 'reach') {
+                  totalMediaReach += val
+                  mediaWithReachFound++
+                }
+                if (item.name === 'impressions') {
+                  totalMediaImpressions += val
+                }
+              }
+            }
+          }
+        }
+
+        if (mediaWithReachFound > 0) {
+          reachCount = totalMediaReach
+          if (totalMediaImpressions > 0 && impressionsCount === undefined) {
+            impressionsCount = totalMediaImpressions
+          }
+        }
+      } catch (err) {
+        console.warn('INSTAGRAM_GET_IG_MEDIA_INSIGHTS não disponível:', err)
+      }
+    }
+
+    const hasReachData = typeof reachCount === 'number' || typeof impressionsCount === 'number'
+    const reachUnavailableReason = !hasReachData
+      ? 'A conta conectada é pessoal ou não possui permissão de insights da Meta (Graph API exige conta Profissional/Criador para estatísticas de alcance).'
+      : undefined
+
     const hasEngagementData =
-      typeof likesCount === 'number' ||
-      typeof commentsCount === 'number' ||
-      typeof reachCount === 'number' ||
-      typeof impressionsCount === 'number'
+      typeof likesCount === 'number' || typeof commentsCount === 'number' || hasReachData
 
     return {
       connected: true,
@@ -821,10 +905,176 @@ export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
       commentsCount,
       reachCount,
       impressionsCount,
+      accountsReachedCount,
       hasEngagementData,
+      hasReachData,
+      reachUnavailableReason,
     }
   } catch (err) {
     console.warn('Erro ao verificar conexão Instagram:', err)
+    return { connected: false }
+  }
+}
+
+/**
+ * Busca o status de conexão e métricas da conta Facebook conectada do usuário.
+ * Nunca inventa números: se a API não retornar métricas, os campos permanecem undefined.
+ */
+export async function getCreatorFacebookInfo(): Promise<CreatorFacebookInfo> {
+  try {
+    const { listConnectors, execute } = await import('@/lib/skipConnectors')
+    const list = await listConnectors()
+    const found = list.find((c) => c.toolkit === 'facebook')
+
+    if (!found || found.status !== 'connected') {
+      return { connected: false }
+    }
+
+    let name: string | undefined
+    let id: string | undefined
+    let pictureUrl: string | undefined
+    let followersCount: number | undefined
+    let likesCount: number | undefined
+    let pagesCount: number | undefined
+    let pageName: string | undefined
+
+    // 1. Perfil atual do Facebook (/me)
+    try {
+      const userRes = await execute('FACEBOOK_GET_CURRENT_USER', {
+        fields: 'id,name,picture',
+      })
+      if (userRes.successful && userRes.data && typeof userRes.data === 'object') {
+        const raw = userRes.data as Record<string, any>
+        const u = raw.data && typeof raw.data === 'object' ? raw.data : raw
+        id = u.id ? String(u.id) : undefined
+        name = u.name ? String(u.name) : undefined
+        if (u.picture?.data?.url) {
+          pictureUrl = String(u.picture.data.url)
+        }
+      }
+    } catch (err) {
+      console.warn('Erro em FACEBOOK_GET_CURRENT_USER:', err)
+    }
+
+    // 2. Busca páginas acessíveis do usuário para capturar seguidores/curtidas de página
+    try {
+      const pagesRes = await execute('FACEBOOK_GET_USER_PAGES', {
+        fields: 'id,name,followers_count,fan_count',
+      })
+      if (pagesRes.successful && pagesRes.data && typeof pagesRes.data === 'object') {
+        const raw = pagesRes.data as Record<string, any>
+        const pagesList: any[] = Array.isArray(raw.data) ? raw.data : Array.isArray(raw) ? raw : []
+        pagesCount = pagesList.length
+        if (pagesList.length > 0) {
+          const first = pagesList[0]
+          pageName = first.name ? String(first.name) : undefined
+          if (typeof first.followers_count === 'number') {
+            followersCount = first.followers_count
+          }
+          if (typeof first.fan_count === 'number') {
+            likesCount = first.fan_count
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Erro em FACEBOOK_GET_USER_PAGES:', err)
+    }
+
+    const hasMetricsData =
+      typeof followersCount === 'number' ||
+      typeof likesCount === 'number' ||
+      (typeof pagesCount === 'number' && pagesCount > 0)
+
+    const metricsUnavailableReason = !hasMetricsData
+      ? 'A conta Facebook pessoal conectada não possui Páginas públicas com métricas de seguidores habilitadas.'
+      : undefined
+
+    return {
+      connected: true,
+      id,
+      name,
+      pictureUrl,
+      followersCount,
+      likesCount,
+      pagesCount,
+      pageName,
+      hasMetricsData,
+      metricsUnavailableReason,
+    }
+  } catch (err) {
+    console.warn('Erro ao verificar conexão Facebook:', err)
+    return { connected: false }
+  }
+}
+
+/**
+ * Busca o status de conexão e métricas da conta LinkedIn conectada do usuário.
+ * Nunca inventa números: se a API não retornar métricas, os campos permanecem undefined.
+ */
+export async function getCreatorLinkedInInfo(): Promise<CreatorLinkedInInfo> {
+  try {
+    const { listConnectors, execute } = await import('@/lib/skipConnectors')
+    const list = await listConnectors()
+    const found = list.find((c) => c.toolkit === 'linkedin')
+
+    if (!found || found.status !== 'connected') {
+      return { connected: false }
+    }
+
+    let id: string | undefined
+    let name: string | undefined
+    let headline: string | undefined
+    let vanityName: string | undefined
+    let pictureUrl: string | undefined
+    let followersCount: number | undefined
+    let connectionsCount: number | undefined
+
+    try {
+      const myInfoRes = await execute('LINKEDIN_GET_MY_INFO', {})
+      if (myInfoRes.successful && myInfoRes.data && typeof myInfoRes.data === 'object') {
+        const raw = myInfoRes.data as Record<string, any>
+        const d = raw.data && typeof raw.data === 'object' ? raw.data : raw
+        id = d.id ? String(d.id) : d.sub ? String(d.sub) : undefined
+        name =
+          d.name || d.localizedFirstName
+            ? `${d.localizedFirstName || ''} ${d.localizedLastName || ''}`.trim()
+            : undefined
+        headline = d.headline ? String(d.headline) : undefined
+        vanityName = d.vanityName ? String(d.vanityName) : undefined
+        pictureUrl = d.picture || d.profilePicture?.displayImage || undefined
+
+        if (typeof d.numConnections === 'number') {
+          connectionsCount = d.numConnections
+        }
+        if (typeof d.followerCount === 'number') {
+          followersCount = d.followerCount
+        }
+      }
+    } catch (err) {
+      console.warn('Erro em LINKEDIN_GET_MY_INFO:', err)
+    }
+
+    const hasMetricsData =
+      typeof connectionsCount === 'number' || typeof followersCount === 'number'
+
+    const metricsUnavailableReason = !hasMetricsData
+      ? 'A API básica de membros do LinkedIn não disponibilizou contagem de conexões ou página de organização para esta conta.'
+      : undefined
+
+    return {
+      connected: true,
+      id,
+      name,
+      headline,
+      vanityName,
+      pictureUrl,
+      followersCount,
+      connectionsCount,
+      hasMetricsData,
+      metricsUnavailableReason,
+    }
+  } catch (err) {
+    console.warn('Erro ao verificar conexão LinkedIn:', err)
     return { connected: false }
   }
 }

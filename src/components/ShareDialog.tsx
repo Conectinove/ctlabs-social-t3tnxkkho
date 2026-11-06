@@ -38,25 +38,34 @@ export default function ShareDialog({
   const { share } = useSocialShare()
   const { toast } = useToast()
   const [loading, setLoading] = useState<string | null>(null)
-  const [igConnected, setIgConnected] = useState<boolean>(false)
-  const [publishingIg, setPublishingIg] = useState<boolean>(false)
+  const [igConnected, setIgConnected] = useState(false)
+  const [fbConnected, setFbConnected] = useState(false)
+  const [liConnected, setLiConnected] = useState(false)
+  const [publishingIg, setPublishingIg] = useState(false)
 
-  const checkInstagramConnection = async () => {
+  const checkSocialConnections = async () => {
     try {
       const list = await listConnectors()
-      const found = list.find((c) => c.toolkit === 'instagram')
-      setIgConnected(found?.status === 'connected')
+      const foundIg = list.find((c) => c.toolkit === 'instagram')
+      const foundFb = list.find((c) => c.toolkit === 'facebook')
+      const foundLi = list.find((c) => c.toolkit === 'linkedin')
+      setIgConnected(foundIg?.status === 'connected')
+      setFbConnected(foundFb?.status === 'connected')
+      setLiConnected(foundLi?.status === 'connected')
     } catch {
       setIgConnected(false)
+      setFbConnected(false)
+      setLiConnected(false)
     }
   }
 
+  const checkInstagramConnection = checkSocialConnections
+
   useEffect(() => {
     if (open) {
-      checkInstagramConnection()
+      checkSocialConnections()
     }
   }, [open])
-
   const handlePublishToInstagramConnected = async () => {
     setPublishingIg(true)
     const directUrl = postUrl(post.id)
@@ -199,55 +208,93 @@ export default function ShareDialog({
             </Button>
           ))}
         </div>
-        {/* Seção da integração oficial com o Instagram do usuário */}
-        <div className="rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-50/60 to-purple-50/40 p-3.5 space-y-2.5 dark:border-pink-900/40 dark:from-pink-950/20 dark:to-purple-950/20">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="grid h-7 w-7 place-items-center rounded-xl bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white shadow-xs">
-                <Instagram className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-xs font-black text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                  Conta Instagram
-                  {igConnected && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" />
-                      Conectada
-                    </span>
-                  )}
-                </p>
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {igConnected
-                    ? 'Publique ou copie dados direto para o seu perfil.'
-                    : 'Conecte sua conta pessoal ou de criador.'}
-                </p>
+        {/* Seção de contas conectadas do usuário */}
+        <div className="space-y-2">
+          {/* Instagram */}
+          <div className="rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-50/60 to-purple-50/40 p-3 space-y-2 dark:border-pink-900/40 dark:from-pink-950/20 dark:to-purple-950/20">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-7 w-7 place-items-center rounded-xl bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white shadow-xs">
+                  <Instagram className="h-4 w-4" />
+                </span>
+                <div>
+                  <p className="text-xs font-black text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                    Instagram
+                    {igConnected && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Conectado
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {igConnected
+                      ? 'Publique ou copie legenda direto para o perfil.'
+                      : 'Conecte sua conta do Instagram.'}
+                  </p>
+                </div>
+              </div>
+              <div onClick={checkSocialConnections}>
+                <ConnectorButton toolkit="instagram" name="Instagram" className="text-xs" />
               </div>
             </div>
-            <div onClick={checkInstagramConnection}>
-              <ConnectorButton toolkit="instagram" name="Instagram" className="text-xs" />
-            </div>
+
+            {igConnected && (
+              <Button
+                type="button"
+                disabled={publishingIg}
+                onClick={handlePublishToInstagramConnected}
+                className="w-full rounded-xl bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white font-bold hover:opacity-95 shadow-xs"
+              >
+                {publishingIg ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Compartilhando com Instagram...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="mr-2 h-4 w-4" />
+                    Compartilhar via Instagram conectado
+                  </>
+                )}
+              </Button>
+            )}
           </div>
 
-          {igConnected && (
-            <Button
-              type="button"
-              disabled={publishingIg}
-              onClick={handlePublishToInstagramConnected}
-              className="w-full rounded-xl bg-gradient-to-r from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white font-bold hover:opacity-95 shadow-xs"
-            >
-              {publishingIg ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Compartilhando com Instagram...
-                </>
-              ) : (
-                <>
-                  <Sparkles className="mr-2 h-4 w-4" />
-                  Compartilhar via Instagram conectado
-                </>
-              )}
-            </Button>
-          )}
+          {/* Facebook & LinkedIn rápidas */}
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-2.5 flex items-center justify-between gap-1.5 dark:border-blue-900/40 dark:bg-blue-950/20">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Facebook className="h-4 w-4 text-blue-600 shrink-0" />
+                <span className="truncate font-bold text-foreground">
+                  {fbConnected ? 'Facebook ✓' : 'Facebook'}
+                </span>
+              </div>
+              <div onClick={checkSocialConnections} className="shrink-0">
+                <ConnectorButton
+                  toolkit="facebook"
+                  name="FB"
+                  className="text-[10px] py-1 px-2 h-7"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-sky-200 bg-sky-50/40 p-2.5 flex items-center justify-between gap-1.5 dark:border-sky-900/40 dark:bg-sky-950/20">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Linkedin className="h-4 w-4 text-[#0077b5] shrink-0" />
+                <span className="truncate font-bold text-foreground">
+                  {liConnected ? 'LinkedIn ✓' : 'LinkedIn'}
+                </span>
+              </div>
+              <div onClick={checkSocialConnections} className="shrink-0">
+                <ConnectorButton
+                  toolkit="linkedin"
+                  name="In"
+                  className="text-[10px] py-1 px-2 h-7"
+                />
+              </div>
+            </div>
+          </div>
         </div>
 
         <button

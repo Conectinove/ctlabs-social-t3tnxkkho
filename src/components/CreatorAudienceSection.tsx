@@ -18,10 +18,14 @@ import {
   Mic,
   PieChart,
   Instagram,
+  Facebook,
+  Linkedin,
   ArrowRight,
   CheckCircle2,
   Heart,
   MessageCircle,
+  AlertCircle,
+  ExternalLink,
 } from 'lucide-react'
 import {
   getCreatorAudienceMetrics,
@@ -29,7 +33,14 @@ import {
   WeeklyFollowerGrowth,
   PostTypeInteraction,
 } from '@/services/audienceMetrics'
-import { getCreatorInstagramInfo, CreatorInstagramInfo } from '@/services/creator'
+import {
+  getCreatorInstagramInfo,
+  getCreatorFacebookInfo,
+  getCreatorLinkedInInfo,
+  CreatorInstagramInfo,
+  CreatorFacebookInfo,
+  CreatorLinkedInInfo,
+} from '@/services/creator'
 
 interface CreatorAudienceSectionProps {
   creatorId: string
@@ -40,6 +51,10 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
   const [loading, setLoading] = useState(true)
   const [igInfo, setIgInfo] = useState<CreatorInstagramInfo>({ connected: false })
   const [loadingIg, setLoadingIg] = useState(true)
+  const [fbInfo, setFbInfo] = useState<CreatorFacebookInfo>({ connected: false })
+  const [loadingFb, setLoadingFb] = useState(true)
+  const [liInfo, setLiInfo] = useState<CreatorLinkedInInfo>({ connected: false })
+  const [loadingLi, setLoadingLi] = useState(true)
 
   useEffect(() => {
     let isMounted = true
@@ -61,6 +76,26 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
       .catch((err) => console.warn('Erro ao carregar status do Instagram:', err))
       .finally(() => {
         if (isMounted) setLoadingIg(false)
+      })
+
+    setLoadingFb(true)
+    getCreatorFacebookInfo()
+      .then((info) => {
+        if (isMounted) setFbInfo(info)
+      })
+      .catch((err) => console.warn('Erro ao carregar status do Facebook:', err))
+      .finally(() => {
+        if (isMounted) setLoadingFb(false)
+      })
+
+    setLoadingLi(true)
+    getCreatorLinkedInInfo()
+      .then((info) => {
+        if (isMounted) setLiInfo(info)
+      })
+      .catch((err) => console.warn('Erro ao carregar status do LinkedIn:', err))
+      .finally(() => {
+        if (isMounted) setLoadingLi(false)
       })
 
     return () => {
@@ -169,7 +204,7 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
               </div>
             </div>
 
-            {/* Sub-painel de engajamento do Instagram: curtidas, comentários, alcance */}
+            {/* Sub-painel de engajamento e alcance do Instagram */}
             <div className="mt-4 pt-4 border-t border-pink-200/60 grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="bg-white/80 rounded-xl p-3 border border-pink-100 shadow-2xs">
                 <span className="text-[11px] font-semibold text-zinc-500 flex items-center gap-1">
@@ -217,8 +252,8 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
                 </p>
                 <p className="text-[10px] text-zinc-400 mt-0.5">
                   {typeof igInfo.reachCount === 'number'
-                    ? 'Conta profissional'
-                    : 'Requer conta Business/Creator'}
+                    ? 'Métrica real da conta/posts'
+                    : 'Alcance indisponível para esta conta'}
                 </p>
               </div>
 
@@ -234,11 +269,25 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
                 </p>
                 <p className="text-[10px] text-zinc-400 mt-0.5">
                   {typeof igInfo.impressionsCount === 'number'
-                    ? 'Conta profissional'
-                    : 'Requer conta Business/Creator'}
+                    ? 'Métrica real de visualizações'
+                    : 'Alcance indisponível para esta conta'}
                 </p>
               </div>
             </div>
+
+            {/* Aviso honesto quando alcance não estiver disponível */}
+            {!igInfo.hasReachData && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-amber-50/70 border border-amber-200/80 p-2.5 text-xs text-amber-800">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="flex-1 text-[11px] leading-relaxed">
+                  <strong className="font-semibold text-amber-900">
+                    Alcance indisponível para esta conta:{' '}
+                  </strong>
+                  {igInfo.reachUnavailableReason ||
+                    'A Meta Graph API exige conta Profissional (Criador de Conteúdo ou Comercial) vinculada para fornecer métricas oficiais de alcance e impressões. Seus seguidores e engajamento acima usam dados reais retornados.'}
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -254,8 +303,8 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
                   </Badge>
                 </h4>
                 <p className="text-xs text-zinc-500 mt-0.5 max-w-xl">
-                  Conecte sua conta do Instagram para acompanhar seus seguidores, publicar posts
-                  diretamente e rastrear vendas atribuídas com relatórios em tempo real.
+                  Conecte sua conta do Instagram para acompanhar seus seguidores, métricas de
+                  alcance reais e rastrear vendas atribuídas com relatórios em tempo real.
                 </p>
               </div>
             </div>
@@ -270,6 +319,253 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
             </Link>
           </div>
         )}
+      </div>
+
+      {/* Cards de Redes Sociais Integradas: Facebook & LinkedIn */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Card Facebook */}
+        <div className="rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-500/5 via-indigo-500/5 to-cyan-500/5 p-4 sm:p-5 shadow-2xs">
+          {fbInfo.connected ? (
+            <div className="space-y-3">
+              <div className="flex items-start sm:items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow-sm">
+                    <Facebook className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-black text-zinc-900">Facebook Conectado</h4>
+                      <Badge
+                        variant="outline"
+                        className="border-blue-300 text-blue-700 bg-blue-50 text-[10px] gap-1"
+                      >
+                        <CheckCircle2 className="w-3 h-3 text-blue-600" />
+                        Ativo
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-zinc-600 mt-0.5 font-medium">
+                      {fbInfo.name || fbInfo.pageName || 'Perfil integrado'}
+                    </p>
+                  </div>
+                </div>
+                <Link to="/configuracoes">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs border-blue-200 text-blue-700 hover:bg-blue-50"
+                  >
+                    Gerenciar
+                  </Button>
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 border-t border-blue-100">
+                <div className="bg-white/80 rounded-xl p-2.5 border border-blue-100">
+                  <span className="text-[10px] font-semibold text-zinc-500 block">
+                    Seguidores / Fãs
+                  </span>
+                  <p className="text-lg font-black text-blue-700 mt-0.5">
+                    {typeof fbInfo.followersCount === 'number'
+                      ? fbInfo.followersCount.toLocaleString('pt-BR')
+                      : typeof fbInfo.likesCount === 'number'
+                        ? fbInfo.likesCount.toLocaleString('pt-BR')
+                        : 'Conectado'}
+                  </p>
+                  <p className="text-[9px] text-zinc-400">
+                    {typeof fbInfo.followersCount === 'number' ||
+                    typeof fbInfo.likesCount === 'number'
+                      ? 'Página associada'
+                      : 'Perfil pessoal'}
+                  </p>
+                </div>
+
+                <div className="bg-white/80 rounded-xl p-2.5 border border-blue-100">
+                  <span className="text-[10px] font-semibold text-zinc-500 block">
+                    Páginas Conectadas
+                  </span>
+                  <p className="text-lg font-black text-zinc-800 mt-0.5">
+                    {typeof fbInfo.pagesCount === 'number' ? fbInfo.pagesCount : '0'}
+                  </p>
+                  <p className="text-[9px] text-zinc-400">
+                    {fbInfo.pageName ? fbInfo.pageName : 'Páginas públicas'}
+                  </p>
+                </div>
+
+                <div className="bg-white/80 rounded-xl p-2.5 border border-blue-100 col-span-2 sm:col-span-1">
+                  <span className="text-[10px] font-semibold text-zinc-500 block">
+                    Status da API
+                  </span>
+                  <p className="text-sm font-bold text-emerald-600 mt-1 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Sincronizado
+                  </p>
+                  <p className="text-[9px] text-zinc-400">Skip Connectors</p>
+                </div>
+              </div>
+
+              {!fbInfo.hasMetricsData && (
+                <div className="flex items-start gap-1.5 rounded-lg bg-zinc-50 border border-zinc-200 p-2 text-[11px] text-zinc-600">
+                  <Info className="w-3.5 h-3.5 text-zinc-500 shrink-0 mt-0.5" />
+                  <span>
+                    {fbInfo.metricsUnavailableReason ||
+                      'Métricas de seguidores indisponíveis: conecte uma Página comercial no Facebook para dados detalhados.'}
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-blue-600 border border-blue-200">
+                  <Facebook className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-black text-zinc-900 flex items-center gap-1.5">
+                    Conectar Facebook
+                    <Badge variant="outline" className="text-[9px] border-blue-200 text-blue-700">
+                      Disponível
+                    </Badge>
+                  </h4>
+                  <p className="text-xs text-zinc-500 mt-0.5 max-w-sm">
+                    Integre sua conta ou Página do Facebook para sincronizar audiência e
+                    compartilhar posts com um clique.
+                  </p>
+                </div>
+              </div>
+              <Link to="/configuracoes" className="self-start sm:self-auto shrink-0">
+                <Button
+                  size="sm"
+                  className="bg-blue-600 hover:bg-blue-700 text-white gap-1.5 text-xs h-8"
+                >
+                  <span>Conectar</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {/* Card LinkedIn */}
+        <div className="rounded-2xl border border-sky-200 bg-gradient-to-r from-sky-500/5 via-blue-500/5 to-cyan-500/5 p-4 sm:p-5 shadow-2xs">
+          {liInfo.connected ? (
+            <div className="space-y-3">
+              <div className="flex items-start sm:items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0077b5] text-white shadow-sm">
+                    <Linkedin className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="text-sm font-black text-zinc-900">LinkedIn Conectado</h4>
+                      <Badge
+                        variant="outline"
+                        className="border-sky-300 text-sky-700 bg-sky-50 text-[10px] gap-1"
+                      >
+                        <CheckCircle2 className="w-3 h-3 text-sky-600" />
+                        Ativo
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-zinc-600 mt-0.5 font-medium truncate max-w-[200px]">
+                      {liInfo.name || liInfo.vanityName || 'Perfil profissional'}
+                    </p>
+                  </div>
+                </div>
+                <Link to="/configuracoes">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs border-sky-200 text-sky-700 hover:bg-sky-50"
+                  >
+                    Gerenciar
+                  </Button>
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 border-t border-sky-100">
+                <div className="bg-white/80 rounded-xl p-2.5 border border-sky-100">
+                  <span className="text-[10px] font-semibold text-zinc-500 block">
+                    Conexões / Rede
+                  </span>
+                  <p className="text-lg font-black text-[#0077b5] mt-0.5">
+                    {typeof liInfo.connectionsCount === 'number'
+                      ? liInfo.connectionsCount.toLocaleString('pt-BR')
+                      : typeof liInfo.followersCount === 'number'
+                        ? liInfo.followersCount.toLocaleString('pt-BR')
+                        : 'Conectado'}
+                  </p>
+                  <p className="text-[9px] text-zinc-400">
+                    {typeof liInfo.connectionsCount === 'number'
+                      ? 'Conexões de 1º grau'
+                      : 'Rede ativa'}
+                  </p>
+                </div>
+
+                <div className="bg-white/80 rounded-xl p-2.5 border border-sky-100">
+                  <span className="text-[10px] font-semibold text-zinc-500 block">
+                    Título / Headline
+                  </span>
+                  <p
+                    className="text-xs font-bold text-zinc-800 mt-1 truncate"
+                    title={liInfo.headline || 'Perfil profissional'}
+                  >
+                    {liInfo.headline || 'Membro do LinkedIn'}
+                  </p>
+                  <p className="text-[9px] text-zinc-400">Perfil público</p>
+                </div>
+
+                <div className="bg-white/80 rounded-xl p-2.5 border border-sky-100 col-span-2 sm:col-span-1">
+                  <span className="text-[10px] font-semibold text-zinc-500 block">
+                    Status da API
+                  </span>
+                  <p className="text-sm font-bold text-emerald-600 mt-1 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Sincronizado
+                  </p>
+                  <p className="text-[9px] text-zinc-400">Skip Connectors</p>
+                </div>
+              </div>
+
+              {!liInfo.hasMetricsData && (
+                <div className="flex items-start gap-1.5 rounded-lg bg-zinc-50 border border-zinc-200 p-2 text-[11px] text-zinc-600">
+                  <Info className="w-3.5 h-3.5 text-zinc-500 shrink-0 mt-0.5" />
+                  <span>
+                    {liInfo.metricsUnavailableReason ||
+                      'Métricas numéricas restritas pelo LinkedIn para perfis individuais com escopo básico de API.'}
+                  </span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-[#0077b5] border border-sky-200">
+                  <Linkedin className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-black text-zinc-900 flex items-center gap-1.5">
+                    Conectar LinkedIn
+                    <Badge variant="outline" className="text-[9px] border-sky-200 text-sky-700">
+                      Disponível
+                    </Badge>
+                  </h4>
+                  <p className="text-xs text-zinc-500 mt-0.5 max-w-sm">
+                    Integre sua conta do LinkedIn para compartilhar artigos e postagens
+                    profissionais diretamente pelo Ctlabs.
+                  </p>
+                </div>
+              </div>
+              <Link to="/configuracoes" className="self-start sm:self-auto shrink-0">
+                <Button
+                  size="sm"
+                  className="bg-[#0077b5] hover:bg-[#005f93] text-white gap-1.5 text-xs h-8"
+                >
+                  <span>Conectar</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </Link>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Cards Resumo de Audiência */}

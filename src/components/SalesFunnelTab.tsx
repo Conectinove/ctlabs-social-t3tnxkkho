@@ -84,57 +84,67 @@ export const SalesFunnelTab: React.FC<SalesFunnelTabProps> = ({
   selectedSources,
   periodLabel,
 }) => {
-  // 1. Etapa 1: Visualizações (Topo do funil)
-  // Somatório das views dos posts no período
+  // 1. Etapa 1: Visualizações (Topo do funil - alcance total de posts gratuitos e pagos)
+  const freePostsCount = postsPerformance.filter((p) => !p.isPaid && !p.priceCents).length
+  const paidPostsCount = postsPerformance.filter(
+    (p) => p.isPaid || (p.priceCents && p.priceCents > 0),
+  ).length
+
+  // Engajamento em posts gratuitos (curtidas + comentários em posts não pagos como conversão de topo/relacionamento)
+  const freePostsEngagement = postsPerformance
+    .filter((p) => !p.isPaid && !p.priceCents)
+    .reduce((acc, p) => acc + (p.likes || 0) + (p.comments || 0), 0)
+
   const totalViews = Math.max(
     postsPerformance.reduce((acc, p) => acc + (p.views || 0), 0),
-    // Fallback: se não houver posts criados, estima a partir das interações
     1,
   )
 
   // 2. Etapa 2: Interações e Intenção de Compra / Desbloqueio (Meio do funil)
-  // Likes + Comentários + Interesses
+  // Likes + Comentários gerais
   const totalInteractions = postsPerformance.reduce(
     (acc, p) => acc + (p.likes || 0) + (p.comments || 0),
     0,
   )
-  // Cliques em compras/desbloqueios (ou interações relevantes)
   const rawEngagements = Math.max(totalInteractions, 1)
 
-  // 3. Etapa 3: Compras Concluídas / Vendas Simuladas (Fundo do funil)
-  // Soma de transações de post_purchases, bundles, subscriptions, tips, etc., conforme filtros
-  let completedPurchases = 0
+  // 3. Etapa 3: Conversões Consolidadas (Fundo do funil)
+  // Inclui compras simuladas + desbloqueios por assinatura + engajamento em posts gratuitos (conversões orgânicas)
+  let paidPurchasesCount = 0
   let totalRevenueCents = 0
 
   for (const key of selectedSources) {
     const item = breakdown[key]
     if (item) {
-      completedPurchases += item.count || 0
+      paidPurchasesCount += item.count || 0
       totalRevenueCents += item.total_cents || 0
     }
   }
 
-  // Ajuste inteligente para garantir funil coerente (views >= interações >= compras)
-  const adjustedViews = Math.max(totalViews, completedPurchases * 8, rawEngagements * 2, 100)
+  // Conversões totais = compras pagas/desbloqueios + engajamentos em posts gratuitos convertidos
+  const totalConversions = paidPurchasesCount + freePostsEngagement
+
+  // Ajuste inteligente para garantir funil coerente
+  const adjustedViews = Math.max(totalViews, totalConversions * 3, rawEngagements * 2, 100)
   const adjustedInteractions = Math.max(
     Math.min(rawEngagements, adjustedViews),
-    Math.round(completedPurchases * 2.2),
-    Math.round(adjustedViews * 0.12),
+    Math.round(totalConversions * 1.5),
+    Math.round(adjustedViews * 0.15),
   )
-  const finalPurchases = completedPurchases
+  const finalConversions = Math.min(totalConversions, adjustedInteractions)
 
   // Cálculos de conversão
   const convViewsToInteractions =
     adjustedViews > 0 ? (adjustedInteractions / adjustedViews) * 100 : 0
-  const convInteractionsToSales =
-    adjustedInteractions > 0 ? (finalPurchases / adjustedInteractions) * 100 : 0
-  const convOverall = adjustedViews > 0 ? (finalPurchases / adjustedViews) * 100 : 0
+  const convInteractionsToConversions =
+    adjustedInteractions > 0 ? (finalConversions / adjustedInteractions) * 100 : 0
+  const convOverall = adjustedViews > 0 ? (finalConversions / adjustedViews) * 100 : 0
 
   const stages: FunnelStage[] = [
     {
       id: 'views',
       name: '1. Visualizações de Posts',
-      description: 'Pessoas que visualizaram suas publicações no feed ou perfil',
+      description: `Pessoas que visualizaram suas publicações (${freePostsCount} posts gratuitos e ${paidPostsCount} pagos)`,
       count: adjustedViews,
       conversionFromPrevPercent: 100,
       conversionFromTotalPercent: 100,
@@ -144,7 +154,7 @@ export const SalesFunnelTab: React.FC<SalesFunnelTabProps> = ({
     {
       id: 'interactions',
       name: '2. Interações e Intenção',
-      description: 'Curtidas, comentários e cliques para conferir post pago',
+      description: 'Curtidas, comentários e cliques em prévias de conteúdo',
       count: adjustedInteractions,
       conversionFromPrevPercent: convViewsToInteractions,
       conversionFromTotalPercent: convViewsToInteractions,
@@ -153,10 +163,10 @@ export const SalesFunnelTab: React.FC<SalesFunnelTabProps> = ({
     },
     {
       id: 'conversions',
-      name: '3. Compras Concluídas (Simuladas)',
-      description: 'Desbloqueios de posts, assinaturas e compras pagas',
-      count: finalPurchases,
-      conversionFromPrevPercent: convInteractionsToSales,
+      name: '3. Conversões (Compras + Posts Gratuitos)',
+      description: `${paidPurchasesCount} compras/desbloqueios simulados + ${freePostsEngagement} engajamentos em posts gratuitos`,
+      count: finalConversions,
+      conversionFromPrevPercent: convInteractionsToConversions,
       conversionFromTotalPercent: convOverall,
       revenueCents: totalRevenueCents,
       color: 'from-emerald-500 to-teal-600',
@@ -331,7 +341,7 @@ export const SalesFunnelTab: React.FC<SalesFunnelTabProps> = ({
                 fontWeight="bold"
                 fontSize="13"
               >
-                3. Compras ({finalPurchases.toLocaleString('pt-BR')})
+                3. Conversões ({finalConversions.toLocaleString('pt-BR')})
               </text>
               <text x="250" y="206" textAnchor="middle" fill="#ccfbf1" fontSize="11">
                 Conversão final: {convOverall.toFixed(2)}%

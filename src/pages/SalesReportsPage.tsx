@@ -50,15 +50,18 @@ import { SalesDashboardTab } from '@/components/SalesDashboardTab'
 import { PostsPerformanceTab } from '@/components/PostsPerformanceTab'
 import { SalesFunnelTab } from '@/components/SalesFunnelTab'
 import { ViewsReportsTab } from '@/components/ViewsReportsTab'
-import { Eye, Filter as FunnelIcon } from 'lucide-react'
+import { SubscribersReportTab } from '@/components/SubscribersReportTab'
+import { Subscription } from '@/types'
+import pb from '@/lib/pocketbase/client'
+import { Eye, Filter as FunnelIcon, Users, Crown } from 'lucide-react'
 
 export function SalesReportsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
 
-  // Tab: 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views'
+  // Tab: 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views' | 'subscribers'
   const [activeTab, setActiveTab] = useState<
-    'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views'
+    'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views' | 'subscribers'
   >('daily')
 
   // Filtros de fontes selecionadas
@@ -89,6 +92,10 @@ export function SalesReportsPage() {
   const [loadingRanking, setLoadingRanking] = useState<boolean>(false)
   const [postsPerformance, setPostsPerformance] = useState<CreatorPostPerformanceItem[]>([])
   const [loadingPosts, setLoadingPosts] = useState<boolean>(false)
+
+  // Assinantes do criador
+  const [subscriptionsList, setSubscriptionsList] = useState<Subscription[]>([])
+  const [loadingSubscriptions, setLoadingSubscriptions] = useState<boolean>(false)
 
   // Carregar ranking consolidado de criadores
   const loadRankingData = useCallback(async () => {
@@ -225,9 +232,42 @@ export function SalesReportsPage() {
     loadRankingData()
   }, [loadRankingData])
 
+  // Carregar lista de assinantes do criador logado
+  const loadSubscriptionsData = useCallback(async () => {
+    if (!user?.id) return
+    setLoadingSubscriptions(true)
+    try {
+      // Busca assinaturas onde creator é o usuário atual ou onde é assinante global se for o próprio criador
+      const filter = `creator='${user.id}' || user='${user.id}'`
+      const records = await pb.collection('subscriptions').getFullList<Subscription>({
+        filter,
+        sort: '-created',
+        expand: 'user,creator',
+      })
+      setSubscriptionsList(records)
+    } catch {
+      // Fallback em caso de erro de filtro
+      try {
+        const fallbackRecords = await pb.collection('subscriptions').getFullList<Subscription>({
+          sort: '-created',
+          expand: 'user',
+        })
+        setSubscriptionsList(fallbackRecords)
+      } catch {
+        setSubscriptionsList([])
+      }
+    } finally {
+      setLoadingSubscriptions(false)
+    }
+  }, [user?.id])
+
   useEffect(() => {
     loadPostsPerformance()
   }, [loadPostsPerformance])
+
+  useEffect(() => {
+    loadSubscriptionsData()
+  }, [loadSubscriptionsData])
 
   // Toggle de fonte
   const handleToggleSource = (sourceKey: SalesSourceKey) => {
@@ -493,58 +533,73 @@ export function SalesReportsPage() {
         value={activeTab}
         onValueChange={(v) =>
           setActiveTab(
-            v as 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views',
+            v as
+              | 'daily'
+              | 'monthly'
+              | 'dashboard'
+              | 'ranking'
+              | 'posts'
+              | 'funnel'
+              | 'views'
+              | 'subscribers',
           )
         }
         className="space-y-6"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b pb-3">
-          <TabsList className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 w-full lg:w-auto h-auto p-1 gap-1">
+          <TabsList className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 w-full lg:w-auto h-auto p-1 gap-1">
             <TabsTrigger
               value="daily"
-              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5"
             >
               <Calendar className="w-4 h-4 shrink-0" />
               <span>Diário</span>
             </TabsTrigger>
             <TabsTrigger
               value="monthly"
-              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5"
             >
               <TrendingUp className="w-4 h-4 shrink-0" />
               <span>Mensal</span>
             </TabsTrigger>
             <TabsTrigger
               value="dashboard"
-              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5"
             >
               <BarChart3 className="w-4 h-4 shrink-0" />
               <span>Dashboard</span>
             </TabsTrigger>
             <TabsTrigger
+              value="subscribers"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-amber-600 data-[state=active]:text-amber-700"
+            >
+              <Crown className="w-4 h-4 shrink-0" />
+              <span>Assinantes</span>
+            </TabsTrigger>
+            <TabsTrigger
               value="funnel"
-              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5"
             >
               <FunnelIcon className="w-4 h-4 shrink-0 text-violet-600" />
               <span>Funil</span>
             </TabsTrigger>
             <TabsTrigger
               value="views"
-              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5"
             >
               <Eye className="w-4 h-4 shrink-0 text-blue-600" />
               <span>Visualizações</span>
             </TabsTrigger>
             <TabsTrigger
               value="ranking"
-              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5"
             >
               <Trophy className="w-4 h-4 shrink-0" />
               <span>Ranking</span>
             </TabsTrigger>
             <TabsTrigger
               value="posts"
-              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5"
             >
               <FileText className="w-4 h-4 shrink-0" />
               <span>Posts</span>
@@ -1201,6 +1256,26 @@ export function SalesReportsPage() {
             activeMonthlyReport={activeMonthlyReport}
             selectedSources={selectedSources}
             onSelectSources={setSelectedSources}
+          />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: RELATÓRIO DE ASSINANTES ===================== */}
+        <TabsContent value="subscribers" className="space-y-6 mt-0">
+          <SubscribersReportTab
+            subscriptions={subscriptionsList}
+            loading={loadingSubscriptions}
+            periodLabel={
+              periodPreset === 'latest'
+                ? activeDailyReport?.report_date || 'Base Atual'
+                : periodPreset === '7d'
+                  ? 'Últimos 7 dias'
+                  : periodPreset === '14d'
+                    ? 'Últimos 14 dias'
+                    : periodPreset === '30d'
+                      ? 'Últimos 30 dias'
+                      : 'Período Personalizado'
+            }
+            onRefresh={loadSubscriptionsData}
           />
         </TabsContent>
 

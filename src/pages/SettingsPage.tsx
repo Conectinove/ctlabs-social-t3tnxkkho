@@ -31,6 +31,8 @@ import {
   Wallet,
   Share2,
   Instagram,
+  Facebook,
+  Linkedin,
   TrendingUp,
 } from 'lucide-react'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
@@ -110,18 +112,30 @@ export default function SettingsPage() {
   >(null)
 
   const [igConnected, setIgConnected] = useState(false)
+  const [fbConnected, setFbConnected] = useState(false)
+  const [liConnected, setLiConnected] = useState(false)
 
-  const refreshInstagram = () => {
+  const refreshSocialConnectors = () => {
     listConnectors()
       .then((list) => {
-        const found = list.find((c) => c.toolkit === 'instagram')
-        setIgConnected(found?.status === 'connected')
+        const foundIg = list.find((c) => c.toolkit === 'instagram')
+        const foundFb = list.find((c) => c.toolkit === 'facebook')
+        const foundLi = list.find((c) => c.toolkit === 'linkedin')
+        setIgConnected(foundIg?.status === 'connected')
+        setFbConnected(foundFb?.status === 'connected')
+        setLiConnected(foundLi?.status === 'connected')
       })
-      .catch(() => setIgConnected(false))
+      .catch(() => {
+        setIgConnected(false)
+        setFbConnected(false)
+        setLiConnected(false)
+      })
   }
 
+  const refreshInstagram = refreshSocialConnectors
+
   useEffect(() => {
-    refreshInstagram()
+    refreshSocialConnectors()
   }, [])
 
   // Estado para transações
@@ -608,9 +622,15 @@ export default function SettingsPage() {
                   <span className="text-sm font-semibold text-foreground">
                     Redes Sociais Conectadas
                   </span>
-                  {igConnected && (
-                    <Badge className="bg-gradient-to-r from-pink-500 to-purple-500 text-[10px] text-white">
-                      Instagram ativo
+                  {(igConnected || fbConnected || liConnected) && (
+                    <Badge className="bg-gradient-to-r from-pink-500 via-blue-500 to-sky-600 text-[10px] text-white">
+                      {[
+                        igConnected ? 'Instagram' : null,
+                        fbConnected ? 'Facebook' : null,
+                        liConnected ? 'LinkedIn' : null,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
                     </Badge>
                   )}
                 </div>
@@ -1675,6 +1695,7 @@ export default function SettingsPage() {
           </DialogHeader>
 
           <div className="space-y-4 pt-2">
+            {/* Instagram */}
             <div className="rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-50/70 to-purple-50/40 p-4 dark:border-pink-900/40 dark:from-pink-950/20 dark:to-purple-950/20">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -1693,8 +1714,8 @@ export default function SettingsPage() {
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
                       {igConnected
-                        ? 'Sua conta está conectada e pronta para publicação direta ou compartilhamento com legenda.'
-                        : 'Conecte sua conta do Instagram para publicar e compartilhar mídias com facilidade.'}
+                        ? 'Sua conta está conectada e pronta para exibição de seguidores e métricas reais de alcance.'
+                        : 'Conecte sua conta do Instagram para sincronizar métricas de audiência e alcance.'}
                     </p>
                   </div>
                 </div>
@@ -1704,25 +1725,100 @@ export default function SettingsPage() {
                 <span className="text-xs font-semibold text-muted-foreground">
                   Status da conexão:
                 </span>
-                <div onClick={refreshInstagram}>
+                <div onClick={refreshSocialConnectors}>
                   <ConnectorButton toolkit="instagram" name="Instagram" className="text-xs" />
                 </div>
               </div>
             </div>
 
+            {/* Facebook */}
+            <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-indigo-50/40 p-4 dark:border-blue-900/40 dark:from-blue-950/20 dark:to-indigo-950/20">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-blue-600 text-white shadow-sm">
+                    <Facebook className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-black text-sm text-foreground">Facebook</p>
+                      {fbConnected && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Ativo
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {fbConnected
+                        ? 'Sua conta ou Página do Facebook está conectada para métricas reais e compartilhamento.'
+                        : 'Conecte seu perfil ou Página do Facebook para sincronizar dados no painel do criador.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-blue-200/60 pt-3 dark:border-blue-900/30">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Status da conexão:
+                </span>
+                <div onClick={refreshSocialConnectors}>
+                  <ConnectorButton toolkit="facebook" name="Facebook" className="text-xs" />
+                </div>
+              </div>
+            </div>
+
+            {/* LinkedIn */}
+            <div className="rounded-2xl border border-sky-200 bg-gradient-to-br from-sky-50/70 to-blue-50/40 p-4 dark:border-sky-900/40 dark:from-sky-950/20 dark:to-blue-950/20">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-[#0077b5] text-white shadow-sm">
+                    <Linkedin className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-black text-sm text-foreground">LinkedIn</p>
+                      {liConnected && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Ativo
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {liConnected
+                        ? 'Sua conta do LinkedIn está integrada para sincronizar sua rede profissional e publicações.'
+                        : 'Conecte sua conta do LinkedIn para expandir seu alcance com sua rede profissional.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-sky-200/60 pt-3 dark:border-sky-900/30">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Status da conexão:
+                </span>
+                <div onClick={refreshSocialConnectors}>
+                  <ConnectorButton toolkit="linkedin" name="LinkedIn" className="text-xs" />
+                </div>
+              </div>
+            </div>
+
             <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1.5">
-              <p className="font-bold text-foreground">Como funciona o conector de Instagram?</p>
+              <p className="font-bold text-foreground">
+                Como funcionam as redes sociais conectadas?
+              </p>
               <p>
                 • Cada usuário conecta a <strong>sua própria conta</strong> com segurança e
-                autorização direta do Instagram.
+                autorização direta via Skip Connectors (Individual do Usuário).
               </p>
               <p>
-                • Ao compartilhar um post no feed, você terá a opção rápida de publicar na sua conta
-                ou copiar a legenda e link formatados.
+                • O painel do criador exibe apenas métricas <strong>reais</strong> retornadas pelas
+                APIs das redes conectadas, com avisos transparentes caso a conta pessoal não forneça
+                dados avançados.
               </p>
               <p>
-                • Suporta contas profissionais (Creator/Business) e contas pessoais com fallback de
-                legenda pronta.
+                • Ao compartilhar um post no feed, você pode usar suas contas conectadas ou o fluxo
+                padrão de copiar link e legenda.
               </p>
             </div>
           </div>
