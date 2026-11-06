@@ -173,5 +173,20 @@ export const purchaseBundle = async (
     }
   }
 
+  // 4. Conversão simulada para afiliado (se o comprador foi indicado)
+  if (paidPriceCents > 0) {
+    try {
+      const { processAffiliateConversion } = await import('@/services/affiliates')
+      await processAffiliateConversion({
+        buyerId: currentUserId,
+        actionType: 'bundle_sale',
+        amountCents: paidPriceCents,
+        description: `Compra de pacote de posts (${bundle.title || 'Pacote'})`,
+      })
+    } catch {
+      /* ignore */
+    }
+  }
+
   return bp
 }

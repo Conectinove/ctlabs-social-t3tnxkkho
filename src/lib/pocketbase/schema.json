@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T00:30:11.042Z",
+  "generatedAt": "2026-11-06T00:42:46.943Z",
   "collections": [
     {
       "name": "users",
@@ -165,6 +165,32 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "affiliate_code",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "referred_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "is_ambassador",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ambassador_tier",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["bronze", "prata", "ouro"]
         }
       ],
       "indexes": [
@@ -2287,6 +2313,212 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_event_messages_event ON event_messages (event)"]
+    },
+    {
+      "name": "affiliate_referrals",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && affiliate = @request.auth.id",
+        "delete": "@request.auth.id != '' && affiliate = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "affiliate",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "referred_user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "ref_code",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_affiliate_referrals_pair ON affiliate_referrals (affiliate, referred_user)",
+        "CREATE INDEX idx_affiliate_referrals_affiliate ON affiliate_referrals (affiliate)",
+        "CREATE INDEX idx_affiliate_referrals_ref_code ON affiliate_referrals (ref_code)"
+      ]
+    },
+    {
+      "name": "affiliate_earnings",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != '' && affiliate = @request.auth.id",
+        "delete": "@request.auth.id != '' && affiliate = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "affiliate",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "buyer",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "action_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "subscription",
+            "post_sale",
+            "bundle_sale",
+            "tip",
+            "donation",
+            "event_ticket",
+            "outro"
+          ]
+        },
+        {
+          "name": "original_amount_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_rate",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "commission_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_affiliate_earnings_affiliate ON affiliate_earnings (affiliate)",
+        "CREATE INDEX idx_affiliate_earnings_created ON affiliate_earnings (created)"
+      ]
+    },
+    {
+      "name": "ambassador_applications",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "motivation",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "social_links",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pendente", "aprovado", "rejeitado"]
+        },
+        {
+          "name": "tier",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["bronze", "prata", "ouro"]
+        },
+        {
+          "name": "reviewed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_ambassador_app_user ON ambassador_applications (user)",
+        "CREATE INDEX idx_ambassador_app_status ON ambassador_applications (status)"
+      ]
     }
   ]
 }

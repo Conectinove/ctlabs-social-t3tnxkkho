@@ -31,6 +31,8 @@ import { getSupportersLeaderboard, SupporterLeaderboardItem } from '@/services/t
 import { calculateCreatorBadges } from '@/services/creatorBadges'
 import { CreatorBadgeStatus } from '@/types'
 import CreatorGoalsAndCouponsSection from '@/components/CreatorGoalsAndCouponsSection'
+import CreatorAudienceSection from '@/components/CreatorAudienceSection'
+import CreatorAffiliateSection from '@/components/CreatorAffiliateSection'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -867,6 +869,60 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
           </CardContent>
         </Card>
       </div>
+
+      {/* Detalhamento de Planos e Assinantes por Tier */}
+      {summary.tierStats && summary.tierStats.length > 0 && (
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-3">
+          <div className="flex items-center justify-between border-b border-border pb-3">
+            <div className="flex items-center gap-2">
+              <Layers className="h-5 w-5 text-[#4d0cff]" />
+              <div>
+                <h3 className="text-sm font-black text-foreground">
+                  Assinantes e Receita por Tier
+                </h3>
+                <p className="text-[11px] text-muted-foreground">
+                  Desdobramento de assinaturas ativas por nível de apoio configurado
+                </p>
+              </div>
+            </div>
+            <Badge
+              variant="outline"
+              className="text-xs font-bold text-[#4d0cff] border-[#4d0cff]/30"
+            >
+              Total: {formatBRL(summary.subscriptionsCents)}
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            {summary.tierStats.map((tier) => (
+              <div
+                key={tier.tierId}
+                className="rounded-2xl border border-border/80 bg-muted/20 p-4 space-y-2"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-foreground">{tier.tierName}</span>
+                  <Badge variant="secondary" className="text-[10px] font-bold">
+                    {tier.subscribersCount}{' '}
+                    {tier.subscribersCount === 1 ? 'assinante' : 'assinantes'}
+                  </Badge>
+                </div>
+                <div className="pt-1">
+                  <p className="text-lg font-black text-emerald-600">
+                    {formatBRL(tier.revenueCents)}
+                    <span className="text-[10px] text-muted-foreground font-normal">/mês</span>
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Seção 1: Métricas de Audiência */}
+      <CreatorAudienceSection creatorId={userId} />
+
+      {/* Seção 2: Programa de Afiliados do Criador */}
+      <CreatorAffiliateSection creatorId={userId} isOwnProfile={isOwnProfile} />
 
       {/* Métricas de Apoiadores Únicos */}
       <div className="flex items-center gap-4 rounded-2xl border border-border bg-card p-4">

@@ -100,6 +100,21 @@ export const purchasePost = async (
     /* falha não-bloqueante */
   }
 
+  // Conversão simulada para afiliado (se o comprador foi indicado)
+  if (priceCents > 0) {
+    try {
+      const { processAffiliateConversion } = await import('@/services/affiliates')
+      await processAffiliateConversion({
+        buyerId: currentUserId,
+        actionType: 'post_sale',
+        amountCents: priceCents,
+        description: 'Compra de post exclusivo pago',
+      })
+    } catch {
+      /* ignore */
+    }
+  }
+
   return created
 }
 

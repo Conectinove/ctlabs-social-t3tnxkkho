@@ -71,6 +71,11 @@ export const subscribe = async (
   const tierId = planDetails?.tierId
   const tierName = planDetails?.tierName || planName
 
+  // Próxima renovação simulada daqui a 30 dias
+  const nextRenewal = new Date()
+  nextRenewal.setDate(nextRenewal.getDate() + 30)
+  const renewalDateStr = nextRenewal.toISOString()
+
   if (existing) {
     await pb.collection('subscriptions').update<Subscription>(existing.id, {
       active: true,
@@ -80,6 +85,7 @@ export const subscribe = async (
       ...(creatorId ? { creator: creatorId } : {}),
       ...(tierId ? { tier_id: tierId } : {}),
       ...(tierName ? { tier_name: tierName } : {}),
+      renewal_date: renewalDateStr,
     })
   } else {
     await pb.collection('subscriptions').create<Subscription>({
@@ -91,6 +97,7 @@ export const subscribe = async (
       ...(creatorId ? { creator: creatorId } : {}),
       ...(tierId ? { tier_id: tierId } : {}),
       ...(tierName ? { tier_name: tierName } : {}),
+      renewal_date: renewalDateStr,
     })
   }
   const updated = await pb.collection('users').update(userId, { is_premium: true })
@@ -108,6 +115,19 @@ export const subscribe = async (
     } catch {
       /* ignore */
     }
+  }
+
+  // Conversão simulada para afiliado (se o assinante foi indicado)
+  try {
+    const { processAffiliateConversion } = await import('@/services/affiliates')
+    await processAffiliateConversion({
+      buyerId: userId,
+      actionType: 'subscription',
+      amountCents: price,
+      description: `Assinatura de plano ${planName}`,
+    })
+  } catch {
+    /* ignore */
   }
 
   return updated

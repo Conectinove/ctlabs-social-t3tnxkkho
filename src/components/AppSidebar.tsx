@@ -18,6 +18,7 @@ import {
   UsersRound,
   Users2,
   Calendar,
+  Award,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -38,6 +39,7 @@ const navigation = [
   { label: 'Grupos', icon: Users2, href: '/grupos' },
   { label: 'Eventos', icon: Calendar, href: '/eventos' },
   { label: 'Salvos', icon: Bookmark, href: '/salvos' },
+  { label: 'Embaixadores', icon: Award, href: '/embaixadores' },
   { label: 'Configurações', icon: Settings, href: '/configuracoes' },
   { label: 'Comunidade', icon: UsersRound, href: '/comunidades' },
   { label: 'Marketplace', icon: ShoppingBag, href: '/marketplace' },

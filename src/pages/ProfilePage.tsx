@@ -495,6 +495,18 @@ export default function ProfilePage() {
 
                   {/* Badges de conquistas compactos com tooltip */}
                   <CreatorBadgesCompact badges={creatorBadges} />
+
+                  {/* Badge de Embaixador Oficial */}
+                  {profile.is_ambassador && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 px-2.5 py-0.5 text-[11px] font-black text-white shadow-xs"
+                      title={`Embaixador Oficial Ctlabs (${profile.ambassador_tier ? profile.ambassador_tier.toUpperCase() : 'BRONZE'})`}
+                    >
+                      <Sparkles className="h-3 w-3 text-amber-300" />
+                      Embaixador{' '}
+                      {profile.ambassador_tier ? profile.ambassador_tier.toUpperCase() : ''}
+                    </span>
+                  )}
                 </div>
 
                 {/* LINHA: "username · N Seguidores" */}

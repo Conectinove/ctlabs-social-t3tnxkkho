@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState } from 'react'
-import { Loader2, LockKeyhole, Mail, UserRound } from 'lucide-react'
+import { Loader2, LockKeyhole, Mail, UserRound, Sparkles } from 'lucide-react'
+import { getPendingAffiliateCode, savePendingAffiliateCode } from '@/services/affiliates'
 import {
   Dialog,
   DialogContent,
@@ -27,12 +28,20 @@ export function AuthDialogProvider({ children }: { children: React.ReactNode }) 
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [username, setUsername] = useState('')
+  const [refCode, setRefCode] = useState(() => getPendingAffiliateCode() || '')
   const { login, register } = useAuth()
   const { toast } = useToast()
 
   const value = useMemo(
     () => ({
-      openAuth: (nextMode: 'login' | 'register' = 'login') => {
+      openAuth: (nextMode: 'login' | 'register' = 'login', initialRefCode?: string) => {
+        if (initialRefCode) {
+          setRefCode(initialRefCode.toUpperCase())
+          savePendingAffiliateCode(initialRefCode)
+        } else {
+          const stored = getPendingAffiliateCode()
+          if (stored) setRefCode(stored)
+        }
         setMode(nextMode)
         setOpen(true)
       },
@@ -44,8 +53,11 @@ export function AuthDialogProvider({ children }: { children: React.ReactNode }) 
     event.preventDefault()
     setLoading(true)
     try {
-      if (mode === 'login') await login(email, password)
-      else await register(email, password, name.trim(), username.trim())
+      if (mode === 'login') {
+        await login(email, password)
+      } else {
+        await register(email, password, name.trim(), username.trim(), refCode.trim())
+      }
       setOpen(false)
       toast({
         title: mode === 'login' ? 'Bem-vindo de volta!' : 'Sua conta foi criada!',
@@ -128,6 +140,32 @@ export function AuthDialogProvider({ children }: { children: React.ReactNode }) 
                 />
               </div>
             </div>
+            {mode === 'register' && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="auth-ref-code" className="text-xs text-zinc-600">
+                    Código de Afiliado / Indicação (opcional)
+                  </Label>
+                  {refCode && (
+                    <span className="flex items-center gap-1 text-[11px] font-bold text-violet-600">
+                      <Sparkles className="h-3 w-3" />
+                      Ativo
+                    </span>
+                  )}
+                </div>
+                <Input
+                  id="auth-ref-code"
+                  value={refCode}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase()
+                    setRefCode(val)
+                    savePendingAffiliateCode(val)
+                  }}
+                  placeholder="EX: CTLCRIADOR123"
+                  className="font-mono uppercase text-xs tracking-wider"
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="auth-password">Senha</Label>
               <div className="relative">

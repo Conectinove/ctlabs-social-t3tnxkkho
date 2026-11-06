@@ -1,0 +1,285 @@
+import React, { useState, useEffect } from 'react'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import {
+  Users,
+  TrendingUp,
+  Eye,
+  Activity,
+  BarChart3,
+  Info,
+  Sparkles,
+  HelpCircle,
+  FileText,
+  Image,
+  Video,
+  Mic,
+  PieChart,
+} from 'lucide-react'
+import {
+  getCreatorAudienceMetrics,
+  AudienceMetrics,
+  WeeklyFollowerGrowth,
+  PostTypeInteraction,
+} from '@/services/audienceMetrics'
+
+interface CreatorAudienceSectionProps {
+  creatorId: string
+}
+
+export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ creatorId }) => {
+  const [metrics, setMetrics] = useState<AudienceMetrics | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let isMounted = true
+    setLoading(true)
+    getCreatorAudienceMetrics(creatorId)
+      .then((data) => {
+        if (isMounted) setMetrics(data)
+      })
+      .catch((err) => console.error('Erro ao carregar métricas de audiência:', err))
+      .finally(() => {
+        if (isMounted) setLoading(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [creatorId])
+
+  if (loading) {
+    return (
+      <Card className="border-zinc-200">
+        <CardContent className="p-8 text-center text-xs text-zinc-400">
+          Carregando métricas de audiência...
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!metrics) return null
+
+  // Calcular o maior valor semanal para escala do gráfico de barras
+  const maxWeeklyFollowers = Math.max(
+    1,
+    ...metrics.weeklyGrowth.map((w) => Math.max(w.newFollowers, w.accumulatedFollowers)),
+  )
+
+  return (
+    <div className="space-y-6">
+      {/* Header com aviso de estimativa */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="text-lg font-black text-zinc-900 flex items-center gap-2">
+            <Users className="h-5 w-5 text-[#4d0cff]" />
+            Métricas de Audiência & Crescimento
+          </h3>
+          <p className="text-xs text-zinc-500">
+            Acompanhe a retenção, o alcance e a composição dos seguidores que interagem com o seu
+            conteúdo.
+          </p>
+        </div>
+        <Badge
+          variant="outline"
+          className="border-zinc-200 text-[11px] text-zinc-600 gap-1.5 self-start sm:self-auto"
+        >
+          <Info className="h-3 w-3 text-[#4d0cff]" />
+          Alcance Estimado com base em interações reais
+        </Badge>
+      </div>
+
+      {/* Cards Resumo de Audiência */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {/* Total de Seguidores */}
+        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between text-zinc-500">
+            <span className="text-xs font-semibold">Total de Seguidores</span>
+            <Users className="h-4 w-4 text-[#4d0cff]" />
+          </div>
+          <p className="mt-2 text-2xl font-black text-zinc-900">{metrics.totalFollowers}</p>
+          <div className="mt-1 flex items-center gap-1 text-[11px] text-emerald-600 font-bold">
+            <TrendingUp className="h-3 w-3" />
+            <span>+{metrics.newFollowersLastWeek} esta semana</span>
+          </div>
+        </div>
+
+        {/* Novos na Última Semana */}
+        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between text-zinc-500">
+            <span className="text-xs font-semibold">Novos Seguidores (7d)</span>
+            <Sparkles className="h-4 w-4 text-amber-500" />
+          </div>
+          <p className="mt-2 text-2xl font-black text-zinc-900">{metrics.newFollowersLastWeek}</p>
+          <p className="mt-1 text-[11px] text-zinc-400">
+            {metrics.followerGrowthRate >= 0
+              ? `+${metrics.followerGrowthRate}%`
+              : `${metrics.followerGrowthRate}%`}{' '}
+            vs semana anterior
+          </p>
+        </div>
+
+        {/* Taxa de Seguidores que Interagem */}
+        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between text-zinc-500">
+            <span className="text-xs font-semibold">Taxa de Interação</span>
+            <Activity className="h-4 w-4 text-emerald-500" />
+          </div>
+          <p className="mt-2 text-2xl font-black text-emerald-600">{metrics.interactionRate}%</p>
+          <p className="mt-1 text-[11px] text-zinc-400">
+            {metrics.activeEngagersCount} seguidores ativos recentes
+          </p>
+        </div>
+
+        {/* Alcance Estimado */}
+        <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-2xs">
+          <div className="flex items-center justify-between text-zinc-500">
+            <span className="text-xs font-semibold">Alcance Estimado</span>
+            <Eye className="h-4 w-4 text-violet-500" />
+          </div>
+          <p className="mt-2 text-2xl font-black text-zinc-900">
+            ~{metrics.estimatedReach.toLocaleString('pt-BR')}
+          </p>
+          <p className="mt-1 text-[11px] text-zinc-400">
+            ~{metrics.reachPerPostAvg} visualizações/post
+          </p>
+        </div>
+      </div>
+
+      {/* Gráfico 1: Crescimento de Seguidores ao Longo do Tempo (por semana) */}
+      <Card className="border-zinc-200 shadow-2xs">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                <BarChart3 className="h-4 w-4 text-[#4d0cff]" />
+                Crescimento de Seguidores por Semana
+              </CardTitle>
+              <CardDescription className="text-xs text-zinc-500 mt-0.5">
+                Evolução do número acumulado e novas adesões nas últimas 4 semanas.
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-3 text-[11px] text-zinc-500 font-medium">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-[#4d0cff]" />
+                Total Acumulado
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-emerald-400" />
+                Novos na Semana
+              </span>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-4 gap-3 pt-4 pb-2">
+            {metrics.weeklyGrowth.map((week, idx) => {
+              const accumHeight = Math.max(
+                12,
+                Math.round((week.accumulatedFollowers / maxWeeklyFollowers) * 120),
+              )
+              const newHeight = Math.max(
+                week.newFollowers > 0 ? 8 : 2,
+                Math.round((week.newFollowers / maxWeeklyFollowers) * 120),
+              )
+
+              return (
+                <div key={idx} className="flex flex-col items-center">
+                  <div className="flex h-[130px] w-full items-end justify-center gap-1.5 px-2">
+                    {/* Barra de novos seguidores na semana */}
+                    <div
+                      style={{ height: `${newHeight}px` }}
+                      className="w-4 rounded-t bg-emerald-400 transition-all hover:bg-emerald-500"
+                      title={`Novos: +${week.newFollowers}`}
+                    />
+                    {/* Barra de total acumulado */}
+                    <div
+                      style={{ height: `${accumHeight}px` }}
+                      className="w-4 rounded-t bg-[#4d0cff] transition-all hover:bg-[#3d00dc]"
+                      title={`Acumulado: ${week.accumulatedFollowers}`}
+                    />
+                  </div>
+                  <div className="mt-2 text-center">
+                    <p className="text-[11px] font-bold text-zinc-800">
+                      {week.accumulatedFollowers}
+                    </p>
+                    <p className="text-[10px] text-zinc-400 truncate max-w-[80px]">
+                      {week.weekLabel}
+                    </p>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Gráfico 2: Distribuição de Interações por Tipo de Post */}
+      <Card className="border-zinc-200 shadow-2xs">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-sm font-black text-zinc-900 flex items-center gap-2">
+                <PieChart className="h-4 w-4 text-[#4d0cff]" />
+                Distribuição de Interações por Tipo de Post
+              </CardTitle>
+              <CardDescription className="text-xs text-zinc-500 mt-0.5">
+                Quais formatos geram mais curtidas, comentários e compartilhamentos para o seu
+                perfil.
+              </CardDescription>
+            </div>
+            <span className="text-xs font-bold text-zinc-400">
+              {metrics.totalAudienceInteractions} interações totais
+            </span>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-3">
+            {metrics.postTypeDistribution.map((item) => (
+              <div key={item.type} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    <span className="font-bold text-zinc-800">{item.label}</span>
+                    <span className="text-[11px] text-zinc-400">
+                      ({item.count} {item.count === 1 ? 'publicação' : 'publicações'})
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] text-zinc-500 font-medium">
+                      {item.interactions} interações (~{item.avgInteractions}/post)
+                    </span>
+                    <span className="w-10 text-right font-mono font-bold text-zinc-900">
+                      {item.percentage}%
+                    </span>
+                  </div>
+                </div>
+
+                {/* Barra de progresso visual */}
+                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+                  <div
+                    style={{
+                      width: `${item.percentage}%`,
+                      backgroundColor: item.color,
+                    }}
+                    className="h-full rounded-full transition-all duration-500"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-[11px] text-zinc-400 pt-1 border-t border-zinc-100">
+            * As interações incluem curtidas, comentários, compartilhamentos, reposts e votos em
+            enquetes.
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+export default CreatorAudienceSection

@@ -56,6 +56,19 @@ export const sendTip = async ({
     /* falha não-bloqueante */
   }
 
+  // Se o remetente da gorjeta/doação foi indicado por um afiliado, processar comissão simulada
+  try {
+    const { processAffiliateConversion } = await import('@/services/affiliates')
+    await processAffiliateConversion({
+      buyerId: currentUserId,
+      actionType: isDonation ? 'donation' : 'tip',
+      amountCents: Math.max(1, Math.round(amountCents)),
+      description: isDonation ? 'Doação avulsa para criador' : 'Gorjeta enviada em post',
+    })
+  } catch {
+    /* falha não-bloqueante */
+  }
+
   return created
 }
 

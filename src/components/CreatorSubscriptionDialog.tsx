@@ -96,6 +96,40 @@ export default function CreatorSubscriptionDialog({
     parsedTiers.length > 0 ? (parsedTiers[1] ? parsedTiers[1].id : parsedTiers[0].id) : '',
   )
 
+  // Assinatura ativa do usuário com este criador (para upgrade/downgrade e renovação)
+  const [currentSubscription, setCurrentSubscription] = useState<Subscription | null>(null)
+  const [loadingSubscription, setLoadingSubscription] = useState(false)
+
+  React.useEffect(() => {
+    if (!open || !user || !creator) return
+    let active = true
+    setLoadingSubscription(true)
+    pb.collection('subscriptions')
+      .getList<Subscription>(1, 1, {
+        filter: `user='${user.id}' && active=true && (creator='${creator.id}' || plan ~ '${creator.username}')`,
+      })
+      .then((res) => {
+        if (active && res.items.length > 0) {
+          const sub = res.items[0]
+          setCurrentSubscription(sub)
+          if (sub.tier_id) {
+            setSelectedTierId(sub.tier_id)
+          }
+        } else if (active) {
+          setCurrentSubscription(null)
+        }
+      })
+      .catch(() => {
+        if (active) setCurrentSubscription(null)
+      })
+      .finally(() => {
+        if (active) setLoadingSubscription(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [open, user, creator])
+
   if (!creator) return null
 
   const selectedTier = parsedTiers.find((t) => t.id === selectedTierId) || parsedTiers[0]
@@ -376,18 +410,53 @@ export default function CreatorSubscriptionDialog({
                 )}
               </div>
 
+              {/* Notificação de Assinatura Ativa e Renovação */}
+              {isSubscribed && currentSubscription && (
+                <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-emerald-900 flex items-center gap-1.5">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      Seu plano atual: {currentSubscription.tier_name || currentSubscription.plan}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="border-emerald-300 bg-emerald-100 text-emerald-800 text-[10px]"
+                    >
+                      Ativo
+                    </Badge>
+                  </div>
+                  <p className="text-[11px] text-emerald-700">
+                    Valor pago: {formatBRL(currentSubscription.price_cents || 1990)}/mês • Renovação
+                    simulada:{' '}
+                    <span className="font-bold">
+                      {currentSubscription.renewal_date
+                        ? new Date(currentSubscription.renewal_date).toLocaleDateString('pt-BR')
+                        : 'em 30 dias'}
+                    </span>
+                  </p>
+                </div>
+              )}
+
               {/* Seleção de Tiers se existirem */}
               {parsedTiers.length > 0 ? (
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between">
                     <p className="text-[11px] font-black uppercase tracking-wider text-zinc-900 flex items-center gap-1.5">
                       <Layers className="h-3.5 w-3.5 text-[#4d0cff]" />
-                      Escolha seu nível de apoio:
+                      {isSubscribed
+                        ? 'Alterar nível (Upgrade / Downgrade):'
+                        : 'Escolha seu nível de apoio:'}
                     </p>
                   </div>
                   <div className="grid grid-cols-1 gap-2">
                     {parsedTiers.map((tier) => {
                       const isSelected = (selectedTier?.id || parsedTiers[0].id) === tier.id
+                      const isCurrentTier = currentSubscription?.tier_id === tier.id
+                      const currentPrice = currentSubscription?.price_cents || 0
+                      const priceDiff = tier.price_cents - currentPrice
+                      const isUpgrade = isSubscribed && !isCurrentTier && priceDiff > 0
+                      const isDowngrade = isSubscribed && !isCurrentTier && priceDiff < 0
+
                       return (
                         <div
                           key={tier.id}
@@ -405,6 +474,21 @@ export default function CreatorSubscriptionDialog({
                                 style={{ backgroundColor: tier.color || '#4d0cff' }}
                               />
                               <span className="font-bold text-xs text-zinc-900">{tier.name}</span>
+                              {isCurrentTier && (
+                                <span className="rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5">
+                                  Atual
+                                </span>
+                              )}
+                              {isUpgrade && (
+                                <span className="rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5">
+                                  Upgrade (+{formatBRL(priceDiff)})
+                                </span>
+                              )}
+                              {isDowngrade && (
+                                <span className="rounded-full bg-zinc-100 text-zinc-700 text-[10px] font-bold px-2 py-0.5">
+                                  Downgrade
+                                </span>
+                              )}
                             </div>
                             <span className="font-black text-xs text-[#4d0cff]">
                               {formatBRL(tier.price_cents)}
@@ -554,16 +638,39 @@ export default function CreatorSubscriptionDialog({
               {/* Ações e Rodapé */}
               <div className="pt-2 space-y-2">
                 {isSubscribed ? (
-                  <Button
-                    type="button"
-                    onClick={handleCancelSubscription}
-                    disabled={submitting}
-                    variant="outline"
-                    className="w-full h-12 rounded-full border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-100"
-                  >
-                    {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                    Cancelar assinatura
-                  </Button>
+                  <div className="space-y-2">
+                    {/* Botão para mudar de tier se selecionou outro diferente */}
+                    {parsedTiers.length > 0 &&
+                      selectedTier?.id !== currentSubscription?.tier_id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsGift(false)
+                            handleStartCheckout()
+                          }}
+                          className="w-full h-12 rounded-full bg-[#4d0cff] hover:bg-[#3d00dc] text-white font-black text-sm shadow-md transition flex items-center justify-center gap-2"
+                        >
+                          <Layers className="h-4 w-4" />
+                          <span>
+                            {(selectedTier?.price_cents || 0) >
+                            (currentSubscription?.price_cents || 0)
+                              ? `Fazer Upgrade para ${selectedTier?.name}`
+                              : `Alterar para ${selectedTier?.name}`}
+                          </span>
+                        </button>
+                      )}
+
+                    <Button
+                      type="button"
+                      onClick={handleCancelSubscription}
+                      disabled={submitting}
+                      variant="outline"
+                      className="w-full h-11 rounded-full border-zinc-300 font-bold text-zinc-700 hover:bg-zinc-100"
+                    >
+                      {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                      Cancelar assinatura
+                    </Button>
+                  </div>
                 ) : (
                   <div className="space-y-2">
                     <button

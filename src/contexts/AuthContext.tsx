@@ -7,7 +7,13 @@ interface AuthContextType {
   token: string | null
   isLoading: boolean
   login: (email: string, pass: string) => Promise<void>
-  register: (email: string, pass: string, name: string, username: string) => Promise<void>
+  register: (
+    email: string,
+    pass: string,
+    name: string,
+    username: string,
+    refCode?: string,
+  ) => Promise<void>
   logout: () => void
   refreshUser: () => Promise<void>
 }
@@ -55,8 +61,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     syncAuth()
   }
 
-  const register = async (email: string, pass: string, name: string, username: string) => {
-    await pb.collection('users').create({
+  const register = async (
+    email: string,
+    pass: string,
+    name: string,
+    username: string,
+    refCode?: string,
+  ) => {
+    const created = await pb.collection('users').create<User>({
       email,
       password: pass,
       passwordConfirm: pass,
@@ -64,6 +76,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       username: username.toLowerCase().replace(/[^a-z0-9_]/g, ''),
     })
     await login(email, pass)
+
+    // Se houver indicação de afiliado, registrar
+    if (created?.id) {
+      try {
+        const { recordAffiliateReferral } = await import('@/services/affiliates')
+        await recordAffiliateReferral(created.id, refCode)
+      } catch (err) {
+        console.warn('Não foi possível gravar indicação de afiliado:', err)
+      }
+    }
   }
 
   const logout = () => {

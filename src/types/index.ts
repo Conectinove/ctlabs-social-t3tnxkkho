@@ -29,6 +29,10 @@ export interface User {
   /** Saldo simulado do usuário na Carteira Ctlabs Cash em centavos */
   ctlabs_cash?: number
   monthly_revenue_goal_cents?: number
+  affiliate_code?: string
+  referred_by?: string
+  is_ambassador?: boolean
+  ambassador_tier?: 'bronze' | 'prata' | 'ouro'
   created?: string
   updated?: string
   expand?: {
@@ -619,4 +623,71 @@ export interface CreatorBadgeRecord {
   unlocked_at?: string
   created: string
   updated: string
+}
+
+export interface AffiliateReferral {
+  id: string
+  affiliate: string
+  referred_user: string
+  ref_code: string
+  created: string
+  updated?: string
+  expand?: {
+    affiliate?: User
+    referred_user?: User
+  }
+}
+
+export type AffiliateActionType =
+  | 'subscription'
+  | 'post_sale'
+  | 'bundle_sale'
+  | 'tip'
+  | 'donation'
+  | 'event_ticket'
+  | 'outro'
+
+export interface AffiliateEarning {
+  id: string
+  affiliate: string
+  buyer?: string
+  action_type: AffiliateActionType
+  original_amount_cents: number
+  commission_rate: number
+  commission_cents: number
+  description?: string
+  created: string
+  updated?: string
+  expand?: {
+    affiliate?: User
+    buyer?: User
+  }
+}
+
+export type AmbassadorStatus = 'pendente' | 'aprovado' | 'rejeitado'
+export type AmbassadorTier = 'bronze' | 'prata' | 'ouro'
+
+export interface AmbassadorApplication {
+  id: string
+  user: string
+  motivation: string
+  social_links?: string
+  status: AmbassadorStatus
+  tier?: AmbassadorTier
+  reviewed_at?: string
+  created: string
+  updated?: string
+  expand?: {
+    user?: User
+  }
+}
+
+export interface AmbassadorLevelInfo {
+  tier: AmbassadorTier
+  label: string
+  minReferrals: number
+  commissionRate: number
+  color: string
+  icon: string
+  rewards: string[]
 }

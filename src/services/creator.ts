@@ -68,6 +68,12 @@ export interface CreatorRevenueSummary {
   activeSubscribersCount: number
   subscribersCount: number
   postStats: CreatorPostStats
+  tierStats?: {
+    tierId: string
+    tierName: string
+    subscribersCount: number
+    revenueCents: number
+  }[]
   transactions: {
     id: string
     type: 'tip' | 'donation' | 'post_sale' | 'bundle_sale' | 'event_ticket' | 'subscription'
@@ -394,6 +400,12 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     console.warn('Erro ao carregar seguidores premium:', err)
   }
 
+  // Mapa de métricas por tier
+  const tierStatsMap: Record<
+    string,
+    { tierId: string; tierName: string; subscribersCount: number; revenueCents: number }
+  > = {}
+
   // Adicionar contagem da tabela de subscriptions se houver assinantes diretos
   try {
     const activeSubs = await pb.collection('subscriptions').getFullList({
@@ -417,6 +429,20 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
         created: s.created || new Date().toISOString(),
         paymentMethod: (s as any).payment_method || 'pix',
       })
+
+      // Agrupar por tier
+      const tKey = s.tier_id || s.tier_name || 'padrão'
+      const tName = s.tier_name || 'Plano Padrão'
+      if (!tierStatsMap[tKey]) {
+        tierStatsMap[tKey] = {
+          tierId: tKey,
+          tierName: tName,
+          subscribersCount: 0,
+          revenueCents: 0,
+        }
+      }
+      tierStatsMap[tKey].subscribersCount += 1
+      tierStatsMap[tKey].revenueCents += amt
     }
   } catch {
     // fallback
@@ -494,6 +520,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     activeSubscribers: subscribersCount,
     activeSubscribersCount: subscribersCount,
     subscribersCount,
+    tierStats: Object.values(tierStatsMap),
     postStats: {
       totalPosts,
       totalViews,
