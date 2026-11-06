@@ -1,14 +1,37 @@
-import { Facebook, Instagram, Linkedin, Link2 } from 'lucide-react'
+import {
+  Facebook,
+  Instagram,
+  Linkedin,
+  Link2,
+  MessageCircle,
+  Twitter,
+  Send,
+  Video,
+} from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { sharePost } from '@/services/posts'
 
+export type ShareTargetId =
+  | 'whatsapp'
+  | 'twitter'
+  | 'telegram'
+  | 'tiktok'
+  | 'instagram'
+  | 'facebook'
+  | 'linkedin'
+  | 'copy'
+
 export interface ShareTarget {
-  id: 'instagram' | 'facebook' | 'linkedin' | 'copy'
+  id: ShareTargetId
   label: string
   icon: typeof Facebook
 }
 
 export const SHARE_TARGETS: ShareTarget[] = [
+  { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+  { id: 'twitter', label: 'X (Twitter)', icon: Twitter },
+  { id: 'telegram', label: 'Telegram', icon: Send },
+  { id: 'tiktok', label: 'TikTok', icon: Video },
   { id: 'instagram', label: 'Instagram', icon: Instagram },
   { id: 'facebook', label: 'Facebook', icon: Facebook },
   { id: 'linkedin', label: 'LinkedIn', icon: Linkedin },
@@ -16,6 +39,52 @@ export const SHARE_TARGETS: ShareTarget[] = [
 ]
 
 export const postUrl = (postId: string) => `${window.location.origin}/post/${postId}`
+
+export const shareToWhatsApp = (url: string, text: string) => {
+  const message = text ? `${text}\n\n${url}` : url
+  window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
+}
+
+export const shareToTwitter = (url: string, text: string) => {
+  window.open(
+    `https://twitter.com/intent/tweet?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text || 'Confira esta publicação no Ctlabs Social')}`,
+    '_blank',
+    'noopener,noreferrer,width=600,height=480',
+  )
+}
+
+export const shareToTelegram = (url: string, text: string) => {
+  window.open(
+    `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text || '')}`,
+    '_blank',
+    'noopener,noreferrer,width=600,height=520',
+  )
+}
+
+export const copyToClipboard = async (text: string) => {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    await navigator.clipboard.writeText(text)
+  } else {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    document.body.removeChild(ta)
+  }
+}
+
+/**
+ * TikTok não tem web share URL aberta: copia o link com aviso amigável
+ */
+export const shareToTikTok = async (url: string) => {
+  try {
+    await copyToClipboard(url)
+    return 'Link copiado com sucesso! Cole na legenda ou biografia do TikTok.'
+  } catch {
+    return 'Copie o link: ' + url
+  }
+}
 
 export const shareToFacebook = (url: string, text: string) => {
   window.open(
@@ -39,16 +108,7 @@ export const shareToLinkedIn = (url: string) => {
  */
 export const shareToInstagram = async (url: string) => {
   try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(url)
-    } else {
-      const ta = document.createElement('textarea')
-      ta.value = url
-      document.body.appendChild(ta)
-      ta.select()
-      document.execCommand('copy')
-      document.body.removeChild(ta)
-    }
+    await copyToClipboard(url)
     return 'Link copiado com sucesso! Cole na legenda ou story do Instagram.'
   } catch {
     return 'Copie o link: ' + url
@@ -69,7 +129,16 @@ export const useSocialShare = () => {
   const share = async (target: ShareTarget['id'], postId: string, text: string) => {
     const url = postUrl(postId)
     try {
-      if (target === 'facebook') {
+      if (target === 'whatsapp') {
+        shareToWhatsApp(url, text)
+      } else if (target === 'twitter') {
+        shareToTwitter(url, text)
+      } else if (target === 'telegram') {
+        shareToTelegram(url, text)
+      } else if (target === 'tiktok') {
+        const message = await shareToTikTok(url)
+        toast({ title: message })
+      } else if (target === 'facebook') {
         shareToFacebook(url, text)
       } else if (target === 'linkedin') {
         shareToLinkedIn(url)
@@ -77,16 +146,7 @@ export const useSocialShare = () => {
         const message = await shareToInstagram(url)
         toast({ title: message })
       } else {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(url)
-        } else {
-          const ta = document.createElement('textarea')
-          ta.value = url
-          document.body.appendChild(ta)
-          ta.select()
-          document.execCommand('copy')
-          document.body.removeChild(ta)
-        }
+        await copyToClipboard(url)
         toast({
           title: 'Link copiado!',
           description: 'Pronto para colar em qualquer aplicativo.',

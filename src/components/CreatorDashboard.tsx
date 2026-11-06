@@ -119,8 +119,8 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
           </div>
         </div>
 
-        {/* 5 Cards de Desdobramento por Fonte com aviso de simulação */}
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+        {/* Cards de Desdobramento por Fonte com aviso de simulação */}
+        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {/* Assinaturas */}
           <div className="rounded-2xl bg-white/10 backdrop-blur-xs p-3 border border-white/15">
             <div className="flex items-center justify-between text-violet-200 text-xs">
@@ -173,7 +173,21 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
               {formatBRL(summary.tipsCents || 0)}
             </p>
             <p className="text-[10px] text-violet-200/80 mt-0.5">
-              {summary.tipsCount || 0} recebidas
+              {summary.tipsCount || 0} em posts
+            </p>
+          </div>
+
+          {/* Doações Avulsas */}
+          <div className="rounded-2xl bg-white/10 backdrop-blur-xs p-3 border border-white/15">
+            <div className="flex items-center justify-between text-violet-200 text-xs">
+              <span className="font-bold">Doações</span>
+              <HeartHandshake className="h-3.5 w-3.5 text-rose-300" />
+            </div>
+            <p className="text-base font-black text-white mt-1">
+              {formatBRL(summary.donationsCents || 0)}
+            </p>
+            <p className="text-[10px] text-violet-200/80 mt-0.5">
+              {summary.donationsCount || 0} no perfil
             </p>
           </div>
 
@@ -772,8 +786,8 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
       </div>
 
       {/* Seção 2: Desmembramento de Receita & Assinantes */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {/* Gorjetas */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {/* Gorjetas */}{' '}
         <Card className="rounded-2xl border-border bg-card shadow-xs">
           <CardHeader className="p-4 pb-2">
             <CardTitle className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
@@ -783,10 +797,26 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
           </CardHeader>
           <CardContent className="p-4 pt-0">
             <div className="text-xl font-black text-foreground">{formatBRL(summary.tipsCents)}</div>
-            <p className="mt-1 text-[11px] text-muted-foreground">Doações diretas</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Em posts ({summary.tipsCount})</p>
           </CardContent>
         </Card>
-
+        {/* Doações Avulsas */}
+        <Card className="rounded-2xl border-border bg-card shadow-xs">
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+              <span>Doações</span>
+              <HeartHandshake className="h-4 w-4 text-rose-500" />
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
+            <div className="text-xl font-black text-foreground">
+              {formatBRL(summary.donationsCents || 0)}
+            </div>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              No perfil ({summary.donationsCount || 0})
+            </p>
+          </CardContent>
+        </Card>
         {/* Vendas de Posts */}
         <Card className="rounded-2xl border-border bg-card shadow-xs">
           <CardHeader className="p-4 pb-2">
@@ -802,7 +832,6 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
             <p className="mt-1 text-[11px] text-muted-foreground">Desbloqueios unitários</p>
           </CardContent>
         </Card>
-
         {/* Vendas de Pacotes */}
         <Card className="rounded-2xl border-border bg-card shadow-xs">
           <CardHeader className="p-4 pb-2">
@@ -818,7 +847,6 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
             <p className="mt-1 text-[11px] text-muted-foreground">Combos vendidos</p>
           </CardContent>
         </Card>
-
         {/* Assinantes Premium */}
         <Card className="rounded-2xl border-border bg-card shadow-xs">
           <CardHeader className="p-4 pb-2">

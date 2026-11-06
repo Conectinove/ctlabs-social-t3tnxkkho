@@ -65,6 +65,7 @@ import CreatorSubscriptionDialog from '@/components/CreatorSubscriptionDialog'
 import EditSubscriptionSettingsDialog from '@/components/EditSubscriptionSettingsDialog'
 import ProfileMediaGrid from '@/components/ProfileMediaGrid'
 import ReportDialog from '@/components/ReportDialog'
+import { CreatorDonationDialog } from '@/components/CreatorDonationDialog'
 import { CreatorBadgesCard, CreatorBadgesCompact } from '@/components/CreatorBadges'
 import { calculateCreatorBadges } from '@/services/creatorBadges'
 import { CreatorBadgeStatus } from '@/types'
@@ -94,6 +95,7 @@ export default function ProfilePage() {
   const [isSubscribedToCreator, setIsSubscribedToCreator] = useState(false)
   const [subscribersCount, setSubscribersCount] = useState(0)
   const [subscribeModalOpen, setSubscribeModalOpen] = useState(false)
+  const [donationModalOpen, setDonationModalOpen] = useState(false)
   const [editSubscriptionOpen, setEditSubscriptionOpen] = useState(false)
 
   // Comunidade/grupo do criador
@@ -362,6 +364,23 @@ export default function ProfilePage() {
                           <span>Inscrever-se</span>
                         </button>
                       )}
+
+                      {/* Botão de Doação Avulsa */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) {
+                            openAuth('login')
+                            return
+                          }
+                          setDonationModalOpen(true)
+                        }}
+                        className="h-9 px-3.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 font-bold text-xs border border-rose-200 dark:border-rose-900/50 transition flex items-center gap-1.5 shadow-2xs"
+                        title="Fazer uma doação avulsa para este criador"
+                      >
+                        <HeartHandshake className="h-4 w-4 text-rose-500" />
+                        <span>Doar</span>
+                      </button>
 
                       {/* Botão de Mensagem */}
                       <button
@@ -673,6 +692,18 @@ export default function ProfilePage() {
           loadProfileData()
         }}
       />
+
+      {/* DIÁLOGO DE DOAÇÃO AVULSA AO CRIADOR (Fluxo de 3 passos com simulação explícita) */}
+      {profile && (
+        <CreatorDonationDialog
+          creator={profile}
+          open={donationModalOpen}
+          onOpenChange={setDonationModalOpen}
+          onDonated={() => {
+            loadProfileData()
+          }}
+        />
+      )}
 
       {/* MODAL DE CONFIGURAÇÃO DE ASSINATURA DO CRIADOR */}
       {own && (

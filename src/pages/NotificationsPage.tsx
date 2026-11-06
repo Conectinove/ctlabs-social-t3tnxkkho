@@ -143,7 +143,9 @@ export default function NotificationsPage() {
       case 'communities':
         return items.filter((i) => ['community_post', 'community_member_joined'].includes(i.type))
       case 'revenue':
-        return items.filter((i) => ['tip', 'purchase', 'subscription'].includes(i.type))
+        return items.filter((i) =>
+          ['tip', 'donation', 'purchase', 'bundle_purchase', 'subscription'].includes(i.type),
+        )
       case 'followers':
         return items.filter((i) => i.type === 'follow')
       default:
@@ -167,6 +169,10 @@ export default function NotificationsPage() {
         return item.amount_cents
           ? `enviou uma gorjeta de ${formatBRL(item.amount_cents)}`
           : 'enviou uma gorjeta para você'
+      case 'donation':
+        return item.amount_cents
+          ? `fez uma doação de ${formatBRL(item.amount_cents)} diretamente para seu perfil`
+          : 'fez uma doação avulsa para seu perfil'
       case 'purchase':
         return item.amount_cents
           ? `comprou seu post pago por ${formatBRL(item.amount_cents)}`
@@ -204,6 +210,8 @@ export default function NotificationsPage() {
         return <BarChart3 className="h-4 w-4 text-sky-500" />
       case 'tip':
         return <HandCoins className="h-4 w-4 text-amber-500" />
+      case 'donation':
+        return <Coins className="h-4 w-4 text-rose-500" />
       case 'purchase':
         return <ShoppingBag className="h-4 w-4 text-violet-600" />
       case 'bundle_purchase':

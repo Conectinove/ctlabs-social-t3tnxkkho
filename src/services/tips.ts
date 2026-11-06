@@ -6,25 +6,38 @@ export interface SendTipData {
   postId?: string
   amountCents: number
   paymentMethod?: string
+  isDonation?: boolean
+  message?: string
 }
 
 /** Valores pré-definidos de gorjeta (ilustrativos — sem cobrança real). */
 export const TIP_PRESETS_CENTS = [500, 1000, 2500]
 
-/** Registra uma gorjeta simulada (nenhuma cobrança real é processada). */
+/** Valores pré-definidos de doação avulsa para o perfil do criador (R$ 5, 10, 25, 50). */
+export const DONATION_PRESETS_CENTS = [500, 1000, 2500, 5000]
+
+/** Registra uma gorjeta ou doação simulada (nenhuma cobrança real é processada). */
 export const sendTip = async ({
   creatorId,
   postId,
   amountCents,
   paymentMethod = 'pix',
+  isDonation = false,
+  message,
 }: SendTipData) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
-  if (currentUserId === creatorId) throw new Error('Você não pode gorjetar seu próprio post')
+  if (currentUserId === creatorId) {
+    throw new Error(
+      isDonation ? 'Você não pode doar para si mesmo' : 'Você não pode gorjetar seu próprio post',
+    )
+  }
   const created = await pb.collection('tips').create<Tip>({
     sender: currentUserId,
     creator: creatorId,
     payment_method: paymentMethod,
+    is_donation: isDonation,
+    ...(message ? { message: message.trim() } : {}),
     ...(postId ? { post: postId } : {}),
     amount_cents: Math.max(1, Math.round(amountCents)),
   })
@@ -34,7 +47,7 @@ export const sendTip = async ({
     await pb.collection('notifications').create({
       user: creatorId,
       actor: currentUserId,
-      type: 'tip',
+      type: isDonation ? 'donation' : 'tip',
       post: postId || undefined,
       amount_cents: Math.max(1, Math.round(amountCents)),
       read: false,
@@ -44,6 +57,22 @@ export const sendTip = async ({
   }
 
   return created
+}
+
+/** Registra uma doação avulsa para o criador (no perfil). */
+export const sendDonation = async ({
+  creatorId,
+  amountCents,
+  paymentMethod = 'pix',
+  message,
+}: Omit<SendTipData, 'isDonation' | 'postId'> & { message?: string }) => {
+  return sendTip({
+    creatorId,
+    amountCents,
+    paymentMethod,
+    isDonation: true,
+    message,
+  })
 }
 
 /** Últimas gorjetas RECEBIDAS por um criador (visível para o próprio criador). */

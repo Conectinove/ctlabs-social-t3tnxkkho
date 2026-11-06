@@ -9,8 +9,13 @@ export interface CreatorPostMetricItem {
   likes: number
   comments: number
   shares: number
+  reposts: number
+  bookmarks: number
+  pollVotes: number
   views: number
-  engagement: number
+  totalInteractions: number
+  engagementRatePercent: number // (totalInteractions / Math.max(1, followersCount)) * 100
+  vsAveragePercent: number // comparação com o engajamento médio do criador
   isPaid?: boolean
   priceCents?: number
 }
@@ -30,6 +35,13 @@ export interface CreatorPostStats {
   totalLikes: number
   totalComments: number
   totalShares: number
+  totalReposts: number
+  totalBookmarks: number
+  totalPollVotes: number
+  totalInteractions: number
+  averageEngagementRate: number
+  followersCount: number
+  postsList: CreatorPostMetricItem[]
   topPost: CreatorPostMetricItem | null
   topThreePosts: CreatorPostMetricItem[]
   dailyActivity: CreatorDailyActivity[]
@@ -38,6 +50,8 @@ export interface CreatorPostStats {
 export interface CreatorRevenueSummary {
   tipsCents: number
   tipsCount: number
+  donationsCents: number
+  donationsCount: number
   postSalesCents: number
   paidPostsCents: number
   paidPostsSoldCount: number
@@ -56,7 +70,7 @@ export interface CreatorRevenueSummary {
   postStats: CreatorPostStats
   transactions: {
     id: string
-    type: 'tip' | 'post_sale' | 'bundle_sale' | 'event_ticket' | 'subscription'
+    type: 'tip' | 'donation' | 'post_sale' | 'bundle_sale' | 'event_ticket' | 'subscription'
     description: string
     buyerName: string
     amountCents: number
@@ -75,6 +89,8 @@ export interface CreatorRevenueSummary {
 export async function getCreatorRevenueSummary(creatorId: string): Promise<CreatorRevenueSummary> {
   let tipsCents = 0
   let tipsCount = 0
+  let donationsCents = 0
+  let donationsCount = 0
   let postSalesCents = 0
   let paidPostsSoldCount = 0
   let bundleSalesCents = 0
@@ -86,12 +102,16 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   const subscriberIdsSet = new Set<string>()
   const transactions: CreatorRevenueSummary['transactions'] = []
 
-  // 0. Métricas dos próprios posts (posts, likes, comentários, shares, views)
+  // 0. Métricas dos próprios posts (posts, likes, comentários, shares, reposts, bookmarks, poll_votes, views)
   let totalPosts = 0
   let totalLikes = 0
   let totalComments = 0
   let totalShares = 0
+  let totalReposts = 0
+  let totalBookmarks = 0
+  let totalPollVotes = 0
   let totalViews = 0
+  let followersCount = 0
   const postMetricsList: CreatorPostMetricItem[] = []
 
   // Mapa para os últimos 7 dias de atividade
@@ -113,23 +133,81 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   }
 
   try {
+    // Buscar contagem de seguidores do criador para taxa de engajamento
+    const followersRes = await pb
+      .collection('follows')
+      .getList(1, 1, {
+        filter: `following='${creatorId}'`,
+      })
+      .catch(() => ({ totalItems: 0 }))
+    followersCount = followersRes.totalItems || 0
+
+    // Buscar posts do criador
     const myAllPosts = await pb.collection('posts').getFullList({
       filter: `author='${creatorId}'`,
       fields:
-        'id,title,content,image,likes_count,comments_count,shares_count,price_cents,is_paid,created',
+        'id,title,content,image,likes_count,comments_count,shares_count,reposts_count,poll_options,price_cents,is_paid,created',
       sort: '-created',
     })
     totalPosts = myAllPosts.length
+
+    // Buscar salvamentos (saved_posts) dos posts do autor
+    const postIds = myAllPosts.map((p) => p.id)
+    const bookmarksMap: Record<string, number> = {}
+    const pollVotesMap: Record<string, number> = {}
+
+    if (postIds.length > 0) {
+      // Chunking para filtros de IDs
+      try {
+        const savedRecords = await pb.collection('saved_posts').getFullList({
+          fields: 'id,post',
+        })
+        for (const sp of savedRecords) {
+          if (sp.post && postIds.includes(sp.post)) {
+            bookmarksMap[sp.post] = (bookmarksMap[sp.post] || 0) + 1
+          }
+        }
+      } catch {
+        // Tabela saved_posts pode estar vazia ou sem permissão pública
+      }
+
+      try {
+        const pollRecords = await pb.collection('poll_votes').getFullList({
+          fields: 'id,post',
+        })
+        for (const pv of pollRecords) {
+          if (pv.post && postIds.includes(pv.post)) {
+            pollVotesMap[pv.post] = (pollVotesMap[pv.post] || 0) + 1
+          }
+        }
+      } catch {
+        // Tabela poll_votes pode estar vazia
+      }
+    }
+
+    // Calcular métricas brutas
     for (const p of myAllPosts) {
       const l = p.likes_count || 0
       const c = p.comments_count || 0
       const s = p.shares_count || 0
+      const r = (p as any).reposts_count || 0
+      const b = bookmarksMap[p.id] || 0
+      const pv = pollVotesMap[p.id] || 0
+
       totalLikes += l
       totalComments += c
       totalShares += s
-      const views = Math.max(1, l * 8 + c * 12 + s * 15 + 20)
+      totalReposts += r
+      totalBookmarks += b
+      totalPollVotes += pv
+
+      const views = Math.max(1, l * 8 + c * 12 + s * 15 + r * 10 + b * 5 + 25)
       totalViews += views
-      const engagement = l + c * 2 + s * 3
+
+      const interactions = l + c + s + r + b + pv
+      // Taxa de engajamento relativa a seguidores (ou base mínima de 1 seguidor para evitar div por 0)
+      const engagementBase = Math.max(1, followersCount)
+      const engagementRate = Number(((interactions / engagementBase) * 100).toFixed(1))
 
       postMetricsList.push({
         id: p.id,
@@ -140,8 +218,13 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
         likes: l,
         comments: c,
         shares: s,
+        reposts: r,
+        bookmarks: b,
+        pollVotes: pv,
         views,
-        engagement,
+        totalInteractions: interactions,
+        engagementRatePercent: engagementRate,
+        vsAveragePercent: 0, // calculado logo abaixo após média global
         isPaid: Boolean(p.is_paid),
         priceCents: p.price_cents,
       })
@@ -154,7 +237,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
           dayEntry.posts += 1
           dayEntry.likes += l
           dayEntry.comments += c
-          dayEntry.totalActivity += 1 + l + c
+          dayEntry.totalActivity += 1 + l + c + r + b
         }
       }
     }
@@ -162,12 +245,32 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     console.warn('Erro ao carregar estatísticas de posts do criador:', err)
   }
 
-  // Ordenar por engajamento (likes + comentários*2 + shares*3)
-  postMetricsList.sort((a, b) => b.engagement - a.engagement)
+  // Calcular média de engajamento do criador e comparar cada post com a média
+  const totalInteractions =
+    totalLikes + totalComments + totalShares + totalReposts + totalBookmarks + totalPollVotes
+  const averageInteractionsPerPost =
+    totalPosts > 0 ? Number((totalInteractions / totalPosts).toFixed(1)) : 0
+  const averageEngagementRate =
+    followersCount > 0
+      ? Number(((averageInteractionsPerPost / followersCount) * 100).toFixed(1))
+      : 0
+
+  for (const item of postMetricsList) {
+    if (averageInteractionsPerPost > 0) {
+      const diff =
+        ((item.totalInteractions - averageInteractionsPerPost) / averageInteractionsPerPost) * 100
+      item.vsAveragePercent = Math.round(diff)
+    } else {
+      item.vsAveragePercent = item.totalInteractions > 0 ? 100 : 0
+    }
+  }
+
+  // Ordenar por interações totais
+  postMetricsList.sort((a, b) => b.totalInteractions - a.totalInteractions)
   const topPost = postMetricsList.length > 0 ? postMetricsList[0] : null
   const topThreePosts = postMetricsList.slice(0, 3)
 
-  // 1. Gorjetas
+  // 1. Gorjetas e Doações avulsas
   try {
     const tips = await pb.collection('tips').getFullList({
       filter: `creator='${creatorId}'`,
@@ -176,15 +279,21 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     })
     for (const t of tips) {
       const amt = t.amount_cents || 0
-      tipsCents += amt
-      tipsCount += 1
+      const isDonation = Boolean(t.is_donation)
+      if (isDonation) {
+        donationsCents += amt
+        donationsCount += 1
+      } else {
+        tipsCents += amt
+        tipsCount += 1
+      }
       if (t.sender) supportersSet.add(t.sender)
       const senderName =
         (t.expand as any)?.sender?.username || (t.expand as any)?.sender?.name || 'Apoiador'
       transactions.push({
         id: `tip-${t.id}`,
-        type: 'tip',
-        description: 'Gorjeta recebida',
+        type: isDonation ? 'donation' : 'tip',
+        description: isDonation ? 'Doação avulsa recebida no perfil' : 'Gorjeta recebida em post',
         buyerName: `@${senderName}`,
         amountCents: amt,
         created: t.created,
@@ -358,11 +467,18 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
 
   const subscribersCount = Math.max(subscriberIdsSet.size, supportersSet.size > 0 ? 1 : 0)
   const totalRevenueCents =
-    tipsCents + postSalesCents + bundleSalesCents + subscriptionsCents + eventTicketsCents
+    tipsCents +
+    donationsCents +
+    postSalesCents +
+    bundleSalesCents +
+    subscriptionsCents +
+    eventTicketsCents
 
   return {
     tipsCents,
     tipsCount,
+    donationsCents,
+    donationsCount,
     postSalesCents,
     paidPostsCents: postSalesCents,
     paidPostsSoldCount,

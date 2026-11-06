@@ -287,9 +287,11 @@ export interface Tip {
   creator: string
   post?: string
   amount_cents: number
-  payment_method?: PaymentMethodType | string
-  created?: string
-  updated?: string
+  payment_method?: string
+  is_donation?: boolean
+  message?: string
+  created: string
+  updated: string
   expand?: {
     sender?: User
     creator?: User
@@ -537,6 +539,7 @@ export type NotificationType =
   | 'comment'
   | 'follow'
   | 'tip'
+  | 'donation'
   | 'purchase'
   | 'poll_vote'
   | 'repost'

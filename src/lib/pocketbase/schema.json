@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T23:45:29.167Z",
+  "generatedAt": "2026-11-06T00:30:11.042Z",
   "collections": [
     {
       "name": "users",
@@ -1116,6 +1116,18 @@
         },
         {
           "name": "payment_method",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_donation",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "message",
           "type": "text",
           "required": false,
           "system": false
