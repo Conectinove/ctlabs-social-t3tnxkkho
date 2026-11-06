@@ -14,7 +14,7 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { User, Post, CreatorSubscriptionTier, Subscription } from '@/types'
 import { subscribe, unsubscribe } from '@/services/subscriptions'
-import { formatBRL, PREMIUM_PLAN } from '@/lib/monetization'
+import { formatBRL, PREMIUM_PLAN, DEFAULT_LIFETIME_PRICE_CENTS } from '@/lib/monetization'
 import { avatarUrl, bannerUrl, postImageUrl, postVideoUrl } from '@/lib/media'
 import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
 import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
@@ -145,7 +145,7 @@ export default function CreatorSubscriptionDialog({
     : creator.subscription_price_cents || PREMIUM_PLAN.priceCents
   // Preço vitalício padrão ou centralizado
   const lifetimePriceCents =
-    creator.subscription_lifetime_price_cents ||
+    (creator as any).subscription_lifetime_price_cents ||
     (selectedTier ? Math.round(selectedTier.price_cents * 4.5) : DEFAULT_LIFETIME_PRICE_CENTS)
 
   const priceCents = isLifetime ? lifetimePriceCents : basePriceCents

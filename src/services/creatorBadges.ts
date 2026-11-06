@@ -758,6 +758,7 @@ export const calculateCreatorBadges = async (
         tipsSentCount: 0,
         communityMembershipsCount: 0,
         repostsMadeCount: 0,
+        totalLikesReceived: 0,
         feedEngagementTotal: 0,
       },
     }

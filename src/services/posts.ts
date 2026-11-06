@@ -128,7 +128,9 @@ export const createPost = async (data: CreatePostData) => {
   if (data.isPaid && data.priceCents) formData.append('price_cents', String(data.priceCents))
   if (data.isSponsored) formData.append('is_sponsored', 'true')
   if (data.sponsorName) formData.append('sponsor_name', data.sponsorName)
-  if (data.sponsorFeeCents) formData.append('sponsor_fee_cents', String(data.sponsorFeeCents))
+  if (data.sponsorFeeCents) {
+    formData.append('sponsor_amount_cents', String(data.sponsorFeeCents))
+  }
   if (data.scheduledAt) formData.append('scheduled_at', data.scheduledAt)
 
   const created = await pb.collection('posts').create<Post>(formData, {

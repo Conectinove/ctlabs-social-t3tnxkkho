@@ -10,9 +10,11 @@ export const PREMIUM_PLAN = {
 
 /** Preço padrão de acesso vitalício a um criador (simulado: R$ 149,00 pagamento único) */
 export const CREATOR_LIFETIME_PRICE_CENTS = 14900
+export const DEFAULT_LIFETIME_PRICE_CENTS = CREATOR_LIFETIME_PRICE_CENTS
 
-/** Valor fixo simulado de remuneração por post patrocinado (R$ 350,00 por post) */
-export const SPONSORED_POST_FIXED_CENTS = 35000
+/** Valor fixo simulado de remuneração por post patrocinado (R$ 150,00 por post padrão) */
+export const SPONSORED_POST_FIXED_CENTS = 15000
+export const SPONSORED_POST_FEE_CENTS = SPONSORED_POST_FIXED_CENTS
 
 export const formatBRL = (cents: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100)
