@@ -49,18 +49,20 @@ import { CreatorsRankingSection } from '@/components/CreatorsRankingSection'
 import { SalesDashboardTab } from '@/components/SalesDashboardTab'
 import { PostsPerformanceTab } from '@/components/PostsPerformanceTab'
 import { PostsEngagementTab } from '@/components/PostsEngagementTab'
+import { VideosEngagementTab } from '@/components/VideosEngagementTab'
 import { SalesFunnelTab } from '@/components/SalesFunnelTab'
 import { ViewsReportsTab } from '@/components/ViewsReportsTab'
 import { SubscribersReportTab } from '@/components/SubscribersReportTab'
+import CreatePostDialog from '@/components/CreatePostDialog'
 import { Subscription } from '@/types'
 import pb from '@/lib/pocketbase/client'
-import { Eye, Filter as FunnelIcon, Users, Crown } from 'lucide-react'
+import { Eye, Filter as FunnelIcon, Users, Crown, Video } from 'lucide-react'
 
 export function SalesReportsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
 
-  // Tab: 'daily' | 'monthly' | 'dashboard' | 'subscribers' | 'funnel' | 'views' | 'ranking' | 'posts' | 'engagement'
+  // Tab: 'daily' | 'monthly' | 'dashboard' | 'subscribers' | 'funnel' | 'views' | 'ranking' | 'posts' | 'engagement' | 'videos'
   const [activeTab, setActiveTab] = useState<
     | 'daily'
     | 'monthly'
@@ -71,7 +73,11 @@ export function SalesReportsPage() {
     | 'ranking'
     | 'posts'
     | 'engagement'
+    | 'videos'
   >('daily')
+
+  // Controle do modal de criação de post focado em vídeo
+  const [createVideoDialogOpen, setCreateVideoDialogOpen] = useState<boolean>(false)
 
   // Filtros de fontes selecionadas
   const [selectedSources, setSelectedSources] = useState<SalesSourceKey[]>(DEFAULT_SOURCE_KEYS)
@@ -619,6 +625,13 @@ export function SalesReportsPage() {
             >
               <Sparkles className="w-4 h-4 shrink-0" />
               <span>Engajamento</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="videos"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-rose-600 data-[state=active]:text-rose-700"
+            >
+              <Video className="w-4 h-4 shrink-0" />
+              <span>Vídeos</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1405,7 +1418,55 @@ export function SalesReportsPage() {
             onRefresh={loadPostsPerformance}
           />
         </TabsContent>
+
+        {/* ===================== CONTEÚDO: RELATÓRIO DE ENGAJAMENTO POR VÍDEO ===================== */}
+        <TabsContent value="videos" className="space-y-6 mt-0">
+          <VideosEngagementTab
+            posts={postsPerformance}
+            loading={loadingPosts}
+            periodLabel={
+              periodPreset === 'latest'
+                ? activeDailyReport?.report_date || 'Último Dia'
+                : periodPreset === '7d'
+                  ? 'Últimos 7 dias'
+                  : periodPreset === '14d'
+                    ? 'Últimos 14 dias'
+                    : periodPreset === '30d'
+                      ? 'Últimos 30 dias'
+                      : 'Período Personalizado'
+            }
+            fromDate={
+              periodPreset === '7d'
+                ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                : periodPreset === '14d'
+                  ? new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                  : periodPreset === '30d'
+                    ? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                    : periodPreset === 'custom'
+                      ? customFrom
+                      : undefined
+            }
+            toDate={periodPreset === 'custom' ? customTo : undefined}
+            onCreateVideoPost={() => setCreateVideoDialogOpen(true)}
+          />
+        </TabsContent>
       </Tabs>
+
+      {/* Modal de Criação de Post com Vídeo */}
+      <CreatePostDialog
+        open={createVideoDialogOpen}
+        onOpenChange={setCreateVideoDialogOpen}
+        onSuccess={() => {
+          loadPostsPerformance()
+          toast({
+            title: 'Vídeo publicado!',
+            description: 'Seu vídeo foi postado com sucesso e suas métricas serão calculadas aqui.',
+          })
+        }}
+        initialData={{
+          format: 'video',
+        }}
+      />
     </div>
   )
 }

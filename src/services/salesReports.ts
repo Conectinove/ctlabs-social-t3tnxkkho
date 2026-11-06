@@ -449,6 +449,9 @@ export function calculateFilteredTotals(
 export interface CreatorPostPerformanceItem {
   id: string
   title: string
+  content?: string
+  image?: string
+  video?: string
   created: string
   isPaid: boolean
   priceCents: number
@@ -723,6 +726,9 @@ export async function getCreatorPostsPerformance(
       return {
         id: p.id,
         title: p.title || p.content?.slice(0, 50) || 'Publicação',
+        content: p.content,
+        image: p.image,
+        video: p.video,
         created: p.created,
         isPaid: Boolean(p.isPaid),
         priceCents: p.priceCents || 0,
@@ -868,6 +874,56 @@ export function exportPostsEngagementToCSV(options: {
     const replyRate = p.replyRatePercent ?? Math.min(100, Math.round((p.comments || 0) * 20))
     lines.push(
       `${idx + 1},"${safeTitle}","${dateFormatted}",${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},${totalInteractions},"${replyRate}%","${p.engagementRatePercent}%",${p.views}`,
+    )
+  })
+
+  const csvContent = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.setAttribute('href', url)
+  link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+/**
+ * Exporta relatório focado no engajamento de vídeos para CSV com BOM UTF-8
+ */
+export function exportVideosEngagementToCSV(options: {
+  filename?: string
+  videos: CreatorPostPerformanceItem[]
+  periodLabel?: string
+}): void {
+  const { filename = 'engajamento-videos-ctlabs', videos, periodLabel = 'Período Atual' } = options
+  const lines: string[] = []
+
+  lines.push('"RELATORIO DE ENGAJAMENTO DE VIDEOS - CTLABS SOCIAL"')
+  lines.push(`"Periodo: ${periodLabel}"`)
+  lines.push(`"Gerado em: ${new Date().toISOString()}"`)
+  lines.push(
+    `"Nota: Metricas consolidadas dos posts de video publicados na plataforma. Taxa de engajamento calculada por interacoes / visualizacoes"`,
+  )
+  lines.push('')
+  lines.push(
+    '"POSICAO","TITULO / PREVIA","DATA","VISUALIZACOES","CURTIDAS","COMENTARIOS","REPOSTS","SALVAMENTOS","TOTAL INTERACOES","TX ENGAJAMENTO (%)","TIPO ACESSO","RECEITA SIMULADA (R$)"',
+  )
+
+  videos.forEach((v, idx) => {
+    const safeTitle = (v.title || v.content?.slice(0, 50) || 'Vídeo').replace(/"/g, '""')
+    const dateFormatted = v.created ? v.created.slice(0, 10) : ''
+    const interactions =
+      v.totalInteractions ??
+      v.likes + v.comments + (v.reposts || 0) + (v.bookmarks || 0) + (v.shares || 0)
+    const views = Math.max(1, v.views || 1)
+    const rate = ((interactions / views) * 100).toFixed(1)
+    const accessType = v.isPaid ? 'Pago' : 'Gratuito'
+    const revenueReais = ((v.revenueCents || 0) / 100).toFixed(2).replace('.', ',')
+
+    lines.push(
+      `${idx + 1},"${safeTitle}","${dateFormatted}",${v.views},${v.likes},${v.comments},${v.reposts || 0},${v.bookmarks || 0},${interactions},"${rate}%","${accessType}","${revenueReais}"`,
     )
   })
 

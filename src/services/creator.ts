@@ -5,6 +5,7 @@ export interface CreatorPostMetricItem {
   title: string
   content?: string
   image?: string
+  video?: string
   created: string
   likes: number
   comments: number
@@ -166,7 +167,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     myAllPosts = await pb.collection('posts').getFullList({
       filter: `author='${creatorId}'`,
       fields:
-        'id,title,content,image,likes_count,comments_count,shares_count,reposts_count,poll_options,price_cents,is_paid,shared_to_instagram,created',
+        'id,title,content,image,video,likes_count,comments_count,shares_count,reposts_count,poll_options,price_cents,is_paid,shared_to_instagram,created',
       sort: '-created',
     })
     totalPosts = myAllPosts.length
@@ -282,6 +283,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
         title: p.title || p.content?.slice(0, 60) || 'Publicação',
         content: p.content,
         image: p.image,
+        video: p.video,
         created: p.created,
         likes: l,
         comments: c,
