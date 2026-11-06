@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T09:59:30.382Z",
+  "generatedAt": "2026-11-06T10:16:05.700Z",
   "collections": [
     {
       "name": "users",
@@ -194,6 +194,12 @@
         },
         {
           "name": "featured_badges",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "social_links",
           "type": "json",
           "required": false,
           "system": false

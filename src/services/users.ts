@@ -93,6 +93,7 @@ export const updateProfile = async (data: {
   subscription_tiers?: any[]
   subscription_cover?: File | null
   creator_community?: string
+  social_links?: import('@/types').UserSocialLinks
 }) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
@@ -124,6 +125,8 @@ export const updateProfile = async (data: {
   if (data.subscription_cover) formData.append('subscription_cover', data.subscription_cover)
   if (data.creator_community !== undefined)
     formData.append('creator_community', data.creator_community)
+  if (data.social_links !== undefined)
+    formData.append('social_links', JSON.stringify(data.social_links))
   if (data.is_live !== undefined) formData.append('is_live', String(data.is_live))
   if (data.stream_started !== undefined) formData.append('stream_started', data.stream_started)
   if (data.password) {

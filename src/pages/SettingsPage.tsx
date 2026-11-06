@@ -77,6 +77,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
+import SocialLinksDialog from '@/components/SocialLinksDialog'
 
 export default function SettingsPage() {
   const { user, logout } = useAuth()
@@ -109,6 +110,7 @@ export default function SettingsPage() {
     | 'support'
     | 'pwa'
     | 'connected_accounts'
+    | 'social_links'
   >(null)
 
   const [igConnected, setIgConnected] = useState(false)
@@ -607,6 +609,26 @@ export default function SettingsPage() {
                   >
                     Filtros &amp; CSV
                   </Badge>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={() => setActiveModal('social_links')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Share2 className="h-5 w-5 text-[#4d0cff]" />
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    Redes Sociais do Perfil
+                  </span>
+                  {user?.social_links && Object.values(user.social_links).some(Boolean) && (
+                    <Badge variant="secondary" className="text-[10px] bg-violet-100 text-[#4d0cff]">
+                      Ativo
+                    </Badge>
+                  )}
                 </div>
               </div>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
@@ -1676,6 +1698,12 @@ export default function SettingsPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Modal: Redes Sociais do Perfil (Snapchat, X, Instagram, TikTok, Kick, Twitch, Facebook, YouTube) */}
+      <SocialLinksDialog
+        open={activeModal === 'social_links'}
+        onOpenChange={(open) => !open && setActiveModal(null)}
+      />
 
       {/* Modal: Redes Sociais Conectadas (Instagram) */}
       <Dialog

@@ -1,3 +1,14 @@
+export interface UserSocialLinks {
+  snapchat?: string
+  twitter?: string
+  instagram?: string
+  tiktok?: string
+  kick?: string
+  twitch?: string
+  facebook?: string
+  youtube?: string
+}
+
 export interface User {
   id: string
   name: string
@@ -34,6 +45,7 @@ export interface User {
   is_ambassador?: boolean
   ambassador_tier?: 'bronze' | 'prata' | 'ouro'
   featured_badges?: string[]
+  social_links?: UserSocialLinks
   created?: string
   updated?: string
   expand?: {

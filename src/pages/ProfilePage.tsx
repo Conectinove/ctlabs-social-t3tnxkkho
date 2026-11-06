@@ -69,6 +69,7 @@ import EditSubscriptionSettingsDialog from '@/components/EditSubscriptionSetting
 import ProfileMediaGrid from '@/components/ProfileMediaGrid'
 import ReportDialog from '@/components/ReportDialog'
 import { CreatorDonationDialog } from '@/components/CreatorDonationDialog'
+import SocialLinksDialog from '@/components/SocialLinksDialog'
 import { CreatorBadgesCard, CreatorBadgesCompact } from '@/components/CreatorBadges'
 import { FeaturedBadgesShowcase } from '@/components/FeaturedBadgesShowcase'
 import { calculateCreatorBadges } from '@/services/creatorBadges'
@@ -101,6 +102,7 @@ export default function ProfilePage() {
   const [subscribeModalOpen, setSubscribeModalOpen] = useState(false)
   const [donationModalOpen, setDonationModalOpen] = useState(false)
   const [editSubscriptionOpen, setEditSubscriptionOpen] = useState(false)
+  const [socialLinksModalOpen, setSocialLinksModalOpen] = useState(false)
 
   // Comunidade/grupo do criador
   const [creatorCommunity, setCreatorCommunity] = useState<Community | null>(null)
