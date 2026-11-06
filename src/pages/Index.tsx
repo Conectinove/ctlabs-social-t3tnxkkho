@@ -157,6 +157,20 @@ const Index = () => {
     return () => window.removeEventListener('ctlabs:follow-change', handleGlobalFollow)
   }, [])
 
+  useEffect(() => {
+    const handleGlobalAuthorHidden = (e: Event) => {
+      const customEvent = e as CustomEvent<{ authorId: string }>
+      if (customEvent.detail?.authorId) {
+        const aId = customEvent.detail.authorId
+        setPosts((prev) =>
+          prev.filter((p) => p.author !== aId && p.expand?.repost_of?.author !== aId),
+        )
+      }
+    }
+    window.addEventListener('ctlabs:author-hidden', handleGlobalAuthorHidden)
+    return () => window.removeEventListener('ctlabs:author-hidden', handleGlobalAuthorHidden)
+  }, [])
+
   return (
     <div className="mx-auto w-full max-w-[660px] border-x border-zinc-200/80 bg-white">
       <nav className="sticky top-0 z-20 grid h-[64px] sm:h-[68px] grid-cols-3 border-b border-zinc-200 bg-white/95 px-2 backdrop-blur max-lg:top-14">

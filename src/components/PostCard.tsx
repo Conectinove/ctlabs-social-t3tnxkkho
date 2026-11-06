@@ -486,6 +486,9 @@ export default function PostCard({
               onMetricsChange?.(pId, { is_hidden_by_block: true } as any)
             }}
             onMutedTopic={onMutedTopic}
+            onHideAuthor={(authorId) => {
+              onMetricsChange?.(post.id, { is_hidden_by_block: true } as any)
+            }}
           />
         </div>
       </header>
@@ -508,6 +511,22 @@ export default function PostCard({
           <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#4d0cff]">
             <ShoppingBag className="h-3 w-3" />
             {isPaidPost ? `Post pago · ${formatBRL(post.price_cents || 0)}` : 'Adquirido'}
+          </span>
+        )}
+
+        {post.is_sponsored && (
+          <span
+            className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-300/80 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-emerald-800 shadow-2xs"
+            title={post.sponsor_name ? `Patrocinado por ${post.sponsor_name}` : 'Post Patrocinado'}
+          >
+            <Sparkles className="h-3 w-3 text-emerald-600" />
+            <span>Patrocinado</span>
+            {post.sponsor_name && (
+              <>
+                <span className="text-emerald-400">·</span>
+                <span className="normal-case font-bold text-emerald-900">{post.sponsor_name}</span>
+              </>
+            )}
           </span>
         )}
 

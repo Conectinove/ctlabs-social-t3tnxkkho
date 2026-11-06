@@ -358,3 +358,229 @@ export const rankPosts = <
 
   return interleaved
 }
+
+export interface WeeklyTrendingHashtag {
+  tag: string
+  count: number
+  isWeekly: boolean
+}
+
+export interface ContentForYouSuggestion {
+  id: string
+  postId?: string
+  title: string
+  snippet: string
+  reason: string
+  type: 'type_discovery' | 'topic_trend'
+  tag?: string
+  postType?: string
+  authorName?: string
+  authorUsername?: string
+}
+
+/**
+ * Calcula hashtags em alta com contagem semanal (posts criados nos últimos 7 dias)
+ */
+export const getWeeklyTrendingHashtags = async (): Promise<WeeklyTrendingHashtag[]> => {
+  try {
+    const oneWeekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
+    const posts = await pb.collection('posts').getList(1, 100, {
+      filter: `created >= "${oneWeekAgo}"`,
+      sort: '-created',
+      fields: 'id,content,category,created',
+    })
+
+    const tagCounts = new Map<string, number>()
+
+    posts.items.forEach((p) => {
+      const content = p.content || ''
+      const matches = content.match(/#([\w\u00C0-\u017F]+)/g)
+      if (matches) {
+        matches.forEach((raw) => {
+          const clean = raw.replace('#', '').toLowerCase()
+          if (clean.length >= 2) {
+            tagCounts.set(clean, (tagCounts.get(clean) || 0) + 1)
+          }
+        })
+      }
+      if (p.category) {
+        const cat = p.category.toLowerCase()
+        tagCounts.set(cat, (tagCounts.get(cat) || 0) + 1)
+      }
+    })
+
+    const result: WeeklyTrendingHashtag[] = Array.from(tagCounts.entries())
+      .map(([tag, count]) => ({ tag, count, isWeekly: true }))
+      .sort((a, b) => b.count - a.count)
+
+    // Se houver poucas tags na última semana, complementa com temas populares padrão
+    if (result.length < 5) {
+      const defaults = ['streaming', 'games', 'comunidade', 'design', 'vip', 'lives', 'criadores']
+      defaults.forEach((def) => {
+        if (!tagCounts.has(def)) {
+          result.push({ tag: def, count: 1, isWeekly: false })
+        }
+      })
+    }
+
+    return result.slice(0, 10)
+  } catch {
+    return [
+      { tag: 'streaming', count: 5, isWeekly: true },
+      { tag: 'games', count: 4, isWeekly: true },
+      { tag: 'comunidade', count: 3, isWeekly: true },
+      { tag: 'lives', count: 2, isWeekly: true },
+      { tag: 'criadores', count: 2, isWeekly: true },
+    ]
+  }
+}
+
+/**
+ * Busca sugestões de "Conteúdo para você" com posts de tipos e temas
+ * que o usuário ainda NÃO consome ativamente, exibindo o motivo claro.
+ */
+export const getContentForYouSuggestions = async (
+  userId?: string,
+): Promise<ContentForYouSuggestion[]> => {
+  try {
+    const [recentPostsRes, context, trending] = await Promise.all([
+      pb.collection('posts').getList(1, 50, {
+        sort: '-created',
+        expand: 'author,community',
+        fields:
+          'id,title,content,type,category,author,expand.author.name,expand.author.username,poll_options,created',
+      }),
+      getRecommendationContext(userId),
+      getWeeklyTrendingHashtags(),
+    ])
+
+    const posts = recentPostsRes.items
+    const userInteractedTags = new Set((context.interactedTags || []).map((t) => t.toLowerCase()))
+    const userFollowed = new Set(context.followingIds || [])
+    const userInteractedAuthors = new Set(context.interactedAuthorIds || [])
+
+    let consumedTypes = new Set<string>()
+    if (userId) {
+      try {
+        const likes = await pb.collection('likes').getList(1, 30, {
+          filter: `user = "${userId}"`,
+          expand: 'post',
+        })
+        likes.items.forEach((l) => {
+          if (l.expand?.post?.type) {
+            consumedTypes.add(l.expand.post.type)
+          }
+        })
+      } catch {
+        // fallback
+      }
+    }
+
+    const suggestions: ContentForYouSuggestion[] = []
+
+    // 1. Sugestão baseada em tipos que o usuário AINDA NÃO consome
+    const candidateTypes: { type: string; label: string; reason: string }[] = [
+      {
+        type: 'poll',
+        label: 'Enquetes',
+        reason: 'Você ainda não participou de enquetes interativas',
+      },
+      {
+        type: 'audio',
+        label: 'Áudios & Podcasts',
+        reason: 'Você ainda não ouviu posts em áudio da comunidade',
+      },
+      {
+        type: 'video',
+        label: 'Vídeos',
+        reason: 'Descubra clipes e vídeos dos criadores',
+      },
+    ]
+
+    for (const candidate of candidateTypes) {
+      if (!consumedTypes.has(candidate.type)) {
+        const match = posts.find((p) => p.type === candidate.type && p.author !== userId)
+        if (match) {
+          suggestions.push({
+            id: `type-${candidate.type}-${match.id}`,
+            postId: match.id,
+            title:
+              match.title ||
+              (candidate.type === 'poll' ? 'Enquete da Comunidade' : 'Publicação em destaque'),
+            snippet: match.content
+              ? match.content.slice(0, 90)
+              : 'Participe e interaja com a comunidade!',
+            reason: candidate.reason,
+            type: 'type_discovery',
+            postType: candidate.type,
+            authorName: match.expand?.author?.name,
+            authorUsername: match.expand?.author?.username,
+          })
+          break
+        }
+      }
+    }
+
+    // 2. Sugestão baseada em temas/hashtags em alta que o usuário NÃO consome
+    const trendingNonConsumed = trending.filter(
+      (item) =>
+        !userInteractedTags.has(item.tag.toLowerCase()) &&
+        !userInteractedTags.has(`#${item.tag.toLowerCase()}`),
+    )
+
+    for (const trend of trendingNonConsumed.slice(0, 3)) {
+      const postWithTag = posts.find((p) => {
+        const text = (p.content || '').toLowerCase()
+        const cat = (p.category || '').toLowerCase()
+        return text.includes(`#${trend.tag.toLowerCase()}`) || cat === trend.tag.toLowerCase()
+      })
+
+      const reasonText = trend.isWeekly
+        ? `Em alta nesta semana (${trend.count} ${trend.count === 1 ? 'post' : 'posts'}) em #${trend.tag}`
+        : `Novidade em #${trend.tag} para você explorar`
+
+      suggestions.push({
+        id: `trend-${trend.tag}-${postWithTag?.id || 'search'}`,
+        postId: postWithTag?.id,
+        title: postWithTag?.title || `#${trend.tag}`,
+        snippet: postWithTag?.content
+          ? postWithTag.content.slice(0, 85)
+          : `Explore os conteúdos mais recentes sobre #${trend.tag}`,
+        reason: reasonText,
+        type: 'topic_trend',
+        tag: trend.tag,
+        authorName: postWithTag?.expand?.author?.name,
+        authorUsername: postWithTag?.expand?.author?.username,
+      })
+
+      if (suggestions.length >= 4) break
+    }
+
+    if (suggestions.length < 2 && posts.length > 0) {
+      const popularPost = posts.find(
+        (p) =>
+          p.author !== userId &&
+          !userFollowed.has(p.author) &&
+          !userInteractedAuthors.has(p.author),
+      )
+      if (popularPost) {
+        suggestions.push({
+          id: `explore-${popularPost.id}`,
+          postId: popularPost.id,
+          title: popularPost.title || 'Destaque no Ctlabs',
+          snippet: popularPost.content
+            ? popularPost.content.slice(0, 85)
+            : 'Veja o que a comunidade está criando',
+          reason: 'Criador em ascensão que você ainda não acompanha',
+          type: 'topic_trend',
+          authorName: popularPost.expand?.author?.name,
+          authorUsername: popularPost.expand?.author?.username,
+        })
+      }
+    }
+
+    return suggestions
+  } catch {
+    return []
+  }
+}

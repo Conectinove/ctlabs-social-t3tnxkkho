@@ -13,6 +13,7 @@ import {
   Send,
   Smile,
   ShoppingBag,
+  Sparkles,
   Square,
   Trash2,
   Video,
@@ -820,6 +821,72 @@ export default function CreatePostDialog({
               onChange={(e) => setStreamUrl(e.target.value)}
               placeholder="https://link-do-stream.com"
             />
+          </div>
+        )}
+
+        {/* Post Patrocinado */}
+        <button
+          type="button"
+          onClick={() => setIsSponsored(!isSponsored)}
+          className={cn(
+            'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
+            isSponsored
+              ? 'border-emerald-500 bg-emerald-50/70'
+              : 'border-zinc-200 hover:border-emerald-400/50',
+          )}
+        >
+          <span
+            className={cn(
+              'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
+              isSponsored ? 'bg-emerald-600 text-white' : 'bg-zinc-100 text-zinc-500',
+            )}
+          >
+            <Sparkles className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 text-sm font-black text-zinc-900">
+              Post Patrocinado / Parceria
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                +{formatBRL(SPONSORED_POST_FEE_CENTS)}
+              </span>
+            </span>
+            <span className="block text-xs text-zinc-500">
+              Identifique publicidade ou parceria com marca no card do post.
+            </span>
+          </span>
+          <span
+            className={cn(
+              'grid h-6 w-11 items-center rounded-full px-0.5 transition',
+              isSponsored ? 'bg-emerald-600' : 'bg-zinc-200',
+            )}
+          >
+            <span
+              className={cn(
+                'h-5 w-5 rounded-full bg-white shadow transition',
+                isSponsored && 'translate-x-5',
+              )}
+            />
+          </span>
+        </button>
+
+        {isSponsored && (
+          <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+            <p className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+              <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+              Nome do Patrocinador ou Marca Parceira
+            </p>
+            <Input
+              value={sponsorName}
+              onChange={(e) => setSponsorName(e.target.value)}
+              placeholder="Ex: Nike, Spotify, Loja Exemplo..."
+              maxLength={80}
+              className="bg-white border-emerald-200 focus-visible:ring-emerald-500"
+            />
+            <p className="text-[11px] text-emerald-700">
+              O post exibirá o selo público de <span className="font-bold">Patrocinado</span> e
+              creditará {formatBRL(SPONSORED_POST_FEE_CENTS)} (simulado) nas métricas da sua conta
+              de criador.
+            </p>
           </div>
         )}
 

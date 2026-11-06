@@ -16,6 +16,13 @@ import UpcomingEventsWidget from '@/components/UpcomingEventsWidget'
 import { getLiveUsers } from '@/services/lives'
 import { getSmartCreatorSuggestions, CreatorSuggestion } from '@/services/creatorSuggestions'
 import { getEvents } from '@/services/events'
+import {
+  getContentForYouSuggestions,
+  ContentForYouSuggestion,
+  getWeeklyTrendingHashtags,
+  WeeklyTrendingHashtag,
+} from '@/services/recommendation'
+import { Sparkles, Hash, Vote, Volume2, Video as VideoIcon } from 'lucide-react'
 import { EventItem } from '@/types'
 import { liveElapsed } from '@/pages/LivePage'
 import { STREAM_PLATFORMS } from '@/lib/streaming'
@@ -34,6 +41,9 @@ export default function RightRail() {
   const [suggestions, setSuggestions] = useState<CreatorSuggestion[]>([])
   const [communities, setCommunities] = useState<Community[]>([])
   const [followed, setFollowed] = useState<Set<string>>(new Set())
+  const [contentForYou, setContentForYou] = useState<ContentForYouSuggestion[]>([])
+  const [weeklyTrends, setWeeklyTrends] = useState<WeeklyTrendingHashtag[]>([])
+  const [loadingContentForYou, setLoadingContentForYou] = useState(true)
   const { user } = useAuth()
   const [streakModalOpen, setStreakModalOpen] = useState(false)
   const streakDays = user ? 3 : 0
@@ -42,22 +52,28 @@ export default function RightRail() {
   const navigate = useNavigate()
 
   useEffect(() => {
+    setLoadingContentForYou(true)
     Promise.all([
       getLiveUsers(),
       getSmartCreatorSuggestions(user?.id, 4),
       getCommunities(3),
       getEvents(),
+      getContentForYouSuggestions(user?.id),
+      getWeeklyTrendingHashtags(),
     ])
-      .then(([live, smartList, comms, allEvents]) => {
+      .then(([live, smartList, comms, allEvents, forYouList, trends]) => {
         setLiveUsers(live)
         setSuggestions(smartList)
         setCommunities(comms)
+        setContentForYou(forYouList)
+        setWeeklyTrends(trends.slice(0, 5))
         const activeLiveEvents = allEvents.filter(
           (e) => (e.is_live || e.is_live_stream) && !e.is_cancelled && e.stream_channel,
         )
         setLiveEvents(activeLiveEvents.slice(0, 3))
       })
       .catch(() => {})
+      .finally(() => setLoadingContentForYou(false))
   }, [user?.id])
 
   useEffect(() => {
@@ -267,6 +283,113 @@ export default function RightRail() {
               </p>
             )}
           </div>
+        </section>
+
+        {/* SEÇÃO CONTEÚDO PARA VOCÊ: Tipos/Temas que você ainda não consome + Motivo */}
+        <section className={railCard}>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-[15px] font-black text-zinc-900">
+              <Sparkles className="h-4 w-4 text-[#4d0cff]" />
+              Conteúdo para você
+            </h2>
+            <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-[#4d0cff]">
+              Descoberta
+            </span>
+          </div>
+
+          <p className="mb-3 text-[11px] leading-relaxed text-zinc-500">
+            Formatos e tópicos em alta que você ainda não acompanha no feed.
+          </p>
+
+          {loadingContentForYou ? (
+            <div className="py-4 text-center text-xs text-zinc-400">Carregando sugestões...</div>
+          ) : contentForYou.length === 0 ? (
+            <p className="text-xs text-zinc-400 py-1">
+              Você já está por dentro de todos os tópicos e formatos!
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {contentForYou.map((item) => {
+                const isPoll = item.postType === 'poll'
+                const isAudio = item.postType === 'audio'
+                const isVideo = item.postType === 'video'
+                const hasTag = Boolean(item.tag)
+
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => {
+                      if (item.postId) {
+                        navigate(`/post/${item.postId}`)
+                      } else if (item.tag) {
+                        navigate(`/busca?q=%23${encodeURIComponent(item.tag)}`)
+                      }
+                    }}
+                    className="group cursor-pointer rounded-xl border border-zinc-100 bg-zinc-50/70 p-2.5 transition hover:border-violet-300 hover:bg-violet-50/40"
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-white shadow-2xs text-[#4d0cff]">
+                        {isPoll ? (
+                          <Vote className="h-3.5 w-3.5" />
+                        ) : isAudio ? (
+                          <Volume2 className="h-3.5 w-3.5" />
+                        ) : isVideo ? (
+                          <VideoIcon className="h-3.5 w-3.5" />
+                        ) : (
+                          <Hash className="h-3.5 w-3.5" />
+                        )}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <p className="truncate text-[13px] font-bold text-zinc-900 group-hover:text-[#4d0cff]">
+                            {item.title}
+                          </p>
+                          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-400 group-hover:translate-x-0.5 group-hover:text-[#4d0cff] transition-transform" />
+                        </div>
+
+                        {item.authorUsername && (
+                          <p className="truncate text-[11px] text-zinc-500">
+                            por @{item.authorUsername}
+                          </p>
+                        )}
+
+                        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-zinc-600">
+                          {item.snippet}
+                        </p>
+
+                        <div className="mt-2 inline-flex items-center gap-1 rounded-md bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#4d0cff] border border-violet-100">
+                          <Sparkles className="h-2.5 w-2.5" />
+                          <span className="truncate">{item.reason}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {weeklyTrends.length > 0 && (
+            <div className="mt-4 border-t border-zinc-100 pt-3">
+              <span className="text-[11px] font-black uppercase tracking-wider text-zinc-400 block mb-2">
+                Temas da semana
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {weeklyTrends.map((trend) => (
+                  <button
+                    key={trend.tag}
+                    type="button"
+                    onClick={() => navigate(`/busca?q=%23${encodeURIComponent(trend.tag)}`)}
+                    className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:border-violet-400 hover:text-[#4d0cff] transition"
+                  >
+                    <span>#{trend.tag}</span>
+                    <span className="text-[10px] text-zinc-400">· {trend.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Rodapé institucional com link das Diretrizes */}

@@ -78,8 +78,8 @@ export default function ShareDialog({
           Copiar link direto da publicação
         </button>
         <p className="pb-1 text-[11px] leading-relaxed text-zinc-400">
-          WhatsApp, X (Twitter) e Telegram abrem telas de compartilhamento direto. Instagram e
-          TikTok copiam o link pronto para você colar no app.
+          WhatsApp, X, Reddit, Threads, Pinterest e Telegram abrem telas de compartilhamento direto.
+          Instagram e TikTok copiam o link pronto para você colar no app.
         </p>
       </DialogContent>
     </Dialog>

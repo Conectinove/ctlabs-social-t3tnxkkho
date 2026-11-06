@@ -542,10 +542,20 @@ export interface SupportTicket {
   subject: string
   message: string
   status: 'aberto' | 'em_analise' | 'respondido' | 'fechado'
-  created?: string
-  updated?: string
+  created: string
+  updated: string
 }
 
+export interface HiddenAuthor {
+  id: string
+  user: string
+  author: string
+  created: string
+  updated: string
+  expand?: {
+    author?: User
+  }
+}
 export type NotificationType =
   | 'like'
   | 'comment'

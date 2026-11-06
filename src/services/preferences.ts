@@ -1,5 +1,5 @@
 import pb from '@/lib/pocketbase/client'
-import { SavedPost, HiddenPost, SupportTicket, Post } from '@/types'
+import { SavedPost, HiddenPost, SupportTicket, Post, HiddenAuthor } from '@/types'
 
 /** Salva/favorita um post */
 export async function savePost(postId: string): Promise<SavedPost> {
@@ -126,6 +126,72 @@ export async function getMySupportTickets(): Promise<SupportTicket[]> {
   try {
     return await pb.collection('support_tickets').getFullList<SupportTicket>({
       filter: `user='${userId}'`,
+      sort: '-created',
+    })
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Registra a preferência "Ver menos de @autor".
+ * Posts do autor deixam de aparecer no feed, mas o perfil continua acessível (não é bloqueio).
+ */
+export async function hideAuthor(authorId: string): Promise<HiddenAuthor> {
+  const user = pb.authStore.record
+  if (!user) throw new Error('Não autenticado')
+  if (user.id === authorId) throw new Error('Você não pode ocultar você mesmo')
+
+  return await pb.collection('hidden_authors').create<HiddenAuthor>({
+    user: user.id,
+    author: authorId,
+  })
+}
+
+/**
+ * Remove o autor da lista de autores ocultos (reversão).
+ */
+export async function unhideAuthor(authorId: string): Promise<void> {
+  const user = pb.authStore.record
+  if (!user) throw new Error('Não autenticado')
+
+  const record = await pb
+    .collection('hidden_authors')
+    .getFirstListItem<HiddenAuthor>(`user = "${user.id}" && author = "${authorId}"`)
+  if (record) {
+    await pb.collection('hidden_authors').delete(record.id)
+  }
+}
+
+/**
+ * Retorna os IDs de autores ocultos pelo usuário atual.
+ */
+export async function getHiddenAuthorIds(): Promise<string[]> {
+  const user = pb.authStore.record
+  if (!user) return []
+
+  try {
+    const list = await pb.collection('hidden_authors').getFullList<HiddenAuthor>({
+      filter: `user = "${user.id}"`,
+      fields: 'author',
+    })
+    return list.map((item) => item.author)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Retorna a lista completa de autores ocultos (com expand de author) para exibição e gerenciamento nas Configurações.
+ */
+export async function getHiddenAuthors(): Promise<HiddenAuthor[]> {
+  const user = pb.authStore.record
+  if (!user) return []
+
+  try {
+    return await pb.collection('hidden_authors').getFullList<HiddenAuthor>({
+      filter: `user = "${user.id}"`,
+      expand: 'author',
       sort: '-created',
     })
   } catch {

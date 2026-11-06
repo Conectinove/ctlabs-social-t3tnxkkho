@@ -93,6 +93,7 @@ export default function SettingsPage() {
     | 'subscriptions'
     | 'saved_posts'
     | 'hidden_posts'
+    | 'hidden_authors'
     | 'notifications'
     | 'language'
     | 'custom_tips'
@@ -113,6 +114,10 @@ export default function SettingsPage() {
   // Estado para posts ocultos
   const [hiddenPosts, setHiddenPosts] = useState<Post[]>([])
   const [loadingHidden, setLoadingHidden] = useState(false)
+
+  // Estado para autores ocultos ("Ver menos de @autor")
+  const [hiddenAuthorsList, setHiddenAuthorsList] = useState<any[]>([])
+  const [loadingHiddenAuthors, setLoadingHiddenAuthors] = useState(false)
 
   // Estado para valores de gorjeta personalizados
   const [tipPresetsInput, setTipPresetsInput] = useState<[string, string, string]>([
@@ -246,6 +251,39 @@ export default function SettingsPage() {
       } finally {
         setLoadingHidden(false)
       }
+    }
+  }
+
+  const openHiddenAuthors = async () => {
+    setActiveModal('hidden_authors')
+    if (user?.id) {
+      setLoadingHiddenAuthors(true)
+      try {
+        const { getHiddenAuthors } = await import('@/services/preferences')
+        const authors = await getHiddenAuthors()
+        setHiddenAuthorsList(authors)
+      } finally {
+        setLoadingHiddenAuthors(false)
+      }
+    }
+  }
+
+  const handleUnhideAuthor = async (authorId: string) => {
+    try {
+      const { unhideAuthor } = await import('@/services/preferences')
+      await unhideAuthor(authorId)
+      setHiddenAuthorsList((prev) => prev.filter((item) => item.author !== authorId))
+      toast({
+        title: 'Autor restaurado',
+        description: 'As publicações deste autor voltarão a aparecer no seu feed.',
+      })
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:author-unhidden', {
+          detail: { authorId },
+        }),
+      )
+    } catch {
+      toast({ title: 'Não foi possível restaurar o autor', variant: 'destructive' })
     }
   }
 
@@ -544,6 +582,22 @@ export default function SettingsPage() {
               <div className="flex items-center gap-3">
                 <EyeOff className="h-5 w-5 text-muted-foreground" />
                 <span className="text-sm font-semibold text-foreground">Oculto do Perfil</span>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={openHiddenAuthors}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <EyeOff className="h-5 w-5 text-amber-500" />
+                <div>
+                  <span className="text-sm font-semibold text-foreground">Autores Ocultos</span>
+                  <p className="text-[11px] text-muted-foreground">
+                    Gerenciar contas com "Ver menos"
+                  </p>
+                </div>
               </div>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </button>
@@ -1228,6 +1282,64 @@ export default function SettingsPage() {
                   </Button>
                 </div>
               ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal 7B: Autores Ocultos ("Ver menos de @autor") */}
+      <Dialog
+        open={activeModal === 'hidden_authors'}
+        onOpenChange={(o) => !o && setActiveModal(null)}
+      >
+        <DialogContent className="max-w-md max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <EyeOff className="h-5 w-5 text-amber-500" />
+              Autores Ocultos
+            </DialogTitle>
+            <DialogDescription>
+              Autores que você marcou com &quot;Ver menos&quot;. Os posts deles não aparecem no seu
+              feed, mas você ainda pode visitar o perfil.
+            </DialogDescription>
+          </DialogHeader>
+          {loadingHiddenAuthors ? (
+            <div className="py-8 text-center">
+              <Loader2 className="mx-auto h-6 w-6 animate-spin text-[#4d0cff]" />
+            </div>
+          ) : hiddenAuthorsList.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground">
+              Nenhum autor ocultado. Use a opção &quot;Ver menos de @autor&quot; no menu ⋯ de
+              qualquer publicação.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {hiddenAuthorsList.map((item) => {
+                const targetAuthor = item.expand?.author
+                return (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between rounded-xl border border-border p-3"
+                  >
+                    <div className="max-w-[70%]">
+                      <p className="text-sm font-bold text-foreground">
+                        {targetAuthor?.name || targetAuthor?.username || 'Autor'}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        @{targetAuthor?.username || item.author}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleUnhideAuthor(item.author)}
+                      className="rounded-full text-xs font-semibold hover:border-emerald-500 hover:text-emerald-600"
+                    >
+                      Restaurar
+                    </Button>
+                  </div>
+                )
+              })}
             </div>
           )}
         </DialogContent>

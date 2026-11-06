@@ -19,6 +19,9 @@ export type ShareTargetId =
   | 'instagram'
   | 'facebook'
   | 'linkedin'
+  | 'reddit'
+  | 'threads'
+  | 'pinterest'
   | 'copy'
 
 export interface ShareTarget {
@@ -31,6 +34,9 @@ export const SHARE_TARGETS: ShareTarget[] = [
   { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
   { id: 'twitter', label: 'X (Twitter)', icon: Twitter },
   { id: 'telegram', label: 'Telegram', icon: Send },
+  { id: 'reddit', label: 'Reddit', icon: MessageCircle },
+  { id: 'threads', label: 'Threads', icon: MessageCircle },
+  { id: 'pinterest', label: 'Pinterest', icon: Link2 },
   { id: 'tiktok', label: 'TikTok', icon: Video },
   { id: 'instagram', label: 'Instagram', icon: Instagram },
   { id: 'facebook', label: 'Facebook', icon: Facebook },
@@ -102,6 +108,31 @@ export const shareToLinkedIn = (url: string) => {
   )
 }
 
+export const shareToReddit = (url: string, text: string) => {
+  window.open(
+    `https://reddit.com/submit?url=${encodeURIComponent(url)}&title=${encodeURIComponent(text || 'Confira no Ctlabs Social')}`,
+    '_blank',
+    'noopener,noreferrer,width=650,height=600',
+  )
+}
+
+export const shareToThreads = (url: string, text: string) => {
+  const content = text ? `${text}\n${url}` : url
+  window.open(
+    `https://threads.net/intent/post?text=${encodeURIComponent(content)}`,
+    '_blank',
+    'noopener,noreferrer,width=600,height=560',
+  )
+}
+
+export const shareToPinterest = (url: string, text: string) => {
+  window.open(
+    `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(url)}&description=${encodeURIComponent(text || 'Ctlabs Social')}`,
+    '_blank',
+    'noopener,noreferrer,width=750,height=580',
+  )
+}
+
 /**
  * Instagram não tem share URL web aberta: copia o link e avisa que o
  * compartilhamento final acontece dentro do app do Instagram.
@@ -142,6 +173,12 @@ export const useSocialShare = () => {
         shareToFacebook(url, text)
       } else if (target === 'linkedin') {
         shareToLinkedIn(url)
+      } else if (target === 'reddit') {
+        shareToReddit(url, text)
+      } else if (target === 'threads') {
+        shareToThreads(url, text)
+      } else if (target === 'pinterest') {
+        shareToPinterest(url, text)
       } else if (target === 'instagram') {
         const message = await shareToInstagram(url)
         toast({ title: message })

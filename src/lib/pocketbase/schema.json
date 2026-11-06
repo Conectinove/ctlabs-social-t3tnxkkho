@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T04:25:15.761Z",
+  "generatedAt": "2026-11-06T04:56:02.760Z",
   "collections": [
     {
       "name": "users",
@@ -2548,6 +2548,51 @@
       "indexes": [
         "CREATE INDEX idx_ambassador_app_user ON ambassador_applications (user)",
         "CREATE INDEX idx_ambassador_app_status ON ambassador_applications (status)"
+      ]
+    },
+    {
+      "name": "hidden_authors",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "author",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_hidden_authors_user_author ON hidden_authors (user, author)",
+        "CREATE INDEX idx_hidden_authors_user ON hidden_authors (user)"
       ]
     }
   ]

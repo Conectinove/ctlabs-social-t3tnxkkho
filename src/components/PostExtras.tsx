@@ -116,6 +116,7 @@ export function PostMenu({
   onPostUpdated?: (updated: Post) => void
   onPostDeleted?: (postId: string) => void
   onMutedTopic?: (topic: string) => void
+  onHideAuthor?: (authorId: string) => void
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -125,6 +126,7 @@ export function PostMenu({
   const [blockConfirmOpen, setBlockConfirmOpen] = useState(false)
   const [blocking, setBlocking] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
+  const [hidingAuthor, setHidingAuthor] = useState(false)
 
   useEffect(() => {
     if (user?.id && post.id) {
@@ -252,6 +254,39 @@ export function PostMenu({
     }
   }
 
+  const handleSeeLessAuthor = async () => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    if (!author?.id) return
+    setHidingAuthor(true)
+    try {
+      const { hideAuthor } = await import('@/services/preferences')
+      await hideAuthor(author.id)
+      toast({
+        title: `Ver menos de @${author.username || 'autor'}`,
+        description:
+          'Posts deste autor não aparecerão mais no seu feed. Você pode reverter isso nas Configurações.',
+      })
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:author-hidden', {
+          detail: { authorId: author.id },
+        }),
+      )
+      onHideAuthor?.(author.id)
+      onBlocked?.(author.id)
+    } catch (err) {
+      toast({
+        title: 'Não foi possível salvar preferência',
+        description: err instanceof Error ? err.message : '',
+        variant: 'destructive',
+      })
+    } finally {
+      setHidingAuthor(false)
+    }
+  }
+
   return (
     <>
       <DropdownMenu>
@@ -351,6 +386,15 @@ export function PostMenu({
 
           {!isOwnPost && (
             <>
+              <DropdownMenuItem
+                className="cursor-pointer text-zinc-700 hover:text-amber-600 focus:text-amber-600"
+                disabled={hidingAuthor}
+                onSelect={handleSeeLessAuthor}
+              >
+                <EyeOff className="mr-2 h-4 w-4 text-amber-500" />
+                Ver menos de @{author?.username || 'autor'}
+              </DropdownMenuItem>
+
               <DropdownMenuItem
                 className="cursor-pointer text-red-600 focus:text-red-600"
                 onSelect={() => {

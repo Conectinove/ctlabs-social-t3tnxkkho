@@ -46,14 +46,20 @@ export const getPosts = async (options?: {
   if (uid) {
     try {
       const { getMyBlockRelationshipIds } = await import('@/services/blocks')
-      const { allHiddenUserIds } = await getMyBlockRelationshipIds(uid)
-      if (allHiddenUserIds.length > 0) {
+      const { getHiddenAuthorIds } = await import('@/services/preferences')
+      const [{ allHiddenUserIds }, hiddenAuthors] = await Promise.all([
+        getMyBlockRelationshipIds(uid),
+        getHiddenAuthorIds().catch(() => []),
+      ])
+
+      const excludedUserIds = new Set([...allHiddenUserIds, ...hiddenAuthors])
+
+      if (excludedUserIds.size > 0) {
         items = items.filter((p) => {
           const authorId = p.author
           const repostAuthor = p.expand?.repost_of?.author
           return (
-            !allHiddenUserIds.includes(authorId) &&
-            (!repostAuthor || !allHiddenUserIds.includes(repostAuthor))
+            !excludedUserIds.has(authorId) && (!repostAuthor || !excludedUserIds.has(repostAuthor))
           )
         })
       }

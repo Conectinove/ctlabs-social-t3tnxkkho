@@ -835,11 +835,15 @@ export default function CreatorSubscriptionDialog({
                           {priceFormatted}
                         </span>
                         <span className="font-black text-emerald-700">
-                          {formatBRL(finalPriceCents)}/mês
+                          {formatBRL(finalPriceCents)}
+                          {isLifetime ? ' (único)' : '/mês'}
                         </span>
                       </div>
                     ) : (
-                      <span className="font-black text-emerald-700">{priceFormatted}/mês</span>
+                      <span className="font-black text-emerald-700">
+                        {priceFormatted}
+                        {isLifetime ? ' (único)' : '/mês'}
+                      </span>
                     )}
                   </div>
                 </div>
