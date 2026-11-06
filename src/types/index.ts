@@ -715,3 +715,50 @@ export interface AmbassadorLevelInfo {
   icon: string
   rewards: string[]
 }
+
+// -------------------------------------------------------------
+// Ctlabs Labs — AI Media Studio (inspirado em Genspark)
+// -------------------------------------------------------------
+
+export type LabsMediaType = 'geral' | 'video' | 'imagem' | 'audio' | '3d' | 'html'
+export type LabsQuality = 'standard' | 'hd' | 'ultra'
+export type LabsCanvasStatus = 'rascunho' | 'fila_demo' | 'concluido' | 'falhou'
+export type LabsTemplateCategory = 'destaque' | 'inspire_se' | 'ferramenta' | 'anuncios'
+
+export interface LabsCanvas {
+  id: string
+  user: string
+  title: string
+  prompt?: string
+  media_type: 'geral' | 'video' | 'imagem' | 'audio' | '3d'
+  quality: LabsQuality
+  status: LabsCanvasStatus
+  thumbnail_url?: string
+  preview_url?: string
+  result_notes?: string
+  model_name?: string
+  tags?: string[]
+  created: string
+  updated: string
+  expand?: {
+    user?: User
+  }
+}
+
+export interface LabsTemplate {
+  id: string
+  title: string
+  description?: string
+  prompt_template?: string
+  category: LabsTemplateCategory
+  media_type: LabsMediaType
+  badge?: string
+  thumbnail_url?: string
+  model_name?: string
+  author_name?: string
+  views_count?: number
+  likes_count?: number
+  featured_order?: number
+  created: string
+  updated: string
+}

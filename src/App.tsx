@@ -29,6 +29,8 @@ import GroupsPage from '@/pages/GroupsPage'
 import SavedPostsPage from '@/pages/SavedPostsPage'
 import AmbassadorsPage from '@/pages/AmbassadorsPage'
 import AffiliateLandingPage from '@/pages/AffiliateLandingPage'
+import LabsPage from '@/pages/LabsPage'
+import LabsCanvasDetailPage from '@/pages/LabsCanvasDetailPage'
 import NotFound from '@/pages/NotFound'
 import Layout from '@/components/Layout'
 
@@ -75,6 +77,8 @@ const App = () => (
                   <Route path="/posts-salvos" element={<SavedPostsPage />} />
                   <Route path="/embaixadores" element={<AmbassadorsPage />} />
                   <Route path="/afiliado/:code" element={<AffiliateLandingPage />} />
+                  <Route path="/labs" element={<LabsPage />} />
+                  <Route path="/labs/canvas/:id" element={<LabsCanvasDetailPage />} />
                   <Route path="*" element={<NotFound />} />
                 </Route>
               </Routes>

@@ -8,6 +8,7 @@ import {
   Search,
   ShieldCheck,
   Users2,
+  Sparkles,
 } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { cn } from '@/lib/utils'
@@ -58,6 +59,13 @@ export default function MobileNavigation() {
             title="Grupos"
           >
             <Users2 className="h-4 w-4" />
+          </button>
+          <button
+            onClick={() => navigate('/labs')}
+            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100"
+            title="Labs AI Studio"
+          >
+            <Sparkles className="h-4 w-4 text-[#4d0cff]" />
           </button>
           <button
             onClick={() => navigate('/eventos')}

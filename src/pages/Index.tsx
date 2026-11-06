@@ -15,6 +15,9 @@ import { cn } from '@/lib/utils'
 import { Post, User as UserType, Community } from '@/types'
 import { getPosts, withPollData } from '@/services/posts'
 import { getRecommendedPosts } from '@/services/recommendationPosts'
+import { withNetworkRetry } from '@/lib/networkRetry'
+import { Button } from '@/components/ui/button'
+import { WifiOff, RotateCcw } from 'lucide-react'
 import {
   getRecommendationContext,
   getRecommendationReason,
@@ -48,6 +51,8 @@ const Index = () => {
   const [trendingCommunities, setTrendingCommunities] = useState<Community[]>([])
   const [trendingTags, setTrendingTags] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
+  const [networkError, setNetworkError] = useState<string | null>(null)
+  const [retrying, setRetrying] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   const [recContext, setRecContext] = useState<RecommendationContext>({
     followingIds: [],
@@ -62,15 +67,33 @@ const Index = () => {
 
   const load = async () => {
     setLoading(true)
+    setNetworkError(null)
     try {
-      const [items, following, suggested, comms, rContext, smartSuggs] = await Promise.all([
-        getRecommendedPosts(),
-        user ? getFollowingIds(user.id) : Promise.resolve([]),
-        getUsers({ limit: 6 }).catch(() => [] as UserType[]),
-        getCommunities(4).catch(() => [] as Community[]),
-        getRecommendationContext(user?.id),
-        getSmartCreatorSuggestions(user?.id, 3).catch(() => [] as CreatorSuggestion[]),
-      ])
+      // Carregamento com resiliência: retry automático em falhas transitórias de rede
+      const [items, following, suggested, comms, rContext, smartSuggs] = await withNetworkRetry(
+        async () => {
+          return await Promise.all([
+            getRecommendedPosts().catch(() => [] as Post[]),
+            user ? getFollowingIds(user.id).catch(() => [] as string[]) : Promise.resolve([]),
+            getUsers({ limit: 6 }).catch(() => [] as UserType[]),
+            getCommunities(4).catch(() => [] as Community[]),
+            getRecommendationContext(user?.id).catch(() => ({
+              followingIds: [],
+              joinedCommunityIds: [],
+              interactedAuthorIds: [],
+              interactedTags: [],
+            })),
+            getSmartCreatorSuggestions(user?.id, 3).catch(() => [] as CreatorSuggestion[]),
+          ])
+        },
+        {
+          retries: 2,
+          delayMs: 400,
+          onRetry: () => {
+            setRetrying(true)
+          },
+        },
+      )
       setRecContext(rContext)
       setSimilarCreators(smartSuggs)
       const pollMap = await withPollData(items, user?.id)
@@ -107,8 +130,11 @@ const Index = () => {
       ]
       defaultTags.forEach((t) => tagSet.add(t))
       setTrendingTags(Array.from(tagSet).slice(0, 8))
+    } catch (err: unknown) {
+      setNetworkError('Instabilidade ao conectar com o Ctlabs. Verifique sua conexão à internet.')
     } finally {
       setLoading(false)
+      setRetrying(false)
     }
   }
 
@@ -248,11 +274,34 @@ const Index = () => {
         <div className="grid min-h-[420px] place-items-center">
           <div className="text-center">
             <Loader2 className="mx-auto h-7 w-7 animate-spin text-[#4d0cff]" />
-            <p className="mt-3 text-xs text-zinc-400">Carregando seu feed...</p>
+            <p className="mt-3 text-xs text-zinc-400">
+              {retrying
+                ? 'Reconectando ao Ctlabs Social (tentativa de rede)...'
+                : 'Carregando seu feed...'}
+            </p>
           </div>
         </div>
       )}
+      {!loading && networkError && (
+        <div className="m-4 rounded-2xl border border-rose-200 bg-rose-50/70 p-6 text-center dark:border-rose-900/50 dark:bg-rose-950/20">
+          <WifiOff className="mx-auto h-8 w-8 text-rose-500 mb-2" />
+          <h3 className="text-sm font-bold text-rose-950 dark:text-rose-200">
+            Falha de Conexão com o Feed
+          </h3>
+          <p className="mt-1 text-xs text-rose-700 dark:text-rose-300">{networkError}</p>
+          <Button
+            onClick={() => load()}
+            variant="outline"
+            size="sm"
+            className="mt-4 rounded-full border-rose-300 text-rose-900 hover:bg-rose-100 dark:border-rose-800 dark:text-rose-100 gap-1.5"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+            Tentar novamente
+          </Button>
+        </div>
+      )}
       {!loading &&
+        !networkError &&
         visiblePosts.map((post) => (
           <PostCard
             key={post.id}

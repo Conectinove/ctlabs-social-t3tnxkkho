@@ -30,11 +30,11 @@ export default function CommunityOnboardingCard({
 
   if (dismissed) return null
 
-  // Etapas de ativação
-  const hasProfileInfo = Boolean(user && user.bio && user.bio.trim().length > 0)
-  const hasAvatar = Boolean(user && user.avatar)
-  const isProfileComplete = hasProfileInfo || hasAvatar
-  const isFollowingAnyone = followingCount > 0
+  // Etapas de ativação seguras contra dados nulos/novos usuários
+  const hasProfileInfo = Boolean(user?.bio && user.bio.trim().length > 0)
+  const hasAvatar = Boolean(user?.avatar)
+  const isProfileComplete = Boolean(hasProfileInfo || hasAvatar)
+  const isFollowingAnyone = (followingCount || 0) > 0
 
   const steps = [
     {
@@ -119,11 +119,11 @@ export default function CommunityOnboardingCard({
             <div className="h-2 flex-1 rounded-full bg-zinc-200 overflow-hidden">
               <div
                 className="h-full bg-gradient-to-r from-[#4d0cff] to-violet-500 transition-all duration-500 rounded-full"
-                style={{ width: `${Math.max(10, progressPercent)}%` }}
+                style={{ width: `${Math.max(12, progressPercent)}%` }}
               />
             </div>
             <span className="text-[11px] font-bold text-zinc-600 shrink-0">
-              {completedCount} de {steps.length} concluídos
+              {completedCount} de {steps.length} concluídos ({progressPercent}%)
             </span>
           </div>
         </div>

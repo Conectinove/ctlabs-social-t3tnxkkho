@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T04:56:02.760Z",
+  "generatedAt": "2026-11-06T05:20:21.917Z",
   "collections": [
     {
       "name": "users",
@@ -2593,6 +2593,212 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_hidden_authors_user_author ON hidden_authors (user, author)",
         "CREATE INDEX idx_hidden_authors_user ON hidden_authors (user)"
+      ]
+    },
+    {
+      "name": "labs_canvases",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "prompt",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "media_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["geral", "video", "imagem", "audio", "3d"]
+        },
+        {
+          "name": "quality",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["standard", "hd", "ultra"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["rascunho", "fila_demo", "concluido", "falhou"]
+        },
+        {
+          "name": "thumbnail_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "preview_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "result_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "model_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "tags",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_labs_canvases_user ON labs_canvases (user)",
+        "CREATE INDEX idx_labs_canvases_user_created ON labs_canvases (user, created DESC)"
+      ]
+    },
+    {
+      "name": "labs_templates",
+      "type": "base",
+      "apiRules": {
+        "list": "",
+        "view": "",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prompt_template",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["destaque", "inspire_se", "ferramenta", "anuncios"]
+        },
+        {
+          "name": "media_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["video", "imagem", "audio", "3d", "html", "geral"]
+        },
+        {
+          "name": "badge",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "thumbnail_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "model_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "author_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "views_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "likes_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "featured_order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_labs_templates_category ON labs_templates (category)",
+        "CREATE INDEX idx_labs_templates_type ON labs_templates (media_type)"
       ]
     }
   ]

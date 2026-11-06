@@ -19,6 +19,7 @@ import {
   Users2,
   Calendar,
   Award,
+  Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -36,6 +37,7 @@ const navigation = [
   { label: 'Galeria', icon: GalleryHorizontal, href: '/galeria' },
   { label: 'Notificações', icon: Bell, href: '/notificacoes' },
   { label: 'Conversas', icon: MessageSquare, href: '/conversas' },
+  { label: 'Labs', icon: Sparkles, href: '/labs' },
   { label: 'Grupos', icon: Users2, href: '/grupos' },
   { label: 'Eventos', icon: Calendar, href: '/eventos' },
   { label: 'Salvos', icon: Bookmark, href: '/salvos' },
