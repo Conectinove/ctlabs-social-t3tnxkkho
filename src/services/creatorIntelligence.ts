@@ -207,11 +207,20 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
     contentSuggestions.push({
       id: 'best-schedule-rec',
       title: `Publique às ${bestHour}:00 na ${DAY_NAMES[bestDay]}`,
-      description: `Seus posts têm o pico de engajamento neste período com maior taxa de resposta e visualizações.`,
-      reason: `Calculado a partir de ${myPosts.length} post(s) do seu histórico de interações.`,
+      description:
+        myPosts.length > 0
+          ? `Seus posts têm o pico de engajamento neste período com maior taxa de resposta e visualizações.`
+          : `Horário nobre da comunidade Ctlabs com maior volume de membros ativos navegando pelo feed.`,
+      reason:
+        myPosts.length > 0
+          ? `Calculado a partir de ${myPosts.length} post(s) do seu histórico de interações.`
+          : `Recomendação inicial da comunidade Ctlabs baseada no tráfego geral da plataforma.`,
       category: 'best_schedule',
       actionLabel: 'Agendar Novo Post',
       actionType: 'schedule_post',
+      initialData: {
+        suggestedText: 'Novidades chegando por aqui! Acompanhem o que vem a seguir.',
+      },
     })
 
     // B. Hashtags ou Temas em Alta
@@ -243,6 +252,10 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
         category: 'missing_format',
         actionLabel: 'Criar Enquete',
         actionType: 'create_poll',
+        initialData: {
+          format: 'poll',
+          suggestedText: 'Qual tipo de conteúdo vocês mais querem ver por aqui?',
+        },
       })
     } else if (!formatsUsed.has('video')) {
       contentSuggestions.push({

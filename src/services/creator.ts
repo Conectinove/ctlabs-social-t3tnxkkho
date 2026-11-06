@@ -32,6 +32,8 @@ export interface CreatorDailyActivity {
 export interface CreatorPostStats {
   totalPosts: number
   totalViews: number
+  recentReach: number // Alcance estimado dos últimos 7 dias
+  commentReplyRate: number // Taxa estimada de interação/resposta nos posts (%)
   totalLikes: number
   totalComments: number
   totalShares: number
@@ -117,6 +119,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   let totalBookmarks = 0
   let totalPollVotes = 0
   let totalViews = 0
+  let recentReach = 0
   let followersCount = 0
   const postMetricsList: CreatorPostMetricItem[] = []
 
@@ -192,6 +195,8 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     }
 
     // Calcular métricas brutas
+    const sevenDaysAgoTime = now.getTime() - 7 * 24 * 60 * 60 * 1000
+
     for (const p of myAllPosts) {
       const l = p.likes_count || 0
       const c = p.comments_count || 0
@@ -209,6 +214,10 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
 
       const views = Math.max(1, l * 8 + c * 12 + s * 15 + r * 10 + b * 5 + 25)
       totalViews += views
+
+      if (p.created && new Date(p.created).getTime() >= sevenDaysAgoTime) {
+        recentReach += views
+      }
 
       const interactions = l + c + s + r + b + pv
       // Taxa de engajamento relativa a seguidores (ou base mínima de 1 seguidor para evitar div por 0)
@@ -260,6 +269,15 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     followersCount > 0
       ? Number(((averageInteractionsPerPost / followersCount) * 100).toFixed(1))
       : 0
+
+  // Se não houver posts nos últimos 7 dias mas existirem posts gerais, estimar alcance proporcional
+  if (recentReach === 0 && totalViews > 0) {
+    recentReach = Math.min(totalViews, Math.round(totalViews * 0.35))
+  }
+
+  // Taxa estimada de resposta/comentários por post (base de 100%)
+  const commentReplyRate =
+    totalPosts > 0 ? Math.min(100, Math.round((totalComments / totalPosts) * 20)) : 0
 
   for (const item of postMetricsList) {
     if (averageInteractionsPerPost > 0) {
@@ -524,6 +542,8 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     postStats: {
       totalPosts,
       totalViews,
+      recentReach,
+      commentReplyRate,
       totalLikes,
       totalComments,
       totalShares,

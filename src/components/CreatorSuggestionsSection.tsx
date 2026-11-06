@@ -30,6 +30,10 @@ import {
 interface Props {
   creatorId: string
   onOpenCreatePost?: (initialData?: any) => void
+  onOpenBundleDialog?: () => void
+  onOpenTiersDialog?: () => void
+  onOpenCouponDialog?: () => void
+  onOpenTipSettings?: () => void
   onSwitchTab?: (tabKey: string) => void
   onNavigate?: (path: string) => void
 }
@@ -37,6 +41,10 @@ interface Props {
 export function CreatorSuggestionsSection({
   creatorId,
   onOpenCreatePost,
+  onOpenBundleDialog,
+  onOpenTiersDialog,
+  onOpenCouponDialog,
+  onOpenTipSettings,
   onSwitchTab,
   onNavigate,
 }: Props) {
@@ -70,6 +78,26 @@ export function CreatorSuggestionsSection({
   }
 
   const handleMonetizeAction = (sug: MonetizationSuggestion) => {
+    if (sug.category === 'bundle' && onOpenBundleDialog) {
+      onOpenBundleDialog()
+      return
+    }
+    if (sug.category === 'subscription_tier' && onOpenTiersDialog) {
+      onOpenTiersDialog()
+      return
+    }
+    if (sug.category === 'coupon' && onOpenCouponDialog) {
+      onOpenCouponDialog()
+      return
+    }
+    if (sug.category === 'sponsored' && onOpenCreatePost) {
+      onOpenCreatePost({
+        isSponsored: true,
+        sponsorName: 'Parceiro Oficial',
+        suggestedText: 'Parceria oficial com [Nome da Marca]. Confira as novidades!',
+      })
+      return
+    }
     if (sug.actionPath && onNavigate) {
       onNavigate(sug.actionPath)
       return
@@ -135,64 +163,84 @@ export function CreatorSuggestionsSection({
         </CardHeader>
 
         <CardContent className="p-5 pt-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {contentSuggestions.map((sug) => {
-              const getIcon = () => {
-                switch (sug.category) {
-                  case 'trending_hashtag':
-                    return <TrendingUp className="h-4 w-4 text-emerald-500" />
-                  case 'best_schedule':
-                    return <Clock className="h-4 w-4 text-blue-500" />
-                  case 'missing_format':
-                    return <Sparkles className="h-4 w-4 text-amber-500" />
-                  case 'community_trend':
-                    return <Users className="h-4 w-4 text-purple-500" />
-                  default:
-                    return <Sparkles className="h-4 w-4 text-[#4d0cff]" />
-                }
-              }
-
-              return (
-                <div
-                  key={sug.id}
-                  className="flex flex-col justify-between rounded-2xl border border-border/80 bg-muted/20 p-4 transition hover:border-blue-400/50 hover:bg-muted/40"
+          {contentSuggestions.length === 0 ? (
+            <div className="py-8 text-center text-xs text-muted-foreground rounded-2xl bg-muted/20 border border-border/60 p-6 space-y-2">
+              <Sparkles className="mx-auto h-8 w-8 text-blue-500 opacity-60" />
+              <p className="font-bold text-foreground text-sm">Pronto para começar!</p>
+              <p className="max-w-md mx-auto">
+                Publique seu primeiro conteúdo para desbloquear sugestões inteligentes de horário,
+                tendências e formatos adaptados ao seu público.
+              </p>
+              <div className="pt-2">
+                <Button
+                  size="sm"
+                  onClick={() => onOpenCreatePost?.()}
+                  className="rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <div className="grid h-7 w-7 place-items-center rounded-lg bg-background border border-border/60">
-                          {getIcon()}
+                  Criar Primeiro Post
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {contentSuggestions.map((sug) => {
+                const getIcon = () => {
+                  switch (sug.category) {
+                    case 'trending_hashtag':
+                      return <TrendingUp className="h-4 w-4 text-emerald-500" />
+                    case 'best_schedule':
+                      return <Clock className="h-4 w-4 text-blue-500" />
+                    case 'missing_format':
+                      return <Sparkles className="h-4 w-4 text-amber-500" />
+                    case 'community_trend':
+                      return <Users className="h-4 w-4 text-purple-500" />
+                    default:
+                      return <Sparkles className="h-4 w-4 text-[#4d0cff]" />
+                  }
+                }
+
+                return (
+                  <div
+                    key={sug.id}
+                    className="flex flex-col justify-between rounded-2xl border border-border/80 bg-muted/20 p-4 transition hover:border-blue-400/50 hover:bg-muted/40"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="grid h-7 w-7 place-items-center rounded-lg bg-background border border-border/60">
+                            {getIcon()}
+                          </div>
+                          <h4 className="text-xs font-black text-foreground line-clamp-1">
+                            {sug.title}
+                          </h4>
                         </div>
-                        <h4 className="text-xs font-black text-foreground line-clamp-1">
-                          {sug.title}
-                        </h4>
+                      </div>
+
+                      <p className="text-xs text-foreground/90 font-medium leading-relaxed">
+                        {sug.description}
+                      </p>
+
+                      <div className="rounded-xl bg-background/80 border border-border/60 p-2 text-[11px] text-muted-foreground">
+                        <span className="font-bold text-foreground">Motivo: </span>
+                        {sug.reason}
                       </div>
                     </div>
 
-                    <p className="text-xs text-foreground/90 font-medium leading-relaxed">
-                      {sug.description}
-                    </p>
-
-                    <div className="rounded-xl bg-background/80 border border-border/60 p-2 text-[11px] text-muted-foreground">
-                      <span className="font-bold text-foreground">Motivo: </span>
-                      {sug.reason}
+                    <div className="pt-3 mt-2 border-t border-border/40 flex justify-end">
+                      <Button
+                        size="sm"
+                        onClick={() => handleContentAction(sug)}
+                        className="rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5 h-8 px-3"
+                      >
+                        {sug.actionLabel}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                   </div>
-
-                  <div className="pt-3 mt-2 border-t border-border/40 flex justify-end">
-                    <Button
-                      size="sm"
-                      onClick={() => handleContentAction(sug)}
-                      className="rounded-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5 h-8 px-3"
-                    >
-                      {sug.actionLabel}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -227,72 +275,83 @@ export function CreatorSuggestionsSection({
         </CardHeader>
 
         <CardContent className="p-5 pt-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {monetizationSuggestions.map((sug) => {
-              const getIcon = () => {
-                switch (sug.category) {
-                  case 'bundle':
-                    return <Package className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  case 'subscription_tier':
-                    return <Layers className="h-4 w-4 text-[#4d0cff]" />
-                  case 'paid_group':
-                    return <Users className="h-4 w-4 text-amber-500" />
-                  case 'coupon':
-                    return <Tag className="h-4 w-4 text-rose-500" />
-                  default:
-                    return <Sparkles className="h-4 w-4 text-emerald-500" />
+          {monetizationSuggestions.length === 0 ? (
+            <div className="py-8 text-center text-xs text-muted-foreground rounded-2xl bg-muted/20 border border-border/60 p-6 space-y-2">
+              <DollarSign className="mx-auto h-8 w-8 text-emerald-500 opacity-60" />
+              <p className="font-bold text-foreground text-sm">Tudo configurado com sucesso</p>
+              <p className="max-w-md mx-auto">
+                Seus canais de monetização e planos já estão ativos. Novas oportunidades serão
+                sugeridas conforme sua comunidade interage.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {monetizationSuggestions.map((sug) => {
+                const getIcon = () => {
+                  switch (sug.category) {
+                    case 'bundle':
+                      return <Package className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    case 'subscription_tier':
+                      return <Layers className="h-4 w-4 text-[#4d0cff]" />
+                    case 'paid_group':
+                      return <Users className="h-4 w-4 text-amber-500" />
+                    case 'coupon':
+                      return <Tag className="h-4 w-4 text-rose-500" />
+                    default:
+                      return <Sparkles className="h-4 w-4 text-emerald-500" />
+                  }
                 }
-              }
 
-              return (
-                <div
-                  key={sug.id}
-                  className="flex flex-col justify-between rounded-2xl border border-border/80 bg-muted/20 p-4 transition hover:border-emerald-400/50 hover:bg-muted/40"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <div className="grid h-7 w-7 place-items-center rounded-lg bg-background border border-border/60">
-                          {getIcon()}
+                return (
+                  <div
+                    key={sug.id}
+                    className="flex flex-col justify-between rounded-2xl border border-border/80 bg-muted/20 p-4 transition hover:border-emerald-400/50 hover:bg-muted/40"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="grid h-7 w-7 place-items-center rounded-lg bg-background border border-border/60">
+                            {getIcon()}
+                          </div>
+                          <h4 className="text-xs font-black text-foreground line-clamp-1">
+                            {sug.title}
+                          </h4>
                         </div>
-                        <h4 className="text-xs font-black text-foreground line-clamp-1">
-                          {sug.title}
-                        </h4>
+                        {sug.badgeText && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[9px] font-bold uppercase tracking-wider shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          >
+                            {sug.badgeText}
+                          </Badge>
+                        )}
                       </div>
-                      {sug.badgeText && (
-                        <Badge
-                          variant="secondary"
-                          className="text-[9px] font-bold uppercase tracking-wider shrink-0 bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                        >
-                          {sug.badgeText}
-                        </Badge>
-                      )}
+
+                      <p className="text-xs text-foreground/90 font-medium leading-relaxed">
+                        {sug.description}
+                      </p>
+
+                      <div className="rounded-xl bg-background/80 border border-border/60 p-2 text-[11px] text-muted-foreground">
+                        <span className="font-bold text-foreground">Motivo: </span>
+                        {sug.reason}
+                      </div>
                     </div>
 
-                    <p className="text-xs text-foreground/90 font-medium leading-relaxed">
-                      {sug.description}
-                    </p>
-
-                    <div className="rounded-xl bg-background/80 border border-border/60 p-2 text-[11px] text-muted-foreground">
-                      <span className="font-bold text-foreground">Motivo: </span>
-                      {sug.reason}
+                    <div className="pt-3 mt-2 border-t border-border/40 flex justify-end">
+                      <Button
+                        size="sm"
+                        onClick={() => handleMonetizeAction(sug)}
+                        className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 h-8 px-3"
+                      >
+                        {sug.actionLabel}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
                     </div>
                   </div>
-
-                  <div className="pt-3 mt-2 border-t border-border/40 flex justify-end">
-                    <Button
-                      size="sm"
-                      onClick={() => handleMonetizeAction(sug)}
-                      className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 h-8 px-3"
-                    >
-                      {sug.actionLabel}
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

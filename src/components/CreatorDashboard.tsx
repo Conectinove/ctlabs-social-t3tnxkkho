@@ -33,10 +33,16 @@ import { CreatorBadgeStatus } from '@/types'
 import CreatorGoalsAndCouponsSection from '@/components/CreatorGoalsAndCouponsSection'
 import CreatorAudienceSection from '@/components/CreatorAudienceSection'
 import CreatorAffiliateSection from '@/components/CreatorAffiliateSection'
+import { CreatorSuggestionsSection } from '@/components/CreatorSuggestionsSection'
+import CreatePostDialog, { CreatePostInitialData } from '@/components/CreatePostDialog'
+import CreateBundleDialog from '@/components/CreateBundleDialog'
+import EditSubscriptionSettingsDialog from '@/components/EditSubscriptionSettingsDialog'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { useAuth } from '@/contexts/AuthContext'
+import { useNavigate } from 'react-router-dom'
 
 interface CreatorDashboardProps {
   userId: string
@@ -44,10 +50,20 @@ interface CreatorDashboardProps {
 }
 
 export default function CreatorDashboard({ userId, isOwnProfile = false }: CreatorDashboardProps) {
+  const { user } = useAuth()
+  const navigate = useNavigate()
   const [summary, setSummary] = useState<CreatorRevenueSummary | null>(null)
   const [supporters, setSupporters] = useState<SupporterLeaderboardItem[]>([])
   const [badges, setBadges] = useState<CreatorBadgeStatus[]>([])
   const [loading, setLoading] = useState(true)
+
+  // Estados dos modais acionados pelas sugestões
+  const [createPostOpen, setCreatePostOpen] = useState(false)
+  const [createPostInitialData, setCreatePostInitialData] = useState<CreatePostInitialData | null>(
+    null,
+  )
+  const [bundleDialogOpen, setBundleDialogOpen] = useState(false)
+  const [tiersDialogOpen, setTiersDialogOpen] = useState(false)
 
   useEffect(() => {
     if (userId) {
@@ -210,11 +226,33 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
         </div>
       </div>
 
+      {/* Sugestões de Conteúdo e Monetização para o Criador */}
+      <div id="creator-suggestions-anchor">
+        <CreatorSuggestionsSection
+          creatorId={userId}
+          onOpenCreatePost={(initial) => {
+            setCreatePostInitialData(initial || null)
+            setCreatePostOpen(true)
+          }}
+          onOpenBundleDialog={() => setBundleDialogOpen(true)}
+          onOpenTiersDialog={() => setTiersDialogOpen(true)}
+          onOpenCouponDialog={() => {
+            const el = document.getElementById('creator-goals-coupons-section')
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth' })
+            }
+          }}
+          onNavigate={(path) => navigate(path)}
+        />
+      </div>
+
       {/* Metas Mensais e Cupons Promocionais */}
-      <CreatorGoalsAndCouponsSection
-        creatorId={userId}
-        monthlyTotalCents={summary.totalRevenueCents}
-      />
+      <div id="creator-goals-coupons-section">
+        <CreatorGoalsAndCouponsSection
+          creatorId={userId}
+          monthlyTotalCents={summary.totalRevenueCents}
+        />
+      </div>
 
       {/* Conquistas e Badges de Criador com Progresso */}
       <div className="rounded-3xl border border-border bg-card p-6 shadow-xs">
@@ -446,9 +484,27 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
           </Badge>
         </div>
 
-        {/* Cards principais de números */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {/* Visualizações estimadas */}
+        {/* Cards principais de números com nova métrica de alcance recente */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {/* Alcance Recente (7 dias) - NOVA MÉTRICA */}
+          <Card className="rounded-2xl border-violet-200/80 bg-violet-50/40 dark:border-violet-900/40 dark:bg-violet-950/20 shadow-xs">
+            <CardHeader className="p-4 pb-2">
+              <CardTitle className="flex items-center justify-between text-[11px] font-bold text-violet-700 dark:text-violet-300 uppercase">
+                <span>Alcance (7d)</span>
+                <TrendingUp className="h-4 w-4 text-violet-600" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0">
+              <div className="text-2xl font-black text-violet-900 dark:text-violet-100">
+                {(summary.postStats?.recentReach || 0).toLocaleString('pt-BR')}
+              </div>
+              <p className="mt-1 text-[11px] text-violet-700/80 dark:text-violet-300/80 font-medium">
+                Últimos 7 dias
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Visualizações acumuladas */}
           <Card className="rounded-2xl border-border bg-card shadow-xs">
             <CardHeader className="p-4 pb-2">
               <CardTitle className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
@@ -496,7 +552,23 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
             </CardContent>
           </Card>
 
-          {/* Compartilhamentos */}
+          {/* Taxa de Resposta / Interação - MÉTRICA COMPLEMENTAR */}
+          <Card className="rounded-2xl border-border bg-card shadow-xs">
+            <CardHeader className="p-4 pb-2">
+              <CardTitle className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+                <span>Taxa Resposta</span>
+                <Sparkles className="h-4 w-4 text-amber-500" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0">
+              <div className="text-2xl font-black text-foreground">
+                {summary.postStats?.commentReplyRate || 0}%
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">Conversas / post</p>
+            </CardContent>
+          </Card>
+
+          {/* Compartilhados */}
           <Card className="rounded-2xl border-border bg-card shadow-xs">
             <CardHeader className="p-4 pb-2">
               <CardTitle className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
@@ -512,7 +584,6 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
             </CardContent>
           </Card>
         </div>
-
         {/* Gráfico de Barras CSS/SVG dos últimos 7 dias */}
         <Card className="rounded-2xl border-border bg-card shadow-xs p-5">
           <div className="flex items-center justify-between pb-4 border-b border-border">
@@ -1014,6 +1085,42 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
           </div>
         )}
       </div>
+
+      {/* Diálogos integrados para ações das sugestões do criador */}
+      <CreatePostDialog
+        open={createPostOpen}
+        onOpenChange={setCreatePostOpen}
+        initialData={createPostInitialData}
+        onSuccess={() => {
+          // Recarregar dados do criador
+          if (userId) {
+            getCreatorRevenueSummary(userId).then(setSummary).catch(console.error)
+          }
+        }}
+      />
+
+      <CreateBundleDialog
+        open={bundleDialogOpen}
+        onOpenChange={setBundleDialogOpen}
+        onCreated={() => {
+          if (userId) {
+            getCreatorRevenueSummary(userId).then(setSummary).catch(console.error)
+          }
+        }}
+      />
+
+      {user && (
+        <EditSubscriptionSettingsDialog
+          user={user}
+          open={tiersDialogOpen}
+          onOpenChange={setTiersDialogOpen}
+          onUpdated={() => {
+            if (userId) {
+              getCreatorRevenueSummary(userId).then(setSummary).catch(console.error)
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
