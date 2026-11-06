@@ -146,6 +146,17 @@ const Index = () => {
     )
   }
 
+  useEffect(() => {
+    const handleGlobalFollow = (e: Event) => {
+      const customEvent = e as CustomEvent<{ userId: string; following: boolean }>
+      if (customEvent.detail) {
+        handleFollowChange(customEvent.detail.userId, customEvent.detail.following)
+      }
+    }
+    window.addEventListener('ctlabs:follow-change', handleGlobalFollow)
+    return () => window.removeEventListener('ctlabs:follow-change', handleGlobalFollow)
+  }, [])
+
   return (
     <div className="mx-auto w-full max-w-[660px] border-x border-zinc-200/80 bg-white">
       <nav className="sticky top-0 z-20 grid h-[64px] sm:h-[68px] grid-cols-3 border-b border-zinc-200 bg-white/95 px-2 backdrop-blur max-lg:top-14">

@@ -85,6 +85,20 @@ export default function CommunitiesPage() {
     loadData()
   }, [user?.id])
 
+  useEffect(() => {
+    const handleCommunityChange = (e: Event) => {
+      const customEvent = e as CustomEvent<{ communityId: string; joined: boolean }>
+      if (customEvent.detail) {
+        setMembershipMap((m) => ({
+          ...m,
+          [customEvent.detail.communityId]: customEvent.detail.joined,
+        }))
+      }
+    }
+    window.addEventListener('ctlabs:community-change', handleCommunityChange)
+    return () => window.removeEventListener('ctlabs:community-change', handleCommunityChange)
+  }, [])
+
   const showCreate = () => (user ? setOpen(true) : openAuth('login'))
 
   const handleToggleJoin = async (e: React.MouseEvent, comm: Community) => {
@@ -110,6 +124,11 @@ export default function CommunitiesPage() {
     try {
       const res = await toggleJoinCommunity(comm.id)
       setMembershipMap((m) => ({ ...m, [comm.id]: res.joined }))
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:community-change', {
+          detail: { communityId: comm.id, joined: res.joined },
+        }),
+      )
       if (res.joined) {
         toast({
           title: `Bem-vindo(a) à ${comm.name}!`,

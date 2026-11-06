@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import React, { useState } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -8,10 +8,11 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
-import { User, Post, CreatorSubscriptionTier } from '@/types'
+import { User, Post, CreatorSubscriptionTier, Subscription } from '@/types'
 import { subscribe, unsubscribe } from '@/services/subscriptions'
 import { formatBRL, PREMIUM_PLAN } from '@/lib/monetization'
 import { avatarUrl, bannerUrl, postImageUrl, postVideoUrl } from '@/lib/media'

@@ -39,6 +39,17 @@ export default function CommunityPage() {
   const navigate = useNavigate()
 
   useEffect(() => {
+    const handleCommunityChange = (e: Event) => {
+      const customEvent = e as CustomEvent<{ communityId: string; joined: boolean }>
+      if (customEvent.detail && community && customEvent.detail.communityId === community.id) {
+        setJoined(customEvent.detail.joined)
+      }
+    }
+    window.addEventListener('ctlabs:community-change', handleCommunityChange)
+    return () => window.removeEventListener('ctlabs:community-change', handleCommunityChange)
+  }, [community])
+
+  useEffect(() => {
     setLoading(true)
     getCommunityBySlug(slug)
       .then(async (item) => {
@@ -70,6 +81,11 @@ export default function CommunityPage() {
         c
           ? { ...c, members_count: Math.max(0, (c.members_count || 0) + (result.joined ? 1 : -1)) }
           : c,
+      )
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:community-change', {
+          detail: { communityId: community.id, joined: result.joined },
+        }),
       )
       // Atualizar lista local de membros
       const m = await getCommunityMembers(community.id)

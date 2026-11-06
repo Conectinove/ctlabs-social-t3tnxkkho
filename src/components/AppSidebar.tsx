@@ -75,8 +75,8 @@ export default function AppSidebar() {
   }
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[286px] flex-col border-r border-zinc-200 bg-white lg:flex">
-      <div className="flex h-[68px] items-center justify-between border-b border-zinc-100 px-4">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-[286px] flex-col border-r border-zinc-200 bg-white lg:flex overflow-y-auto">
+      <div className="flex h-[68px] items-center justify-between border-b border-zinc-100 px-4 shrink-0">
         <button
           onClick={() => navigate('/')}
           className="group flex items-end"
@@ -85,14 +85,16 @@ export default function AppSidebar() {
           <span className="text-[28px] font-black leading-none tracking-[-0.09em] text-[#4d0cff] transition group-hover:opacity-80">
             CTLABS
           </span>
-          <span className="ml-1.5 mb-0.5 text-[9px] font-black text-[#4d0cff]">BETA</span>
+          <span className="ml-1.5 mb-0.5 rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-black text-[#4d0cff]">
+            BETA
+          </span>
         </button>
-        <button
-          className="grid h-9 w-9 place-items-center rounded-full border border-zinc-200 text-zinc-600 hover:bg-zinc-50"
-          aria-label="Recolher menu"
+        <div
+          className="grid h-9 w-9 place-items-center rounded-full border border-zinc-200 text-zinc-600"
+          title="Menu de navegação"
         >
           <Menu className="h-4 w-4" />
-        </button>
+        </div>
       </div>
 
       <nav className="space-y-1 px-2 py-2">

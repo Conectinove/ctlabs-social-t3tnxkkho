@@ -163,6 +163,17 @@ export default function ProfilePage() {
     loadProfileData()
   }, [id, user?.id])
 
+  useEffect(() => {
+    const handleGlobalFollow = (e: Event) => {
+      const customEvent = e as CustomEvent<{ userId: string; following: boolean }>
+      if (customEvent.detail && customEvent.detail.userId === id) {
+        setIsFollowing(customEvent.detail.following)
+      }
+    }
+    window.addEventListener('ctlabs:follow-change', handleGlobalFollow)
+    return () => window.removeEventListener('ctlabs:follow-change', handleGlobalFollow)
+  }, [id])
+
   // Posts ordenados: fixado primeiro, depois pela ordem de criação
   const sortedPosts = useMemo(() => {
     return [...posts].sort((a, b) => {
@@ -199,6 +210,11 @@ export default function ProfilePage() {
       const r = await toggleFollow(id)
       setIsFollowing(r.following)
       setFollowers((c) => Math.max(0, c + (r.following ? 1 : -1)))
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:follow-change', {
+          detail: { userId: id, following: r.following },
+        }),
+      )
       toast({
         title: r.following
           ? `Você começou a seguir @${profile?.username || 'usuário'}!`

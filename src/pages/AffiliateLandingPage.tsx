@@ -28,7 +28,7 @@ export function AffiliateLandingPage() {
   }
 
   return (
-    <div className="flex min-h-[80vh] items-center justify-center p-4">
+    <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200/80 bg-white flex items-center justify-center p-4">
       <Card className="w-full max-w-lg border-2 border-violet-100 bg-gradient-to-b from-white to-violet-50/40 shadow-xl">
         <CardContent className="space-y-6 p-8 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#4d0cff] text-white shadow-lg shadow-violet-500/20">

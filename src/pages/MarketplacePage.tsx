@@ -31,7 +31,7 @@ export default function MarketplacePage() {
   }, [])
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[900px] border-x border-zinc-200">
+    <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200">
       <PageHeader title="Marketplace" back />
       <div className="flex gap-1 border-b border-zinc-200 bg-white px-4 pt-1 sm:px-6">
         {(

@@ -72,6 +72,20 @@ export default function FollowsListPage({ mode }: { mode: 'followers' | 'followi
       .finally(() => setLoading(false))
   }, [id, isFollowers, currentUser?.id])
 
+  useEffect(() => {
+    const handleGlobalFollow = (e: Event) => {
+      const customEvent = e as CustomEvent<{ userId: string; following: boolean }>
+      if (customEvent.detail) {
+        setFollowingMap((m) => ({
+          ...m,
+          [customEvent.detail.userId]: customEvent.detail.following,
+        }))
+      }
+    }
+    window.addEventListener('ctlabs:follow-change', handleGlobalFollow)
+    return () => window.removeEventListener('ctlabs:follow-change', handleGlobalFollow)
+  }, [])
+
   const filteredList = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     if (!q) return list
@@ -98,6 +112,11 @@ export default function FollowsListPage({ mode }: { mode: 'followers' | 'followi
     try {
       const res = await toggleFollow(targetUser.id)
       setFollowingMap((m) => ({ ...m, [targetUser.id]: res.following }))
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:follow-change', {
+          detail: { userId: targetUser.id, following: res.following },
+        }),
+      )
     } catch {
       setFollowingMap((m) => ({ ...m, [targetUser.id]: prev }))
       toast({

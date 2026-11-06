@@ -79,6 +79,7 @@ export interface Post {
   content?: string
   repost_of?: string
   reposts_count?: number
+  bookmarks_count?: number
   image?: string
   video?: string
   gif_url?: string
@@ -93,6 +94,7 @@ export interface Post {
   price_cents?: number
   group?: string
   audio?: string
+  type?: PostType | string
   is_live_post?: boolean
   pinned?: boolean
   scheduled_at?: string
@@ -135,6 +137,7 @@ export interface Subscription {
   tier_name?: string
   gifted_by?: string
   is_gift?: boolean
+  renewal_date?: string
   created?: string
   updated?: string
   expand?: {

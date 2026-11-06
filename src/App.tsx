@@ -1,3 +1,4 @@
+// Ctlabs Social App
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Toaster } from '@/components/ui/toaster'
@@ -44,6 +45,7 @@ const App = () => (
                 <Route element={<Layout />}>
                   <Route path="/" element={<Index />} />
                   <Route path="/buscar" element={<SearchPage />} />
+                  <Route path="/busca" element={<SearchPage />} />
                   <Route path="/galeria" element={<GalleryPage />} />
                   <Route path="/notificacoes" element={<NotificationsPage />} />
                   <Route path="/conversas" element={<ConversationsPage />} />

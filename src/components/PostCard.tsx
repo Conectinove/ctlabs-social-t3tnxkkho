@@ -151,6 +151,29 @@ export default function PostCard({
     }
   }, [post.id, author?.id, user?.id, post.is_paid, isAuthorFollowed])
 
+  // Escuta eventos globais para sincronizar em tempo real entre cards
+  useEffect(() => {
+    const handleGlobalFollow = (e: Event) => {
+      const customEvent = e as CustomEvent<{ userId: string; following: boolean }>
+      if (customEvent.detail && customEvent.detail.userId === author?.id) {
+        setFollowing(customEvent.detail.following)
+      }
+    }
+    const handleGlobalSave = (e: Event) => {
+      const customEvent = e as CustomEvent<{ postId: string; saved: boolean }>
+      if (customEvent.detail && customEvent.detail.postId === post.id) {
+        setSaved(customEvent.detail.saved)
+      }
+    }
+
+    window.addEventListener('ctlabs:follow-change', handleGlobalFollow)
+    window.addEventListener('ctlabs:save-change', handleGlobalSave)
+    return () => {
+      window.removeEventListener('ctlabs:follow-change', handleGlobalFollow)
+      window.removeEventListener('ctlabs:save-change', handleGlobalSave)
+    }
+  }, [author?.id, post.id])
+
   const requireAuth = () => {
     if (!user) {
       openAuth('login')
@@ -202,6 +225,11 @@ export default function PostCard({
     try {
       const result = await toggleFollow(author.id)
       setFollowing(result.following)
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:follow-change', {
+          detail: { userId: author.id, following: result.following },
+        }),
+      )
       onFollowToggleChange?.(author.id, result.following)
       toast({
         title: result.following
@@ -227,12 +255,22 @@ export default function PostCard({
     try {
       if (nextSaved) {
         await savePost(post.id)
+        window.dispatchEvent(
+          new CustomEvent('ctlabs:save-change', {
+            detail: { postId: post.id, saved: true },
+          }),
+        )
         toast({
           title: 'Post salvo!',
-          description: 'Acesse em Configurações > Posts Salvos.',
+          description: 'Acesse em Salvos no menu lateral.',
         })
       } else {
         await unsavePost(post.id)
+        window.dispatchEvent(
+          new CustomEvent('ctlabs:save-change', {
+            detail: { postId: post.id, saved: false },
+          }),
+        )
         toast({ title: 'Post removido dos salvos' })
       }
     } catch {

@@ -80,7 +80,22 @@ export default function SearchPage() {
   const [communities, setCommunities] = useState<Community[]>([])
   const [posts, setPosts] = useState<Post[]>([])
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([])
+  const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const handleGlobalFollow = (e: Event) => {
+      const customEvent = e as CustomEvent<{ userId: string; following: boolean }>
+      if (customEvent.detail) {
+        setFollowingMap((prev) => ({
+          ...prev,
+          [customEvent.detail.userId]: customEvent.detail.following,
+        }))
+      }
+    }
+    window.addEventListener('ctlabs:follow-change', handleGlobalFollow)
+    return () => window.removeEventListener('ctlabs:follow-change', handleGlobalFollow)
+  }, [])
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
@@ -233,6 +248,12 @@ export default function SearchPage() {
     }
     try {
       const r = await toggleFollow(person.id)
+      setFollowingMap((prev) => ({ ...prev, [person.id]: r.following }))
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:follow-change', {
+          detail: { userId: person.id, following: r.following },
+        }),
+      )
       toast({
         title: r.following
           ? `Agora você segue @${person.username}`
@@ -459,10 +480,15 @@ export default function SearchPage() {
                         <Button
                           onClick={() => follow(person)}
                           size="sm"
-                          variant="outline"
-                          className="rounded-full text-xs font-bold text-[#4d0cff]"
+                          variant={followingMap[person.id] ? 'secondary' : 'outline'}
+                          className={cn(
+                            'rounded-full text-xs font-bold',
+                            followingMap[person.id]
+                              ? 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                              : 'text-[#4d0cff] hover:bg-violet-50',
+                          )}
                         >
-                          Seguir
+                          {followingMap[person.id] ? 'Seguindo' : 'Seguir'}
                         </Button>
                       )}
                     </div>

@@ -39,6 +39,21 @@ export default function SavedPostsPage() {
     }
   }, [user?.id, authLoading])
 
+  useEffect(() => {
+    const handleGlobalSave = (e: Event) => {
+      const customEvent = e as CustomEvent<{ postId: string; saved: boolean }>
+      if (customEvent.detail) {
+        if (!customEvent.detail.saved) {
+          setPosts((prev) => prev.filter((p) => p.id !== customEvent.detail.postId))
+        } else {
+          loadSaved()
+        }
+      }
+    }
+    window.addEventListener('ctlabs:save-change', handleGlobalSave)
+    return () => window.removeEventListener('ctlabs:save-change', handleGlobalSave)
+  }, [])
+
   const handleMetricsChange = (id: string, patch: Partial<Post>) => {
     setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))
   }

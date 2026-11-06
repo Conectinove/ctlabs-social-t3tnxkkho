@@ -22,20 +22,42 @@ import { formatBRL } from '@/lib/monetization'
 import { Link } from 'react-router-dom'
 import { ProfileAvatar } from '@/components/ProfileAvatar'
 
+import { getUserById } from '@/services/users'
+
 interface CreatorAffiliateSectionProps {
-  user: User
+  user?: User
+  creatorId?: string
+  isOwnProfile?: boolean
 }
 
-export const CreatorAffiliateSection: React.FC<CreatorAffiliateSectionProps> = ({ user }) => {
+export const CreatorAffiliateSection: React.FC<CreatorAffiliateSectionProps> = ({
+  user: initialUser,
+  creatorId,
+  isOwnProfile,
+}) => {
   const { toast } = useToast()
+  const [user, setUser] = useState<User | null>(initialUser || null)
   const [summary, setSummary] = useState<AffiliateSummary | null>(null)
   const [loading, setLoading] = useState(true)
   const [copied, setCopied] = useState(false)
 
+  const effectiveUserId = user?.id || creatorId
+
+  useEffect(() => {
+    if (initialUser) {
+      setUser(initialUser)
+    } else if (creatorId) {
+      getUserById(creatorId)
+        .then((fetched) => setUser(fetched))
+        .catch((err) => console.error('Erro ao buscar criador para afiliados:', err))
+    }
+  }, [initialUser, creatorId])
+
   const loadSummary = async () => {
+    if (!effectiveUserId) return
     try {
       setLoading(true)
-      const data = await getAffiliateSummary(user.id)
+      const data = await getAffiliateSummary(effectiveUserId)
       setSummary(data)
     } catch (err) {
       console.error('Erro ao carregar dados de afiliados:', err)
@@ -45,8 +67,10 @@ export const CreatorAffiliateSection: React.FC<CreatorAffiliateSectionProps> = (
   }
 
   useEffect(() => {
-    loadSummary()
-  }, [user.id])
+    if (effectiveUserId) {
+      loadSummary()
+    }
+  }, [effectiveUserId])
 
   const handleCopy = () => {
     if (!summary?.affiliateLink) return
@@ -60,7 +84,7 @@ export const CreatorAffiliateSection: React.FC<CreatorAffiliateSectionProps> = (
   }
 
   const ambassadorTier =
-    user.is_ambassador && user.ambassador_tier ? AMBASSADOR_TIERS[user.ambassador_tier] : null
+    user?.is_ambassador && user?.ambassador_tier ? AMBASSADOR_TIERS[user.ambassador_tier] : null
 
   const commissionRate = ambassadorTier ? ambassadorTier.commissionRate : 10
 
@@ -74,7 +98,7 @@ export const CreatorAffiliateSection: React.FC<CreatorAffiliateSectionProps> = (
                 <Share2 className="h-5 w-5 text-[#4d0cff]" />
                 Sistema de Afiliados e Indicações
               </CardTitle>
-              {user.is_ambassador && (
+              {user?.is_ambassador && (
                 <Badge className="bg-gradient-to-r from-amber-500 to-yellow-400 font-bold text-white border-0">
                   <Award className="mr-1 h-3 w-3" />
                   Embaixador {ambassadorTier?.label || 'Oficial'}
@@ -168,7 +192,7 @@ export const CreatorAffiliateSection: React.FC<CreatorAffiliateSectionProps> = (
             </div>
             <p className="mt-2 text-2xl font-black text-emerald-600">{commissionRate}%</p>
             <span className="text-[11px] text-zinc-400">
-              {user.is_ambassador ? `Nível ${ambassadorTier?.label}` : 'taxa padrão de afiliado'}
+              {user?.is_ambassador ? `Nível ${ambassadorTier?.label}` : 'taxa padrão de afiliado'}
             </span>
           </div>
 

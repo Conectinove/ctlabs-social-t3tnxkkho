@@ -2,14 +2,18 @@ import { ReactNode } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 
+export { PageHeader }
+
 export default function PageHeader({
   title,
   subtitle,
+  description,
   action,
   back,
 }: {
   title: string
   subtitle?: string
+  description?: string
   action?: ReactNode
   back?: boolean
 }) {
@@ -27,7 +31,9 @@ export default function PageHeader({
         )}
         <div className="min-w-0">
           <h1 className="truncate text-xl font-black">{title}</h1>
-          {subtitle && <p className="truncate text-xs text-zinc-500">{subtitle}</p>}
+          {(subtitle || description) && (
+            <p className="truncate text-xs text-zinc-500">{subtitle || description}</p>
+          )}
         </div>
       </div>
       {action}

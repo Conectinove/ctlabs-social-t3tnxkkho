@@ -26,7 +26,7 @@ export const GuidelinesPage = () => {
       : COMMUNITY_SECTIONS.filter((sec) => sec.id === selectedSection)
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[840px] border-x border-zinc-200/80 bg-white pb-16">
+    <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200/80 bg-white pb-16">
       <PageHeader
         title="Diretrizes da Comunidade"
         subtitle="Regras oficiais de convivência, segurança, marketplace e respeito no Ctlabs Social"

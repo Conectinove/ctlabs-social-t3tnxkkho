@@ -60,6 +60,22 @@ export default function RightRail() {
       .catch(() => {})
   }, [user?.id])
 
+  useEffect(() => {
+    const handleGlobalFollow = (e: Event) => {
+      const customEvent = e as CustomEvent<{ userId: string; following: boolean }>
+      if (customEvent.detail) {
+        setFollowed((prev) => {
+          const next = new Set(prev)
+          if (customEvent.detail.following) next.add(customEvent.detail.userId)
+          else next.delete(customEvent.detail.userId)
+          return next
+        })
+      }
+    }
+    window.addEventListener('ctlabs:follow-change', handleGlobalFollow)
+    return () => window.removeEventListener('ctlabs:follow-change', handleGlobalFollow)
+  }, [])
+
   const follow = async (person: User) => {
     if (!user) {
       openAuth('login')
@@ -73,6 +89,11 @@ export default function RightRail() {
         else next.delete(person.id)
         return next
       })
+      window.dispatchEvent(
+        new CustomEvent('ctlabs:follow-change', {
+          detail: { userId: person.id, following: result.following },
+        }),
+      )
       toast({
         title: result.following
           ? `Agora você segue @${person.username}`
@@ -229,7 +250,11 @@ export default function RightRail() {
                 <button
                   type="button"
                   onClick={() => follow(person)}
-                  className="rounded-full px-2.5 py-1 text-[12px] font-black transition text-[#4d0cff] hover:bg-violet-50 dark:hover:bg-violet-950/30"
+                  className={`rounded-full px-3 py-1 text-[12px] font-black transition ${
+                    followed.has(person.id)
+                      ? 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                      : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc] shadow-2xs'
+                  }`}
                 >
                   {followed.has(person.id) ? 'Seguindo' : 'Seguir'}
                 </button>

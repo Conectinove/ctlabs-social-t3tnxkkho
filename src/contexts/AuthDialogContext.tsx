@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 
 interface AuthDialogContextValue {
-  openAuth: (mode?: 'login' | 'register') => void
+  openAuth: (mode?: 'login' | 'register', initialRefCode?: string) => void
 }
 
 const AuthDialogContext = createContext<AuthDialogContextValue>({ openAuth: () => {} })
