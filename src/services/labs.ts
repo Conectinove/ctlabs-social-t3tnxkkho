@@ -18,6 +18,57 @@ export interface CreateCanvasInput {
   model_name?: string
 }
 
+export interface GenerateAiResult {
+  ok: boolean
+  provider: 'openai' | 'fallback'
+  mode: 'text' | 'image' | 'demo'
+  media_type: string
+  content?: string
+  image_url?: string
+  model_name: string
+  message: string
+  canvas?: LabsCanvas
+}
+
+/**
+ * Chama o endpoint backend /backend/v1/labs/generate para geração real de mídia
+ * usando o conector OpenAI do owner ($connectors.executeAsOwner).
+ */
+export async function generateLabsMedia(params: {
+  prompt: string
+  media_type: string
+  canvas_id?: string
+  quality?: LabsQuality
+  title?: string
+}): Promise<GenerateAiResult> {
+  const token = pb.authStore.token
+  const baseUrl = pb.baseUrl || ''
+
+  return await withNetworkRetry(async () => {
+    const res = await fetch(`${baseUrl}/backend/v1/labs/generate`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(params),
+    })
+
+    if (!res.ok) {
+      let errMsg = 'Falha ao processar solicitação de IA'
+      try {
+        const errJson = await res.json()
+        if (errJson?.error) errMsg = errJson.error
+      } catch {
+        // ignora
+      }
+      throw new Error(errMsg)
+    }
+
+    return (await res.json()) as GenerateAiResult
+  })
+}
+
 /**
  * Cria um novo projeto/canvas persistido no PocketBase.
  */

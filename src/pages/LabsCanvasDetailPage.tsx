@@ -11,6 +11,8 @@ import {
   ExternalLink,
   Share2,
   RefreshCw,
+  Loader2,
+  Bot,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -18,7 +20,7 @@ import { Badge } from '@/components/ui/badge'
 import { useAuth } from '@/contexts/AuthContext'
 import { toast } from '@/hooks/use-toast'
 import { LabsCanvas } from '@/types'
-import { getCanvasById, updateCanvas, deleteCanvas } from '@/services/labs'
+import { getCanvasById, updateCanvas, deleteCanvas, generateLabsMedia } from '@/services/labs'
 
 export default function LabsCanvasDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -28,7 +30,7 @@ export default function LabsCanvasDetailPage() {
   const [canvas, setCanvas] = useState<LabsCanvas | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-
+  const [generating, setGenerating] = useState(false)
   const [title, setTitle] = useState('')
   const [prompt, setPrompt] = useState('')
 
@@ -70,13 +72,13 @@ export default function LabsCanvasDetailPage() {
     setSaving(true)
     try {
       const updated = await updateCanvas(canvas.id, {
-        title: title.trim() || 'Canvas Sem Título',
+        title: title.trim() || 'Projeto Sem Título',
         prompt: prompt.trim(),
       })
       if (updated) {
         setCanvas(updated)
         toast({
-          title: 'Canvas atualizado',
+          title: 'Canvas salvo!',
           description: 'Suas alterações foram salvas com sucesso.',
         })
       }
@@ -91,6 +93,68 @@ export default function LabsCanvasDetailPage() {
     }
   }
 
+  const handleRegenerateWithAi = async () => {
+    if (!canvas) return
+    const currentPrompt = prompt.trim()
+    if (!currentPrompt) {
+      toast({
+        title: 'Digite um prompt',
+        description: 'Descreva o que você deseja gerar antes de acionar a IA.',
+      })
+      return
+    }
+
+    setGenerating(true)
+    try {
+      if (canvas.media_type === 'geral' || canvas.media_type === 'imagem') {
+        toast({
+          title: 'Processando com IA...',
+          description: `Chamando modelo ${canvas.media_type === 'imagem' ? 'DALL-E 3' : 'GPT-4o'}...`,
+        })
+
+        const res = await generateLabsMedia({
+          prompt: currentPrompt,
+          media_type: canvas.media_type,
+          canvas_id: canvas.id,
+          title: title.trim(),
+        })
+
+        if (res.canvas) {
+          setCanvas(res.canvas)
+        } else {
+          const fresh = await getCanvasById(canvas.id)
+          if (fresh) setCanvas(fresh)
+        }
+
+        toast({
+          title: 'Geração concluída!',
+          description: res.message,
+        })
+      } else {
+        // Vídeo, Áudio ou 3D
+        const updated = await updateCanvas(canvas.id, {
+          prompt: currentPrompt,
+          title: title.trim(),
+          status: 'fila_demo',
+          result_notes: `Fila demonstrativa atualizada em ${new Date().toLocaleTimeString('pt-BR')}. Geração real deste formato não está disponível nesta plataforma.`,
+        })
+        if (updated) setCanvas(updated)
+        toast({
+          title: 'Fila demonstrativa atualizada',
+          description:
+            'Aviso: Geração real deste formato (Vídeo, Áudio e 3D) não está disponível nesta plataforma.',
+        })
+      }
+    } catch (err: any) {
+      toast({
+        title: 'Erro na geração de IA',
+        description: err?.message || 'Falha ao comunicar com o conector OpenAI.',
+        variant: 'destructive',
+      })
+    } finally {
+      setGenerating(false)
+    }
+  }
   const handleDelete = async () => {
     if (!canvas) return
     if (!window.confirm('Tem certeza que deseja excluir este projeto/canvas?')) return
@@ -148,8 +212,20 @@ export default function LabsCanvasDetailPage() {
             Excluir
           </Button>
           <Button
+            onClick={handleRegenerateWithAi}
+            disabled={generating || saving}
+            className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1.5"
+          >
+            {generating ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4" />
+            )}
+            Gerar com IA
+          </Button>
+          <Button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving || generating}
             className="rounded-full bg-[#4d0cff] hover:bg-[#3d00dc] text-white font-bold gap-1.5"
           >
             <Save className="h-4 w-4" />
@@ -208,20 +284,48 @@ export default function LabsCanvasDetailPage() {
             </div>
           </div>
 
-          {/* Aviso Honesto de Geração Demonstrativa */}
-          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/30">
-            <div className="flex items-start gap-3">
-              <Info className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-amber-800 dark:text-amber-300">
-                <p className="font-bold">Geração de Mídia Demonstrativa</p>
-                <p className="mt-0.5">
-                  Este estúdio funciona em modo de demonstração no Ctlabs Labs. Os dados do seu
-                  prompt, modelo selecionado e parâmetros ficam salvos com segurança na sua coleção
-                  pessoal de projetos.
-                </p>
+          {/* Bloco de Resultado / Conteúdo Gerado */}
+          {canvas.result_notes && (
+            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <div className="flex items-center gap-2 mb-2 text-xs font-bold uppercase tracking-wider text-zinc-500">
+                <Bot className="h-4 w-4 text-[#4d0cff]" />
+                Conteúdo / Resposta da IA
+              </div>
+              <div className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">
+                {canvas.result_notes}
               </div>
             </div>
-          </div>
+          )}
+
+          {/* Aviso Honesto de Conector ou Modo Demonstrativo */}
+          {['video', 'audio', '3d'].includes(canvas.media_type) ? (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/50 dark:bg-amber-950/30">
+              <div className="flex items-start gap-3">
+                <Info className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-amber-800 dark:text-amber-300">
+                  <p className="font-bold">Aviso de Formato Demonstrativo</p>
+                  <p className="mt-0.5">
+                    Geração real deste formato ({canvas.media_type.toUpperCase()}) não está
+                    disponível nesta plataforma. As gerações reais via OpenAI estão ativas nas abas{' '}
+                    <b>Geral (Texto/GPT-4o)</b> e <b>Imagem (DALL-E 3)</b>.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+              <div className="flex items-start gap-3">
+                <Sparkles className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-emerald-800 dark:text-emerald-300">
+                  <p className="font-bold">Geração com IA Conectada (OpenAI)</p>
+                  <p className="mt-0.5">
+                    Este canvas utiliza a integração OpenAI conectada pelo builder via backend. Para
+                    gerar ou refinar o resultado, clique em <b>Gerar com IA</b> acima.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Painel Direito: Preview / Canvas Visual */}

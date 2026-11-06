@@ -36,7 +36,12 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { toast } from '@/hooks/use-toast'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { LabsCanvas, LabsTemplate, LabsMediaType, LabsQuality } from '@/types'
-import { createLabsCanvas, getRecentCanvases, getLabsTemplates } from '@/services/labs'
+import {
+  createLabsCanvas,
+  getRecentCanvases,
+  getLabsTemplates,
+  generateLabsMedia,
+} from '@/services/labs'
 
 export default function LabsPage() {
   const { user } = useAuth()
@@ -92,14 +97,17 @@ export default function LabsPage() {
 
   const loadTemplates = async () => {
     try {
-      const [destaques, ferramentas, inspira] = await Promise.all([
+      const [destaques, ferramentas, inspira, todosTemplates] = await Promise.all([
         getLabsTemplates({ category: 'destaque' }),
-        getLabsTemplates({ category: 'ferramenta' }),
-        getLabsTemplates({ category: 'inspire_se', limit: 20 }),
+        getLabsTemplates({ category: 'ferramenta', limit: 20 }),
+        getLabsTemplates({ category: 'inspire_se', limit: 40 }),
+        getLabsTemplates({ limit: 60 }),
       ])
+      // Junta todos os templates que não sejam ferramentas de sistema para a grade de inspiração
+      const allCommunity = todosTemplates.length > 0 ? todosTemplates : inspira
       setFeaturedTemplates(destaques)
       setToolCards(ferramentas)
-      setInspireTemplates(inspira)
+      setInspireTemplates(allCommunity)
     } catch {
       // tolerante a falhas
     }
@@ -151,24 +159,53 @@ export default function LabsPage() {
     }
 
     setIsCreating(true)
+    const promptClean = promptText.trim()
     try {
-      const created = await createLabsCanvas({
-        prompt: promptText.trim(),
-        media_type: activeMediaTab,
-        quality,
-        status: 'fila_demo',
-      })
+      if (activeMediaTab === 'geral' || activeMediaTab === 'imagem') {
+        toast({
+          title: 'Conectando à IA...',
+          description: `Processando seu prompt no modelo ${activeMediaTab === 'imagem' ? 'DALL-E 3' : 'GPT-4o'}...`,
+        })
 
+        const result = await generateLabsMedia({
+          prompt: promptClean,
+          media_type: activeMediaTab,
+          quality,
+        })
+
+        toast({
+          title: result.provider === 'openai' ? 'Gerado com sucesso via OpenAI!' : 'Canvas criado!',
+          description: result.message,
+        })
+
+        setPromptText('')
+        if (result.canvas?.id) {
+          navigate(`/labs/canvas/${result.canvas.id}`)
+        } else {
+          loadRecentCanvases()
+        }
+      } else {
+        // Vídeo, Áudio e 3D: fila demonstrativa com aviso honesto
+        const created = await createLabsCanvas({
+          prompt: promptClean,
+          media_type: activeMediaTab,
+          quality,
+          status: 'fila_demo',
+        })
+
+        toast({
+          title: 'Geração demonstrativa enfileirada',
+          description:
+            'Aviso: Geração real deste formato (Vídeo/Áudio/3D) não está disponível nesta plataforma. Mockup de pré-visualização pronto no canvas.',
+        })
+        setPromptText('')
+        navigate(`/labs/canvas/${created.id}`)
+      }
+    } catch (err: any) {
       toast({
-        title: 'Geração enfileirada no estúdio!',
-        description: 'Projeto demonstrativo salvo com sucesso. A IA processará a pré-visualização.',
-      })
-      setPromptText('')
-      navigate(`/labs/canvas/${created.id}`)
-    } catch (err) {
-      toast({
-        title: 'Erro ao enfileirar',
-        description: 'Falha ao processar o pedido no Ctlabs Labs.',
+        title: 'Falha na geração com IA',
+        description:
+          err?.message || 'Não foi possível gerar no momento. Tente novamente mais tarde.',
         variant: 'destructive',
       })
     } finally {
