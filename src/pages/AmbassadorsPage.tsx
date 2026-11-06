@@ -141,10 +141,11 @@ export function AmbassadorsPage() {
   const progressPercent = Math.min(100, Math.round((referralsCount / targetReferrals) * 100))
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200/80 bg-white pb-12">
+    <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200/80 bg-white pb-16">
       <PageHeader
         title="Programa de Embaixadores Ctlabs"
-        description="Represente a comunidade Ctlabs, convide criadores e público, suba de nível e ganhe comissões simuladas exclusivas."
+        subtitle="Represente a comunidade Ctlabs, convide criadores e público, suba de nível e ganhe comissões simuladas exclusivas"
+        back
       />
 
       {/* Hero Banner */}

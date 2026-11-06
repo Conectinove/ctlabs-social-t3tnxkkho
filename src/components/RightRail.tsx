@@ -242,12 +242,17 @@ export default function RightRail() {
           <div className="space-y-3.5">
             {suggestions.map(({ user: person, reason }) => (
               <div key={person.id} className="flex items-center gap-3">
-                <button onClick={() => navigate(`/perfil/${person.id}`)}>
+                <button
+                  onClick={() => navigate(`/perfil/${person.id}`)}
+                  aria-label={`Ver perfil de ${person.name || person.username}`}
+                  className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+                >
                   <ProfileAvatar user={person} size="sm" />
                 </button>
                 <button
                   onClick={() => navigate(`/perfil/${person.id}`)}
-                  className="min-w-0 flex-1 text-left"
+                  className="min-w-0 flex-1 text-left rounded-lg p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+                  aria-label={`Perfil de ${person.name || person.username}, ${reason}`}
                 >
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="truncate text-[14px] font-bold">
@@ -266,7 +271,12 @@ export default function RightRail() {
                 <button
                   type="button"
                   onClick={() => follow(person)}
-                  className={`rounded-full px-3 py-1 text-[12px] font-black transition ${
+                  aria-label={
+                    followed.has(person.id)
+                      ? `Deixar de seguir @${person.username}`
+                      : `Seguir @${person.username}`
+                  }
+                  className={`rounded-full px-3 py-1 text-[12px] font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff] ${
                     followed.has(person.id)
                       ? 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
                       : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc] shadow-2xs'
@@ -430,8 +440,10 @@ export default function RightRail() {
             <span className="block text-[11px] text-zinc-500">{streakDays}/7 dias ativos</span>
           </span>
           <button
+            type="button"
             onClick={() => setStreakModalOpen(true)}
-            className="flex items-center gap-1 text-[11px] font-bold text-[#4d0cff] hover:underline"
+            className="flex items-center gap-1 text-[11px] font-bold text-[#4d0cff] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff] rounded"
+            aria-label="Ver detalhes da ofensiva diária"
           >
             Ver Detalhes
             <ChevronRight className="h-4 w-4" />

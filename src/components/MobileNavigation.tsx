@@ -55,40 +55,49 @@ export default function MobileNavigation() {
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => navigate('/grupos')}
-            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100"
+            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             title="Grupos"
+            aria-label="Abrir grupos"
           >
             <Users2 className="h-4 w-4" />
           </button>
           <button
             onClick={() => navigate('/labs')}
-            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100"
+            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             title="Labs AI Studio"
+            aria-label="Abrir Labs AI Studio"
           >
             <Sparkles className="h-4 w-4 text-[#4d0cff]" />
           </button>
           <button
             onClick={() => navigate('/eventos')}
-            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100"
+            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             title="Eventos"
+            aria-label="Abrir eventos"
           >
             <Calendar className="h-4 w-4" />
           </button>
           {user ? (
-            <button onClick={() => navigate(`/perfil/${user.id}`)}>
+            <button
+              onClick={() => navigate(`/perfil/${user.id}`)}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff] rounded-full"
+              aria-label="Ver meu perfil"
+            >
               <ProfileAvatar user={user} size="sm" />
             </button>
           ) : (
             <button
               onClick={() => openAuth('login')}
-              className="rounded-full bg-[#4d0cff] px-3 py-1.5 text-xs font-bold text-white"
+              className="rounded-full bg-[#4d0cff] px-3 py-1.5 text-xs font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             >
               Entrar
             </button>
           )}
           <button
             onClick={() => navigate('/configuracoes')}
-            className="grid h-8 w-8 place-items-center rounded-full border text-zinc-600"
+            className="grid h-8 w-8 place-items-center rounded-full border text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+            title="Configurações e menu"
+            aria-label="Abrir configurações e menu"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -113,7 +122,9 @@ export default function MobileNavigation() {
         ))}
         <button
           onClick={compose}
-          className="mx-auto -mt-3 grid h-12 w-12 place-items-center self-center rounded-full bg-[#4d0cff] text-white shadow-[0_8px_24px_rgba(77,12,255,.35)]"
+          className="mx-auto -mt-3 grid h-12 w-12 place-items-center self-center rounded-full bg-[#4d0cff] text-white shadow-[0_8px_24px_rgba(77,12,255,.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#4d0cff]"
+          aria-label="Criar nova publicação"
+          title="Nova publicação"
         >
           <Plus className="h-6 w-6" />
         </button>

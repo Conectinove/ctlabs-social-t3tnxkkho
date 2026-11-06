@@ -196,12 +196,18 @@ export default function CommunitiesPage() {
     }
   }
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[820px] border-x border-zinc-200">
+    <div className="mx-auto min-h-screen w-full max-w-[820px] border-x border-zinc-200 bg-white">
       <PageHeader
         title="Comunidades"
         subtitle="Encontre seu lugar no Ctlabs"
+        back
         action={
-          <Button onClick={showCreate} size="sm" className="rounded-full bg-[#4d0cff] font-bold">
+          <Button
+            onClick={showCreate}
+            size="sm"
+            className="rounded-full bg-[#4d0cff] font-bold text-white hover:bg-[#3d00dc]"
+            aria-label="Criar nova comunidade"
+          >
             <Plus className="mr-1 h-4 w-4" />
             Criar
           </Button>

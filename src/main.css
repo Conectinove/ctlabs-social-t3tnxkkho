@@ -80,6 +80,10 @@
   a {
     -webkit-tap-highlight-color: transparent;
   }
+  :focus-visible {
+    outline: 2px solid #4d0cff;
+    outline-offset: 2px;
+  }
   ::selection {
     background: rgba(77, 12, 255, 0.18);
   }

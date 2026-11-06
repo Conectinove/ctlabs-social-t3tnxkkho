@@ -7,9 +7,14 @@ function LayoutContent() {
   const location = useLocation()
   const isLabsRoute = location.pathname.startsWith('/labs')
 
-  if (isLabsRoute) {
+  const isWideRoute =
+    isLabsRoute ||
+    location.pathname.startsWith('/relatorios') ||
+    location.pathname.startsWith('/perfil')
+
+  if (isWideRoute) {
     return (
-      <main className="min-h-screen min-w-0 flex-1 pb-20 lg:pb-0">
+      <main className="min-h-screen min-w-0 flex-1 pb-20 lg:pb-0" id="main-content">
         <Outlet />
       </main>
     )
@@ -17,7 +22,7 @@ function LayoutContent() {
 
   return (
     <div className="mx-auto flex max-w-[1320px] items-start justify-center">
-      <main className="min-h-screen min-w-0 flex-1 pb-20 lg:pb-0">
+      <main className="min-h-screen min-w-0 flex-1 pb-20 lg:pb-0" id="main-content">
         <Outlet />
       </main>
       <RightRail />
@@ -28,6 +33,13 @@ function LayoutContent() {
 export default function Layout() {
   return (
     <div className="min-h-screen bg-white text-[#161616]">
+      {/* Link de pular navegação para acessibilidade */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-[#4d0cff] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg"
+      >
+        Pular para o conteúdo principal
+      </a>
       <AppSidebar />
       <div className="lg:pl-[286px]">
         <MobileNavigation />

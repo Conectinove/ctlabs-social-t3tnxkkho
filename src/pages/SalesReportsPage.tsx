@@ -470,10 +470,10 @@ export function SalesReportsPage() {
   }
 
   return (
-    <div className="container max-w-6xl mx-auto py-6 px-4 space-y-6">
+    <div className="mx-auto min-h-screen w-full max-w-[1140px] px-3 sm:px-6 py-4 space-y-6">
       <PageHeader
-        title="Relatórios de Vendas"
-        description="Acompanhe a receita simulada consolidada por fontes, com atribuição do Instagram, relatórios diários e mensais."
+        title="Relatórios e Métricas"
+        subtitle="Acompanhe receita simulada consolidada, conversão, visualizações, assinantes, engajamento e vídeos"
         back
       />
 
@@ -552,17 +552,19 @@ export function SalesReportsPage() {
               | 'daily'
               | 'monthly'
               | 'dashboard'
-              | 'ranking'
-              | 'posts'
+              | 'subscribers'
               | 'funnel'
               | 'views'
-              | 'subscribers',
+              | 'ranking'
+              | 'posts'
+              | 'engagement'
+              | 'videos',
           )
         }
         className="space-y-6"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b pb-3">
-          <TabsList className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 w-full lg:w-auto h-auto p-1 gap-1">
+          <TabsList className="grid grid-cols-2 sm:grid-cols-5 lg:flex lg:flex-wrap w-full lg:w-auto h-auto p-1 gap-1 bg-zinc-100 rounded-xl">
             <TabsTrigger
               value="daily"
               className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5"

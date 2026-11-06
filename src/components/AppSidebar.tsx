@@ -96,6 +96,7 @@ export default function AppSidebar() {
         <div
           className="grid h-9 w-9 place-items-center rounded-full border border-zinc-200 text-zinc-600"
           title="Menu de navegação"
+          aria-hidden="true"
         >
           <Menu className="h-4 w-4" />
         </div>
@@ -182,8 +183,9 @@ export default function AppSidebar() {
             </button>
             <button
               onClick={logout}
-              className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white hover:text-red-500"
-              aria-label="Sair"
+              className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white hover:text-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+              aria-label="Encerrar sessão"
+              title="Encerrar sessão"
             >
               <LogOut className="h-4 w-4" />
             </button>
