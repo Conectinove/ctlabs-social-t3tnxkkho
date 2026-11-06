@@ -303,6 +303,12 @@ export const calculateCreatorBadges = async (
         formatsCount: 0,
         maxLikesOnSinglePost: 0,
         supportersCount: 0,
+        streakDays: 0,
+        commentsMadeCount: 0,
+        tipsSentCount: 0,
+        communityMembershipsCount: 0,
+        repostsMadeCount: 0,
+        feedEngagementTotal: 0,
       },
     }
   }

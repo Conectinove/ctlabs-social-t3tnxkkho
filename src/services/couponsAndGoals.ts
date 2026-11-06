@@ -27,21 +27,25 @@ export async function createCreatorCoupon(
   creatorId: string,
   input: CreateCouponInput,
 ): Promise<CreatorCoupon> {
-  const codeFormatted = input.code.trim().toUpperCase()
+  const cleanCode = input.code.trim().toUpperCase()
   const payload = {
     creator: creatorId,
-    code: codeFormatted,
+    code: cleanCode,
     discount_type: input.discount_type,
-    discount_value: Number(input.discount_value),
-    max_uses: input.max_uses ? Number(input.max_uses) : 0,
-    times_used: 0,
-    is_active: true,
+    discount_value: input.discount_value,
+    max_uses: input.max_uses || null,
     expires_at: input.expires_at || null,
-    applicable_to: input.applicable_to || 'all',
+    active: true,
+    usage_count: 0,
   }
 
   const record = await pb.collection('creator_coupons').create<CreatorCoupon>(payload)
-  return record
+  return {
+    ...record,
+    is_active: record.active ?? true,
+    times_used: record.usage_count ?? 0,
+    applicable_to: input.applicable_to || 'all',
+  }
 }
 
 export async function toggleCouponActive(
@@ -50,8 +54,12 @@ export async function toggleCouponActive(
 ): Promise<CreatorCoupon> {
   const updated = await pb
     .collection('creator_coupons')
-    .update<CreatorCoupon>(couponId, { is_active: isActive })
-  return updated
+    .update<CreatorCoupon>(couponId, { active: isActive })
+  return {
+    ...updated,
+    is_active: updated.active ?? isActive,
+    times_used: updated.usage_count ?? 0,
+  }
 }
 
 export async function validateCoupon(
@@ -62,20 +70,25 @@ export async function validateCoupon(
   try {
     const clean = code.trim().toUpperCase()
     const records = await pb.collection('creator_coupons').getList<CreatorCoupon>(1, 1, {
-      filter: `creator="${creatorId}" && code="${clean}" && is_active=true`,
+      filter: `creator="${creatorId}" && code="${clean}" && active=true`,
     })
 
     if (!records.items.length) {
       return { valid: false, message: 'Cupom inválido ou inativo para este criador' }
     }
 
-    const coupon = records.items[0]
-
-    // Validação de limite de uso
-    if (coupon.max_uses && coupon.max_uses > 0 && coupon.times_used >= coupon.max_uses) {
-      return { valid: false, message: 'Este cupom atingiu o limite de utilizações' }
+    const item = records.items[0]
+    const coupon: CreatorCoupon = {
+      ...item,
+      is_active: item.active ?? true,
+      times_used: item.usage_count ?? item.times_used ?? 0,
     }
 
+    // Validação de limite de uso
+    const usedCount = coupon.usage_count ?? coupon.times_used ?? 0
+    if (coupon.max_uses && coupon.max_uses > 0 && usedCount >= coupon.max_uses) {
+      return { valid: false, message: 'Este cupom atingiu o limite de utilizações' }
+    }
     // Validação de expiração
     if (coupon.expires_at) {
       const exp = new Date(coupon.expires_at).getTime()
@@ -106,8 +119,9 @@ export async function validateCoupon(
 export async function recordCouponUsage(couponId: string): Promise<void> {
   try {
     const current = await pb.collection('creator_coupons').getOne<CreatorCoupon>(couponId)
+    const nextCount = (current.usage_count ?? current.times_used ?? 0) + 1
     await pb.collection('creator_coupons').update(couponId, {
-      times_used: (current.times_used || 0) + 1,
+      usage_count: nextCount,
     })
   } catch (err) {
     console.warn('recordCouponUsage error', err)

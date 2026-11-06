@@ -173,10 +173,11 @@ export function PostMenu({
 
   // Identificar tópicos/hashtags do post para "Menos disso"
   const postTags = (post.content?.match(/#([\w\u00C0-\u017F]+)/g) || []).map((t) => t.toLowerCase())
-  if (post.category && !postTags.includes(`#${post.category.toLowerCase()}`)) {
-    postTags.push(`#${post.category.toLowerCase()}`)
+  const postCategory = (post as any).category
+  if (postCategory && !postTags.includes(`#${postCategory.toLowerCase()}`)) {
+    postTags.push(`#${postCategory.toLowerCase()}`)
   }
-  const primaryTopic = postTags[0] || (post.category ? `#${post.category.toLowerCase()}` : null)
+  const primaryTopic = postTags[0] || (postCategory ? `#${postCategory.toLowerCase()}` : null)
 
   const handleMuteTopic = () => {
     if (!primaryTopic) {

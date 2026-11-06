@@ -13,7 +13,7 @@ import ProfileAvatar from '@/components/ProfileAvatar'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
-import { EventItem, EventChatMessage } from '@/types'
+import { EventItem, EventMessage } from '@/types'
 import { getEventMessages, sendEventMessage } from '@/services/events'
 import { MessageSquare, Send, Users, ShieldAlert, Sparkles } from 'lucide-react'
 
@@ -36,7 +36,7 @@ export default function EventChatDialog({
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
 
-  const [messages, setMessages] = useState<EventChatMessage[]>([])
+  const [messages, setMessages] = useState<EventMessage[]>([])
   const [inputText, setInputText] = useState('')
   const [loading, setLoading] = useState(false)
   const [sending, setSending] = useState(false)
@@ -159,7 +159,7 @@ export default function EventChatDialog({
                         {author?.name || 'Membro'}
                       </p>
                     )}
-                    <p className="whitespace-pre-wrap break-words">{msg.message}</p>
+                    <p className="whitespace-pre-wrap break-words">{msg.content || msg.message}</p>
                   </div>
                 </div>
               )

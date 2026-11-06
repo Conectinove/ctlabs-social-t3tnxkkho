@@ -140,19 +140,35 @@ export interface Subscription {
   }
 }
 
+export interface CreatorMonthlyGoal {
+  id: string
+  creator: string
+  year_month?: string
+  target_cents: number
+  title?: string
+  description?: string
+  created?: string
+  updated?: string
+}
+
 export interface CreatorCoupon {
   id: string
   creator: string
   code: string
-  discount_type: 'percent' | 'fixed_cents'
+  discount_type: 'percent' | 'fixed_cents' | 'fixed'
   discount_value: number
-  active: boolean
-  usage_count: number
+  active?: boolean
+  is_active?: boolean
+  usage_count?: number
+  times_used?: number
   max_uses?: number
   expires_at?: string
+  applicable_to?: 'all' | 'post' | 'bundle' | 'tier'
   created?: string
   updated?: string
 }
+
+export type EventChatMessage = EventMessage
 
 export interface EventReminder {
   id: string
@@ -167,7 +183,8 @@ export interface EventMessage {
   id: string
   event: string
   user: string
-  content: string
+  content?: string
+  message?: string
   created?: string
   updated?: string
   expand?: {

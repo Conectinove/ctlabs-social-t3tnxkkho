@@ -194,7 +194,10 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
       </div>
 
       {/* Metas Mensais e Cupons Promocionais */}
-      <CreatorGoalsAndCouponsSection creatorId={creatorId} monthlyTotalCents={summary.totalCents} />
+      <CreatorGoalsAndCouponsSection
+        creatorId={userId}
+        monthlyTotalCents={summary.totalRevenueCents}
+      />
 
       {/* Conquistas e Badges de Criador com Progresso */}
       <div className="rounded-3xl border border-border bg-card p-6 shadow-xs">

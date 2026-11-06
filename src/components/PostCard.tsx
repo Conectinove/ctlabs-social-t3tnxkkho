@@ -19,6 +19,7 @@ import {
   Plus,
   Check,
   Star,
+  Sparkles,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Post, PostBundle } from '@/types'

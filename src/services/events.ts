@@ -1,5 +1,5 @@
 import pb from '@/lib/pocketbase/client'
-import { EventItem, EventAttendee, EventCategory } from '@/types'
+import { EventItem, EventAttendee, EventCategory, EventMessage } from '@/types'
 
 export interface CreateEventData {
   title: string
@@ -182,7 +182,8 @@ export const checkAndNotifyEventReminders = async (): Promise<void> => {
       const ev = rem.expand?.event
       if (!ev) continue
       const isLive = Boolean(ev.is_live || ev.is_live_stream)
-      const hasStarted = ev.start_date && ev.start_date <= now
+      const eventStartDate = (ev as any).start_date || ev.event_date
+      const hasStarted = eventStartDate && eventStartDate <= now
 
       if (isLive || hasStarted) {
         // Criar notificação para o usuário
@@ -210,9 +211,9 @@ export const checkAndNotifyEventReminders = async (): Promise<void> => {
 }
 
 /** Mensagens do chat do evento */
-export const getEventMessages = async (eventId: string): Promise<EventChatMessage[]> => {
+export const getEventMessages = async (eventId: string): Promise<EventMessage[]> => {
   try {
-    const res = await pb.collection('event_messages').getList<EventChatMessage>(1, 100, {
+    const res = await pb.collection('event_messages').getList<EventMessage>(1, 100, {
       filter: `event='${eventId}'`,
       sort: 'created',
       expand: 'user',
@@ -224,20 +225,17 @@ export const getEventMessages = async (eventId: string): Promise<EventChatMessag
 }
 
 /** Enviar mensagem no chat do evento */
-export const sendEventMessage = async (
-  eventId: string,
-  message: string,
-): Promise<EventChatMessage> => {
+export const sendEventMessage = async (eventId: string, message: string): Promise<EventMessage> => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) throw new Error('Não autenticado')
 
-  const created = await pb.collection('event_messages').create<EventChatMessage>({
+  const created = await pb.collection('event_messages').create<EventMessage>({
     event: eventId,
     user: currentUserId,
-    message: message.trim(),
+    content: message.trim(),
   })
 
-  return pb.collection('event_messages').getOne<EventChatMessage>(created.id, {
+  return pb.collection('event_messages').getOne<EventMessage>(created.id, {
     expand: 'user',
   })
 }
