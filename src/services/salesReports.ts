@@ -22,8 +22,10 @@ export interface SalesReportCreator {
   userId: string
   username: string
   name: string
+  avatar?: string
   total_cents: number
   transactions_count: number
+  sourcesBreakdown?: Partial<Record<SalesSourceKey, { count: number; total_cents: number }>>
 }
 
 export interface DailySalesReport {
@@ -444,6 +446,388 @@ export function calculateFilteredTotals(
 /**
  * Exporta dados de relatório para arquivo CSV e dispara download no navegador.
  */
+export interface CreatorPostPerformanceItem {
+  id: string
+  title: string
+  created: string
+  isPaid: boolean
+  priceCents: number
+  revenueCents: number
+  purchasesCount: number
+  tipsCents: number
+  tipsCount: number
+  views: number
+  likes: number
+  comments: number
+  engagementRatePercent: number
+  sharedToInstagram: boolean
+}
+
+/**
+ * Busca o ranking consolidado de criadores por receita simulada, somando todas as fontes:
+ * subscriptions, post_purchases, bundle_purchases, tips, orders, event_attendees, group_payments, donations e instagram.
+ * Permite filtrar por fontes e por intervalo de datas.
+ */
+export async function getConsolidatedCreatorsRanking(options?: {
+  selectedSources?: SalesSourceKey[]
+  fromDate?: string
+  toDate?: string
+  limit?: number
+}): Promise<SalesReportCreator[]> {
+  const selected = options?.selectedSources || DEFAULT_SOURCE_KEYS
+  const fromDate = options?.fromDate
+  const toDate = options?.toDate
+  const maxLimit = options?.limit || 50
+
+  const creatorsMap: Record<
+    string,
+    {
+      userId: string
+      username: string
+      name: string
+      avatar?: string
+      total_cents: number
+      transactions_count: number
+      sourcesBreakdown: Partial<Record<SalesSourceKey, { count: number; total_cents: number }>>
+    }
+  > = {}
+
+  function ensureCreator(userId: string) {
+    if (!creatorsMap[userId]) {
+      creatorsMap[userId] = {
+        userId,
+        username: '',
+        name: '',
+        avatar: '',
+        total_cents: 0,
+        transactions_count: 0,
+        sourcesBreakdown: {},
+      }
+    }
+    return creatorsMap[userId]
+  }
+
+  function credit(userId: string, source: SalesSourceKey, cents: number) {
+    if (!userId || cents <= 0) return
+    if (!selected.includes(source)) return
+
+    const c = ensureCreator(userId)
+    c.total_cents += cents
+    c.transactions_count += 1
+    if (!c.sourcesBreakdown[source]) {
+      c.sourcesBreakdown[source] = { count: 0, total_cents: 0 }
+    }
+    c.sourcesBreakdown[source]!.count += 1
+    c.sourcesBreakdown[source]!.total_cents += cents
+  }
+
+  const buildDateFilter = () => {
+    const parts: string[] = []
+    if (fromDate) parts.push(`created >= '${fromDate} 00:00:00'`)
+    if (toDate) parts.push(`created <= '${toDate} 23:59:59'`)
+    return parts.length > 0 ? parts.join(' && ') : ''
+  }
+  const dateFilter = buildDateFilter()
+
+  // 1. Subscriptions
+  if (selected.includes('subscriptions')) {
+    try {
+      const subs = await pb.collection('subscriptions').getFullList({
+        filter: dateFilter || undefined,
+        fields: 'id,creator,price_cents,created',
+      })
+      for (const s of subs) {
+        if (s.creator) {
+          credit(s.creator, 'subscriptions', s.price_cents || 1990)
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 2. Post purchases & Instagram attribution
+  if (selected.includes('post_purchases') || selected.includes('instagram')) {
+    try {
+      const postPurchases = await pb.collection('post_purchases').getFullList({
+        filter: dateFilter || undefined,
+        expand: 'post',
+        fields: 'id,post,price_cents,created,expand.post.author,expand.post.shared_to_instagram',
+      })
+      for (const pp of postPurchases) {
+        const postAuthor = (pp.expand as any)?.post?.author
+        const price = pp.price_cents || 0
+        if (postAuthor) {
+          if (selected.includes('post_purchases')) {
+            credit(postAuthor, 'post_purchases', price)
+          }
+          if (selected.includes('instagram') && (pp.expand as any)?.post?.shared_to_instagram) {
+            credit(postAuthor, 'instagram', price)
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 3. Bundle purchases
+  if (selected.includes('bundle_purchases')) {
+    try {
+      const bundlePurchases = await pb.collection('bundle_purchases').getFullList({
+        filter: dateFilter || undefined,
+        expand: 'bundle',
+        fields: 'id,bundle,price_cents,created,expand.bundle.author',
+      })
+      for (const bp of bundlePurchases) {
+        const bundleAuthor = (bp.expand as any)?.bundle?.author
+        if (bundleAuthor) {
+          credit(bundleAuthor, 'bundle_purchases', bp.price_cents || 0)
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 4. Tips & Donations
+  if (
+    selected.includes('tips') ||
+    selected.includes('donations') ||
+    selected.includes('instagram')
+  ) {
+    try {
+      const tips = await pb.collection('tips').getFullList({
+        filter: dateFilter || undefined,
+        expand: 'post',
+        fields: 'id,creator,amount_cents,is_donation,post,created,expand.post.shared_to_instagram',
+      })
+      for (const t of tips) {
+        if (t.creator) {
+          const amt = t.amount_cents || 0
+          const isDonation = Boolean(t.is_donation)
+          if (isDonation) {
+            if (selected.includes('donations')) credit(t.creator, 'donations', amt)
+          } else {
+            if (selected.includes('tips')) credit(t.creator, 'tips', amt)
+          }
+          if (selected.includes('instagram') && (t.expand as any)?.post?.shared_to_instagram) {
+            credit(t.creator, 'instagram', amt)
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 5. Orders (Marketplace)
+  if (selected.includes('orders')) {
+    try {
+      const orders = await pb.collection('orders').getFullList({
+        filter: dateFilter || undefined,
+        fields: 'id,seller,total_cents,created',
+      })
+      for (const o of orders) {
+        if (o.seller) {
+          credit(o.seller, 'orders', o.total_cents || 0)
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 6. Event attendees
+  if (selected.includes('event_attendees')) {
+    try {
+      const attendees = await pb.collection('event_attendees').getFullList({
+        filter: dateFilter || undefined,
+        expand: 'event',
+        fields: 'id,event,price_cents,is_paid_ticket,created,expand.event.creator',
+      })
+      for (const a of attendees) {
+        const creatorId = (a.expand as any)?.event?.creator
+        const price = a.price_cents || 0
+        if (creatorId && (price > 0 || a.is_paid_ticket)) {
+          credit(creatorId, 'event_attendees', price)
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 7. Group payments
+  if (selected.includes('group_payments')) {
+    try {
+      const groupPayments = await pb.collection('group_payments').getFullList({
+        filter: dateFilter || undefined,
+        expand: 'group',
+        fields: 'id,group,amount_cents,created,expand.group.owner',
+      })
+      for (const gp of groupPayments) {
+        const ownerId = (gp.expand as any)?.group?.owner
+        if (ownerId) {
+          credit(ownerId, 'group_payments', gp.amount_cents || 0)
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // Obter detalhes de usuários para enriquecer nome/username/avatar
+  const creatorIds = Object.keys(creatorsMap)
+  if (creatorIds.length > 0) {
+    try {
+      const usersList = await pb.collection('users').getFullList({
+        fields: 'id,username,name,avatar',
+      })
+      const userMap = new Map(usersList.map((u) => [u.id, u]))
+      for (const id of creatorIds) {
+        const u = userMap.get(id)
+        if (u) {
+          creatorsMap[id].username = u.username || u.name || id
+          creatorsMap[id].name = u.name || creatorsMap[id].username
+          creatorsMap[id].avatar = u.avatar
+        } else {
+          creatorsMap[id].username = id
+          creatorsMap[id].name = 'Criador'
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const list = Object.values(creatorsMap)
+  list.sort((a, b) => b.total_cents - a.total_cents || b.transactions_count - a.transactions_count)
+  return list.slice(0, maxLimit)
+}
+
+/**
+ * Busca posts do usuário ordenados por desempenho consolidado
+ */
+export async function getCreatorPostsPerformance(
+  creatorId: string,
+): Promise<CreatorPostPerformanceItem[]> {
+  if (!creatorId) return []
+  try {
+    const { getCreatorRevenueSummary } = await import('@/services/creator')
+    const summary = await getCreatorRevenueSummary(creatorId)
+    const list = summary.postStats.postsList || []
+
+    return list.map((p) => ({
+      id: p.id,
+      title: p.title || p.content?.slice(0, 50) || 'Publicação',
+      created: p.created,
+      isPaid: Boolean(p.isPaid),
+      priceCents: p.priceCents || 0,
+      revenueCents: p.revenueCents || 0,
+      purchasesCount: p.purchasesCount || 0,
+      tipsCents: p.tipsCents || 0,
+      tipsCount: p.tipsCount || 0,
+      views: p.views || 0,
+      likes: p.likes || 0,
+      comments: p.comments || 0,
+      engagementRatePercent: p.engagementRatePercent || 0,
+      sharedToInstagram: Boolean(p.sharedToInstagram),
+    }))
+  } catch (err) {
+    console.warn('Erro ao carregar desempenho de posts:', err)
+    return []
+  }
+}
+
+/**
+ * Exporta ranking consolidado de criadores para CSV
+ */
+export function exportCreatorsRankingToCSV(options: {
+  filename?: string
+  creators: SalesReportCreator[]
+  referenceLabel?: string
+}): void {
+  const {
+    filename = 'ranking-criadores-ctlabs',
+    creators,
+    referenceLabel = 'Período Atual',
+  } = options
+  const lines: string[] = []
+
+  lines.push('"RANKING CONSOLIDADO DE CRIADORES POR RECEITA - CTLABS SOCIAL (VALORES SIMULADOS)"')
+  lines.push(`"Referencia: ${referenceLabel}"`)
+  lines.push(`"Gerado em: ${new Date().toISOString()}"`)
+  lines.push(
+    `"Aviso: Todos os valores e transacoes apresentados sao SIMULADOS para fins de demonstracao"`,
+  )
+  lines.push('')
+  lines.push(
+    '"POSICAO","USUARIO","NOME","RECEITA TOTAL (R$ SIMULADO)","TRANSACOES","VALOR EM CENTAVOS"',
+  )
+
+  creators.forEach((c, idx) => {
+    const reais = (c.total_cents / 100).toFixed(2).replace('.', ',')
+    lines.push(
+      `${idx + 1},"@${(c.username || '').replace(/"/g, '""')}","${(c.name || '').replace(/"/g, '""')}","${reais}",${c.transactions_count},${c.total_cents}`,
+    )
+  })
+
+  const csvContent = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.setAttribute('href', url)
+  link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+/**
+ * Exporta desempenho de posts para CSV
+ */
+export function exportPostsPerformanceToCSV(options: {
+  filename?: string
+  posts: CreatorPostPerformanceItem[]
+}): void {
+  const { filename = 'desempenho-posts-ctlabs', posts } = options
+  const lines: string[] = []
+
+  lines.push('"RELATORIO DE DESEMPENHO DE POSTS - CTLABS SOCIAL (VALORES SIMULADOS)"')
+  lines.push(`"Gerado em: ${new Date().toISOString()}"`)
+  lines.push(
+    `"Aviso: Todos os valores e transacoes apresentados sao SIMULADOS para fins de demonstracao"`,
+  )
+  lines.push('')
+  lines.push(
+    '"POSICAO","TITULO / PREVIA","DATA","PAGO","PRECO (R$)","RECEITA TOTAL (R$)","VENDAS","GORJETAS (R$)","VIEWS","LIKES","COMENTARIOS","ENG %","INSTAGRAM"',
+  )
+
+  posts.forEach((p, idx) => {
+    const priceReais = (p.priceCents / 100).toFixed(2).replace('.', ',')
+    const revReais = (p.revenueCents / 100).toFixed(2).replace('.', ',')
+    const tipsReais = (p.tipsCents / 100).toFixed(2).replace('.', ',')
+    const safeTitle = (p.title || 'Post sem título').replace(/"/g, '""')
+    const dateFormatted = p.created ? p.created.slice(0, 10) : ''
+    lines.push(
+      `${idx + 1},"${safeTitle}","${dateFormatted}","${p.isPaid ? 'Sim' : 'Nao'}","${priceReais}","${revReais}",${p.purchasesCount},"${tipsReais}",${p.views},${p.likes},${p.comments},"${p.engagementRatePercent}%","${p.sharedToInstagram ? 'Sim' : 'Nao'}"`,
+    )
+  })
+
+  const csvContent = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.setAttribute('href', url)
+  link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
 export function exportReportToCSV(options: {
   title: string
   referenceLabel: string

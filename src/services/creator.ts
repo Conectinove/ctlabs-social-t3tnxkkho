@@ -18,6 +18,11 @@ export interface CreatorPostMetricItem {
   vsAveragePercent: number // comparação com o engajamento médio do criador
   isPaid?: boolean
   priceCents?: number
+  revenueCents?: number
+  purchasesCount?: number
+  tipsCents?: number
+  tipsCount?: number
+  sharedToInstagram?: boolean
 }
 
 export interface CreatorDailyActivity {
@@ -159,18 +164,19 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     myAllPosts = await pb.collection('posts').getFullList({
       filter: `author='${creatorId}'`,
       fields:
-        'id,title,content,image,likes_count,comments_count,shares_count,reposts_count,poll_options,price_cents,is_paid,created',
+        'id,title,content,image,likes_count,comments_count,shares_count,reposts_count,poll_options,price_cents,is_paid,shared_to_instagram,created',
       sort: '-created',
     })
     totalPosts = myAllPosts.length
 
-    // Buscar salvamentos (saved_posts) dos posts do autor
+    // Buscar salvamentos (saved_posts) e votos em enquetes dos posts do autor
     const postIds = myAllPosts.map((p) => p.id)
     const bookmarksMap: Record<string, number> = {}
     const pollVotesMap: Record<string, number> = {}
+    const postPurchasesMap: Record<string, { count: number; cents: number }> = {}
+    const postTipsMap: Record<string, { count: number; cents: number }> = {}
 
     if (postIds.length > 0) {
-      // Chunking para filtros de IDs
       try {
         const savedRecords = await pb.collection('saved_posts').getFullList({
           fields: 'id,post',
@@ -195,6 +201,43 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
         }
       } catch {
         // Tabela poll_votes pode estar vazia
+      }
+
+      // Pré-carregar compras de posts do criador para cruzar por post
+      try {
+        const pPurchases = await pb.collection('post_purchases').getFullList({
+          fields: 'id,post,price_cents',
+        })
+        for (const pp of pPurchases) {
+          if (pp.post && postIds.includes(pp.post)) {
+            if (!postPurchasesMap[pp.post]) {
+              postPurchasesMap[pp.post] = { count: 0, cents: 0 }
+            }
+            postPurchasesMap[pp.post].count += 1
+            postPurchasesMap[pp.post].cents += pp.price_cents || 0
+          }
+        }
+      } catch {
+        // Tabela vazia ou erro
+      }
+
+      // Pré-carregar gorjetas vinculadas a posts
+      try {
+        const pTips = await pb.collection('tips').getFullList({
+          filter: `creator='${creatorId}'`,
+          fields: 'id,post,amount_cents',
+        })
+        for (const pt of pTips) {
+          if (pt.post && postIds.includes(pt.post)) {
+            if (!postTipsMap[pt.post]) {
+              postTipsMap[pt.post] = { count: 0, cents: 0 }
+            }
+            postTipsMap[pt.post].count += 1
+            postTipsMap[pt.post].cents += pt.amount_cents || 0
+          }
+        }
+      } catch {
+        // Tabela vazia
       }
     }
 
@@ -228,6 +271,10 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
       const engagementBase = Math.max(1, followersCount)
       const engagementRate = Number(((interactions / engagementBase) * 100).toFixed(1))
 
+      const purchases = postPurchasesMap[p.id] || { count: 0, cents: 0 }
+      const tips = postTipsMap[p.id] || { count: 0, cents: 0 }
+      const postRevCents = purchases.cents + tips.cents
+
       postMetricsList.push({
         id: p.id,
         title: p.title || p.content?.slice(0, 60) || 'Publicação',
@@ -246,6 +293,11 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
         vsAveragePercent: 0, // calculado logo abaixo após média global
         isPaid: Boolean(p.is_paid),
         priceCents: p.price_cents,
+        revenueCents: postRevCents,
+        purchasesCount: purchases.count,
+        tipsCents: tips.cents,
+        tipsCount: tips.count,
+        sharedToInstagram: Boolean(p.shared_to_instagram),
       })
 
       // Mapear atividade por dia se estiver dentro dos últimos 7 dias
@@ -358,7 +410,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   // 2. Vendas de posts próprios (coleção post_purchases)
   try {
     const myPaidPosts = await pb.collection('posts').getFullList({
-      filter: `author='${creatorId}' && is_paid=true`,
+      filter: `author='${creatorId}'`,
       fields: 'id,title,price_cents',
     })
     const myPostIds = myPaidPosts.map((p) => p.id)

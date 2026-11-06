@@ -1,0 +1,359 @@
+import React, { useState, useMemo } from 'react'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  FileText,
+  Download,
+  Eye,
+  Heart,
+  MessageCircle,
+  Share2,
+  DollarSign,
+  ArrowUpDown,
+  Lock,
+  Sparkles,
+} from 'lucide-react'
+import { formatBRL } from '@/lib/monetization'
+import { CreatorPostPerformanceItem, exportPostsPerformanceToCSV } from '@/services/salesReports'
+
+interface PostsPerformanceTabProps {
+  posts: CreatorPostPerformanceItem[]
+  loading?: boolean
+  userName?: string
+}
+
+type SortField = 'revenue' | 'views' | 'likes' | 'comments' | 'engagement' | 'date'
+
+export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
+  posts,
+  loading,
+  userName,
+}) => {
+  const [sortField, setSortField] = useState<SortField>('revenue')
+  const [sortAsc, setSortAsc] = useState<boolean>(false)
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortAsc(!sortAsc)
+    } else {
+      setSortField(field)
+      setSortAsc(false)
+    }
+  }
+
+  const sortedPosts = useMemo(() => {
+    const list = [...posts]
+    list.sort((a, b) => {
+      let valA = 0
+      let valB = 0
+
+      switch (sortField) {
+        case 'revenue':
+          valA = a.revenueCents
+          valB = b.revenueCents
+          break
+        case 'views':
+          valA = a.views
+          valB = b.views
+          break
+        case 'likes':
+          valA = a.likes
+          valB = b.likes
+          break
+        case 'comments':
+          valA = a.comments
+          valB = b.comments
+          break
+        case 'engagement':
+          valA = a.engagementRatePercent
+          valB = b.engagementRatePercent
+          break
+        case 'date':
+          return sortAsc
+            ? new Date(a.created).getTime() - new Date(b.created).getTime()
+            : new Date(b.created).getTime() - new Date(a.created).getTime()
+      }
+
+      if (valA === valB) {
+        return b.likes - a.likes
+      }
+      return sortAsc ? valA - valB : valB - valA
+    })
+    return list
+  }, [posts, sortField, sortAsc])
+
+  // Top 3 posts por desempenho geral (receita + engajamento)
+  const top3Posts = useMemo(() => {
+    return sortedPosts.slice(0, 3)
+  }, [sortedPosts])
+
+  const handleExportCSV = () => {
+    exportPostsPerformanceToCSV({
+      posts: sortedPosts,
+      filename: `desempenho-posts-${userName || 'meus-posts'}`,
+    })
+  }
+
+  if (loading) {
+    return (
+      <Card className="border shadow-sm">
+        <CardContent className="py-12 text-center text-xs text-muted-foreground animate-pulse">
+          Carregando desempenho detalhado dos seus posts...
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (posts.length === 0) {
+    return (
+      <Card className="border shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileText className="w-4 h-4 text-primary" />
+            Relatório de Desempenho de Posts
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Nenhuma publicação encontrada no seu perfil.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="py-8 text-center text-xs text-muted-foreground">
+          Crie seu primeiro post ou post pago para acompanhar o retorno financeiro simulado e as
+          taxas de engajamento aqui.
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Top 3 Destaques */}
+      {top3Posts.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-amber-500" />
+            <h3 className="text-sm font-semibold text-foreground">Top 3 Posts em Destaque</h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {top3Posts.map((post, idx) => {
+              const pos = idx + 1
+              return (
+                <Card
+                  key={post.id}
+                  className="border shadow-sm bg-gradient-to-br from-primary/5 via-card to-card flex flex-col justify-between"
+                >
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xl">{pos === 1 ? '🥇' : pos === 2 ? '🥈' : '🥉'}</span>
+                      <div className="flex items-center gap-1">
+                        {post.isPaid && (
+                          <Badge variant="secondary" className="text-[10px] gap-1">
+                            <Lock className="w-3 h-3 text-amber-500" />
+                            Pago
+                          </Badge>
+                        )}
+                        {post.sharedToInstagram && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] border-pink-500/40 text-pink-600"
+                          >
+                            Instagram
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <CardTitle className="text-sm font-semibold line-clamp-2 mt-2">
+                      {post.title}
+                    </CardTitle>
+                    <CardDescription className="text-[11px]">
+                      {post.created ? new Date(post.created).toLocaleDateString('pt-BR') : ''}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0 space-y-2 text-xs">
+                    <div className="flex items-center justify-between border-t border-border/60 pt-2">
+                      <span className="text-muted-foreground">Receita Gerada:</span>
+                      <span className="font-bold text-foreground">
+                        {formatBRL(post.revenueCents)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-muted-foreground text-[11px]">
+                      <span>{post.views} views</span>
+                      <span>{post.likes} likes</span>
+                      <span>{post.comments} coments</span>
+                      <span className="font-semibold text-primary">
+                        {post.engagementRatePercent}% eng.
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Tabela de Posts com Ordenação e CSV */}
+      <Card className="border shadow-sm">
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileText className="w-4 h-4 text-primary" />
+                Desempenho Consolidado de Posts ({posts.length})
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Classifique por receita simulada, visualizações, curtidas, comentários ou taxa de
+                engajamento
+              </CardDescription>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCSV}
+              className="gap-2 text-xs h-8 shadow-sm self-start sm:self-auto"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Exportar CSV de Posts
+            </Button>
+          </div>
+        </CardHeader>
+
+        <CardContent>
+          {/* Botões de Ordenação Rápida */}
+          <div className="flex flex-wrap items-center gap-2 pb-4 border-b text-xs">
+            <span className="text-muted-foreground font-medium flex items-center gap-1">
+              <ArrowUpDown className="w-3.5 h-3.5" /> Ordenar por:
+            </span>
+            <Button
+              variant={sortField === 'revenue' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('revenue')}
+            >
+              Receita Gerada {sortField === 'revenue' && (sortAsc ? '↑' : '↓')}
+            </Button>
+            <Button
+              variant={sortField === 'views' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('views')}
+            >
+              Visualizações {sortField === 'views' && (sortAsc ? '↑' : '↓')}
+            </Button>
+            <Button
+              variant={sortField === 'likes' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('likes')}
+            >
+              Curtidas {sortField === 'likes' && (sortAsc ? '↑' : '↓')}
+            </Button>
+            <Button
+              variant={sortField === 'comments' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('comments')}
+            >
+              Comentários {sortField === 'comments' && (sortAsc ? '↑' : '↓')}
+            </Button>
+            <Button
+              variant={sortField === 'engagement' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('engagement')}
+            >
+              Engajamento (%) {sortField === 'engagement' && (sortAsc ? '↑' : '↓')}
+            </Button>
+          </div>
+
+          {/* Tabela de Posts */}
+          <div className="divide-y text-xs pt-2">
+            {sortedPosts.map((post, idx) => {
+              const pos = idx + 1
+              return (
+                <div
+                  key={post.id}
+                  className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-muted/30 px-2 rounded-lg transition-colors"
+                >
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    <span className="w-6 text-center font-bold text-muted-foreground mt-0.5">
+                      {pos}º
+                    </span>
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-foreground truncate max-w-md">
+                          {post.title}
+                        </span>
+                        {post.isPaid && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] px-1.5 py-0 h-4 gap-1 bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20"
+                          >
+                            <Lock className="w-2.5 h-2.5" />
+                            Pago ({formatBRL(post.priceCents)})
+                          </Badge>
+                        )}
+                        {post.sharedToInstagram && (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] px-1.5 py-0 h-4 border-pink-500/40 text-pink-600"
+                          >
+                            Instagram
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Postado em{' '}
+                        {post.created
+                          ? new Date(post.created).toLocaleDateString('pt-BR', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })
+                          : 'recente'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Estatísticas de Engajamento e Receita */}
+                  <div className="flex items-center gap-6 justify-between md:justify-end shrink-0 pl-9 md:pl-0">
+                    <div className="flex items-center gap-4 text-muted-foreground text-[11px]">
+                      <span className="flex items-center gap-1" title="Visualizações">
+                        <Eye className="w-3.5 h-3.5 text-muted-foreground" />
+                        {post.views}
+                      </span>
+                      <span className="flex items-center gap-1" title="Curtidas">
+                        <Heart className="w-3.5 h-3.5 text-rose-500" />
+                        {post.likes}
+                      </span>
+                      <span className="flex items-center gap-1" title="Comentários">
+                        <MessageCircle className="w-3.5 h-3.5 text-blue-500" />
+                        {post.comments}
+                      </span>
+                      <span
+                        className="font-medium text-primary px-1.5 py-0.5 rounded bg-primary/10"
+                        title="Taxa de Engajamento"
+                      >
+                        {post.engagementRatePercent}% eng.
+                      </span>
+                    </div>
+
+                    <div className="text-right min-w-[100px]">
+                      <span className="font-bold text-foreground block">
+                        {formatBRL(post.revenueCents)}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground block">
+                        {post.purchasesCount} vendas • {formatBRL(post.tipsCents)} tips
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+export default PostsPerformanceTab
