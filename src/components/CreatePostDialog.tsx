@@ -528,31 +528,57 @@ export default function CreatePostDialog({
         )}
 
         {type === 'video' && (
-          <>
+          <div className="space-y-2">
             {videoPreview ? (
-              <div className="relative overflow-hidden rounded-2xl border">
+              <div className="relative overflow-hidden rounded-2xl border bg-black">
                 <video src={videoPreview} controls className="max-h-[360px] w-full bg-black" />
                 <button
                   onClick={() => {
                     setVideo(null)
                     setVideoPreview('')
                   }}
-                  className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white"
+                  className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-black/70 text-white transition hover:bg-black"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             ) : (
-              <button
-                type="button"
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                }}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  const file = e.dataTransfer.files?.[0]
+                  if (file && file.type.startsWith('video/')) {
+                    selectVideo(file)
+                  } else {
+                    toast({
+                      title: 'Arquivo inválido',
+                      description: 'Arraste um arquivo de vídeo válido (MP4, WebM ou QuickTime).',
+                      variant: 'destructive',
+                    })
+                  }
+                }}
                 onClick={() => videoRef.current?.click()}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 py-6 text-sm font-semibold text-zinc-500 transition hover:border-[#4d0cff]/40 hover:text-[#4d0cff]"
+                className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-zinc-300 bg-zinc-50/50 p-8 text-center transition hover:border-[#ff2449]/50 hover:bg-rose-50/20"
               >
-                <Video className="h-4 w-4" />
-                Escolher vídeo (até {MAX_VIDEO_MB} MB)
-              </button>
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-[#ff2449]">
+                  <Video className="h-6 w-6" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-zinc-800">
+                    Clique para selecionar ou arraste o vídeo aqui
+                  </p>
+                  <p className="text-xs text-zinc-500">
+                    Formatos suportados: MP4, WebM ou MOV (limite de até {MAX_VIDEO_MB} MB)
+                  </p>
+                </div>
+              </div>
             )}
-          </>
+          </div>
         )}
 
         {type === 'audio' && (
@@ -1041,6 +1067,19 @@ export default function CreatePostDialog({
             >
               <ImagePlus className="mr-1.5 h-5 w-5" />
               Imagem
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setType('video')
+                videoRef.current?.click()
+              }}
+              className="rounded-full text-[#ff2449]"
+            >
+              <Video className="mr-1.5 h-5 w-5" />
+              Vídeo
             </Button>
             <Button
               type="button"

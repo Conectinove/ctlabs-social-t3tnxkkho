@@ -24,6 +24,7 @@ import {
   CheckCircle2,
   Lock,
   HeartHandshake,
+  Flame,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import { getCreatorRevenueSummary, CreatorRevenueSummary } from '@/services/creator'
@@ -581,6 +582,71 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
                 {(summary.postStats?.totalShares || 0).toLocaleString('pt-BR')}
               </div>
               <p className="mt-1 text-[11px] text-muted-foreground">Reposts e envios</p>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Linha de Métricas Inéditas de Engajamento e Audiência */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {/* Média de Engajamento por Post */}
+          <Card className="rounded-2xl border-border bg-card shadow-xs">
+            <CardHeader className="p-4 pb-2">
+              <CardTitle className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+                <span>Engajamento / Post</span>
+                <Sparkles className="h-4 w-4 text-amber-500" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0">
+              <div className="text-2xl font-black text-foreground">
+                {(summary.postStats?.averageInteractionsPerPost || 0).toLocaleString('pt-BR')}
+                <span className="text-xs font-semibold text-muted-foreground ml-1">ações</span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {(summary.postStats?.totalPosts || 0) > 0
+                  ? 'Média de curtidas e respostas por post'
+                  : 'Aguardando primeiros posts do criador'}
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Frequência de Publicação por Semana */}
+          <Card className="rounded-2xl border-border bg-card shadow-xs">
+            <CardHeader className="p-4 pb-2">
+              <CardTitle className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+                <span>Frequência Semanal</span>
+                <TrendingUp className="h-4 w-4 text-indigo-500" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0">
+              <div className="text-2xl font-black text-foreground">
+                {summary.postStats?.weeklyPostFrequency || 0}
+                <span className="text-xs font-semibold text-muted-foreground ml-1">posts/sem</span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {(summary.postStats?.totalPosts || 0) >= 3
+                  ? 'Ritmo de publicação consistente'
+                  : 'Conta inicial (recomendado: 2 a 4/sem)'}
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Horário de Maior Engajamento */}
+          <Card className="rounded-2xl border-border bg-card shadow-xs">
+            <CardHeader className="p-4 pb-2">
+              <CardTitle className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+                <span>Pico de Engajamento</span>
+                <Flame className="h-4 w-4 text-rose-500" />
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 pt-0">
+              <div className="text-2xl font-black text-foreground">
+                {summary.postStats?.peakEngagementHourLabel || '19:00'}
+              </div>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {(summary.postStats?.totalPosts || 0) >= 2
+                  ? 'Melhor taxa de resposta da sua audiência'
+                  : 'Estimativa inicial baseada no feed geral'}
+              </p>
             </CardContent>
           </Card>
         </div>

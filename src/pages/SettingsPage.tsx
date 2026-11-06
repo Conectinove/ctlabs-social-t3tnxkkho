@@ -29,7 +29,11 @@ import {
   Send,
   SlidersHorizontal,
   Wallet,
+  Share2,
+  Instagram,
 } from 'lucide-react'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import { listConnectors, ConnectorStatus } from '@/lib/skipConnectors'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
@@ -101,7 +105,19 @@ export default function SettingsPage() {
     | 'about'
     | 'support'
     | 'pwa'
+    | 'connected_accounts'
   >(null)
+
+  const [igConnected, setIgConnected] = useState(false)
+
+  useEffect(() => {
+    listConnectors()
+      .then((list) => {
+        const found = list.find((c) => c.toolkit === 'instagram')
+        setIgConnected(Boolean(found?.connected))
+      })
+      .catch(() => setIgConnected(false))
+  }, [])
 
   // Estado para transações
   const [transactions, setTransactions] = useState<UserTransaction[]>([])
@@ -550,6 +566,26 @@ export default function SettingsPage() {
                   </span>
                   {user?.is_premium && (
                     <Badge className="bg-amber-500 text-[10px] text-white">Premium</Badge>
+                  )}
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
+              onClick={() => setActiveModal('connected_accounts')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <Share2 className="h-5 w-5 text-pink-500" />
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    Redes Sociais Conectadas
+                  </span>
+                  {igConnected && (
+                    <Badge className="bg-gradient-to-r from-pink-500 to-purple-500 text-[10px] text-white">
+                      Instagram ativo
+                    </Badge>
                   )}
                 </div>
               </div>
@@ -1592,6 +1628,82 @@ export default function SettingsPage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal: Redes Sociais Conectadas (Instagram) */}
+      <Dialog
+        open={activeModal === 'connected_accounts'}
+        onOpenChange={(o) => !o && setActiveModal(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Share2 className="h-5 w-5 text-pink-500" />
+              Contas e Redes Conectadas
+            </DialogTitle>
+            <DialogDescription>
+              Conecte suas próprias contas de redes sociais para compartilhar e publicar posts
+              diretamente.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="rounded-2xl border border-pink-200 bg-gradient-to-br from-pink-50/70 to-purple-50/40 p-4 dark:border-pink-900/40 dark:from-pink-950/20 dark:to-purple-950/20">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-[#f58529] via-[#dd2a7b] to-[#8134af] text-white shadow-sm">
+                    <Instagram className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-black text-sm text-foreground">Instagram</p>
+                      {igConnected && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Ativo
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {igConnected
+                        ? 'Sua conta está conectada e pronta para publicação direta ou compartilhamento com legenda.'
+                        : 'Conecte sua conta do Instagram para publicar e compartilhar mídias com facilidade.'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-pink-200/60 pt-3 dark:border-pink-900/30">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  Status da conexão:
+                </span>
+                <ConnectorButton
+                  toolkit="instagram"
+                  onStatusChange={(status: ConnectorStatus) => {
+                    setIgConnected(Boolean(status.connected))
+                  }}
+                  className="text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-muted/40 p-3 text-xs text-muted-foreground space-y-1.5">
+              <p className="font-bold text-foreground">Como funciona o conector de Instagram?</p>
+              <p>
+                • Cada usuário conecta a <strong>sua própria conta</strong> com segurança e
+                autorização direta do Instagram.
+              </p>
+              <p>
+                • Ao compartilhar um post no feed, você terá a opção rápida de publicar na sua conta
+                ou copiar a legenda e link formatados.
+              </p>
+              <p>
+                • Suporta contas profissionais (Creator/Business) e contas pessoais com fallback de
+                legenda pronta.
+              </p>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

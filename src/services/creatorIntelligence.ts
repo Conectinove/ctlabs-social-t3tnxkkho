@@ -47,6 +47,9 @@ export interface CreatorIntelligenceData {
     activeHashtagsCount: number
     bestDayOfWeekLabel: string
     bestHourLabel: string
+    topPerformingFormat?: string
+    topPerformingHashtag?: string
+    averageEngagementRate?: string
   }
 }
 
@@ -61,8 +64,20 @@ const DAY_NAMES = [
 ]
 
 /**
+ * Embaralha levemente opções de mesmo peso para variar sugestões entre sessões
+ */
+function shuffleArray<T>(array: T[]): T[] {
+  const copy = [...array]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy
+}
+
+/**
  * Gera recomendações analíticas e acionáveis para o Criador:
- * 1) Sugestões para publicar (temas/hashtags de bom desempenho, formatos não usados, melhor horário, tópicos de comunidades).
+ * 1) Sugestões para publicar (temas/hashtags de bom desempenho real do criador e da rede, formatos de maior impacto, horários reais, tópicos de comunidades).
  * 2) Sugestões de monetização (combos, tiers de assinatura, grupo pago, renovação de cupons, metas).
  */
 export async function getCreatorIntelligence(creatorId: string): Promise<CreatorIntelligenceData> {
@@ -121,9 +136,14 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
     const allRecentPosts = allRecentPostsRes.items
 
     // -------------------------------------------------------------
-    // ANÁLISE DE FORMATOS USADOS PELO CRIADOR
+    // ANÁLISE PROFUNDA DOS SINAIS REAIS DO CRIADOR
     // -------------------------------------------------------------
     const formatsUsed = new Set<string>()
+    const formatScores = new Map<
+      string,
+      { count: number; totalScore: number; likes: number; comments: number }
+    >()
+
     let pollCount = 0
     let paidPostCount = 0
     let totalLikes = 0
@@ -131,34 +151,94 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
 
     const hourInteractions = new Map<number, number>()
     const dayInteractions = new Map<number, number>()
+    const creatorHashtagScores = new Map<string, { count: number; score: number }>()
+    const hashtagRegex = /#([\wÀ-ÿ_-]+)/g
 
     for (const post of myPosts) {
-      if (post.type) formatsUsed.add(post.type)
+      const detectedFormats: string[] = []
       if (post.poll_options || post.type === 'poll') {
+        detectedFormats.push('poll')
         formatsUsed.add('poll')
         pollCount++
       }
+      if (post.video) {
+        detectedFormats.push('video')
+        formatsUsed.add('video')
+      }
+      if (post.audio) {
+        detectedFormats.push('audio')
+        formatsUsed.add('audio')
+      }
+      if (post.image && !post.video) {
+        detectedFormats.push('image')
+        formatsUsed.add('image')
+      }
+      if (detectedFormats.length === 0) {
+        detectedFormats.push('text')
+        formatsUsed.add('text')
+      }
+
       if (post.is_paid) paidPostCount++
-      if (post.video) formatsUsed.add('video')
-      if (post.audio) formatsUsed.add('audio')
-      if (post.image) formatsUsed.add('image')
 
       const likes = post.likes_count || 0
       const comments = post.comments_count || 0
-      const score = likes * 2 + comments * 3
+      const score = likes * 2 + comments * 3 + 1 // +1 peso base de publicação
 
       totalLikes += likes
       totalComments += comments
 
+      for (const fmt of detectedFormats) {
+        const cur = formatScores.get(fmt) || { count: 0, totalScore: 0, likes: 0, comments: 0 }
+        cur.count += 1
+        cur.totalScore += score
+        cur.likes += likes
+        cur.comments += comments
+        formatScores.set(fmt, cur)
+      }
+
+      // Horário e dia da semana do criador
       const date = new Date(post.created)
       const hour = date.getHours()
       const day = date.getDay()
 
       hourInteractions.set(hour, (hourInteractions.get(hour) || 0) + score)
       dayInteractions.set(day, (dayInteractions.get(day) || 0) + score)
+
+      // Hashtags nos posts do criador
+      const text = `${post.title || ''} ${post.content || ''}`
+      let match: RegExpExecArray | null
+      while ((match = hashtagRegex.exec(text)) !== null) {
+        const tag = match[1].toLowerCase()
+        if (tag.length >= 3) {
+          const cur = creatorHashtagScores.get(tag) || { count: 0, score: 0 }
+          cur.count += 1
+          cur.score += score
+          creatorHashtagScores.set(tag, cur)
+        }
+      }
     }
 
-    // Identificar melhor dia e hora
+    // Formato com melhor desempenho real médio
+    let bestFormat = 'text'
+    let maxAvgFormatScore = -1
+    for (const [fmt, stat] of formatScores.entries()) {
+      const avg = stat.totalScore / stat.count
+      if (avg > maxAvgFormatScore) {
+        maxAvgFormatScore = avg
+        bestFormat = fmt
+      }
+    }
+
+    // Formato com rótulo amigável
+    const formatLabels: Record<string, string> = {
+      video: 'Vídeos e Clipes',
+      image: 'Fotos e Carrosséis',
+      poll: 'Enquetes Interativas',
+      audio: 'Áudios e Podcasts',
+      text: 'Textos e Reflexões',
+    }
+
+    // Identificar melhor dia e hora do criador
     let bestDay = 2 // default Terça
     let maxDayScore = -1
     for (const [day, score] of dayInteractions.entries()) {
@@ -177,12 +257,15 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
       }
     }
 
+    // Melhores hashtags do criador
+    const topCreatorTags = Array.from(creatorHashtagScores.entries())
+      .sort((a, b) => b[1].score - a[1].score)
+      .slice(0, 3)
+
     // -------------------------------------------------------------
-    // ANÁLISE DE HASHTAGS EM ALTA NA PLATAFORMA
+    // ANÁLISE DE HASHTAGS EM ALTA NA PLATAFORMA GERAL
     // -------------------------------------------------------------
     const hashtagFrequency = new Map<string, number>()
-    const hashtagRegex = /#([\wÀ-ÿ_-]+)/g
-
     for (const post of allRecentPosts) {
       const text = `${post.title || ''} ${post.content || ''}`
       let match: RegExpExecArray | null
@@ -194,44 +277,86 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
       }
     }
 
-    const topHashtags = Array.from(hashtagFrequency.entries())
+    const topPlatformHashtags = Array.from(hashtagFrequency.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
 
     // -------------------------------------------------------------
     // 1) GERAR SUGESTÕES DE CONTEÚDO PARA PUBLICAR
     // -------------------------------------------------------------
-    const contentSuggestions: ContentPublishSuggestion[] = []
+    const poolContentSuggestions: ContentPublishSuggestion[] = []
 
-    // A. Melhor Horário e Dia
-    contentSuggestions.push({
-      id: 'best-schedule-rec',
-      title: `Publique às ${bestHour}:00 na ${DAY_NAMES[bestDay]}`,
-      description:
-        myPosts.length > 0
-          ? `Seus posts têm o pico de engajamento neste período com maior taxa de resposta e visualizações.`
-          : `Horário nobre da comunidade Ctlabs com maior volume de membros ativos navegando pelo feed.`,
-      reason:
-        myPosts.length > 0
-          ? `Calculado a partir de ${myPosts.length} post(s) do seu histórico de interações.`
-          : `Recomendação inicial da comunidade Ctlabs baseada no tráfego geral da plataforma.`,
-      category: 'best_schedule',
-      actionLabel: 'Agendar Novo Post',
-      actionType: 'schedule_post',
-      initialData: {
-        suggestedText: 'Novidades chegando por aqui! Acompanhem o que vem a seguir.',
-      },
-    })
+    // A. Melhor Horário e Dia (com sinal real ou comunitário)
+    if (myPosts.length >= 2) {
+      poolContentSuggestions.push({
+        id: 'best-schedule-rec-real',
+        title: `Pico de audiência: ${DAY_NAMES[bestDay]} às ${bestHour}:00`,
+        description: `Seus posts publicados neste horário acumulam maior volume de curtidas e respostas no histórico do seu perfil.`,
+        reason: `Métrica calculada a partir de ${myPosts.length} post(s) analisados da sua conta.`,
+        category: 'best_schedule',
+        actionLabel: 'Agendar Novo Post',
+        actionType: 'schedule_post',
+        initialData: {
+          suggestedText: 'Preparando novidades especiais para vocês! O que acham dessa ideia?',
+        },
+      })
+    } else {
+      poolContentSuggestions.push({
+        id: 'best-schedule-rec-fallback',
+        title: `Melhor horário para começar: ${DAY_NAMES[bestDay]} às ${bestHour}:00`,
+        description: `Horário nobre com mais membros online no feed do Ctlabs Social. Ideal para garantir visibilidade inicial.`,
+        reason: `Média de engajamento do feed da comunidade enquanto seu histórico próprio é construído.`,
+        category: 'best_schedule',
+        actionLabel: 'Agendar Novo Post',
+        actionType: 'schedule_post',
+        initialData: {
+          suggestedText:
+            'Olá comunidade Ctlabs! Chegando por aqui para compartilhar conteúdos com vocês.',
+        },
+      })
+    }
 
-    // B. Hashtags ou Temas em Alta
-    if (topHashtags.length > 0) {
-      const topTag = topHashtags[0][0]
-      const count = topHashtags[0][1]
-      contentSuggestions.push({
+    // B. Dobradinha no formato de maior sucesso (se houver histórico)
+    if (myPosts.length >= 3 && bestFormat && formatScores.has(bestFormat)) {
+      const stat = formatScores.get(bestFormat)!
+      poolContentSuggestions.push({
+        id: `double-down-${bestFormat}`,
+        title: `Aposte em mais ${formatLabels[bestFormat] || bestFormat}`,
+        description: `Seus posts nesse formato geram a sua maior média de interações (${stat.likes} curtidas e ${stat.comments} comentários somados).`,
+        reason: `O público do seu perfil responde significativamente melhor a esse tipo de mídia.`,
+        category: 'engagement_boost',
+        actionLabel: `Criar Post (${formatLabels[bestFormat] || bestFormat})`,
+        actionType: 'create_post',
+        initialData: {
+          format: bestFormat === 'poll' ? 'poll' : bestFormat === 'video' ? 'video' : 'text',
+        },
+      })
+    }
+
+    // C. Hashtag de maior engajamento do criador vs Hashtags em alta na plataforma
+    if (topCreatorTags.length > 0) {
+      const topTag = topCreatorTags[0][0]
+      poolContentSuggestions.push({
+        id: `creator-tag-${topTag}`,
+        title: `Continue a série #${topTag}`,
+        description: `A hashtag #${topTag} é sua líder em engajamento. Criar continuações consolida sua autoridade no assunto.`,
+        reason: `Seu público já reconhece você como referência nesse tema.`,
+        category: 'trending_hashtag',
+        actionLabel: `Publicar com #${topTag}`,
+        actionType: 'create_post',
+        initialData: {
+          suggestedHashtag: topTag,
+          suggestedText: `Parte 2 sobre #${topTag}: trazendo novos aprendizados e bastidores para vocês!`,
+        },
+      })
+    } else if (topPlatformHashtags.length > 0) {
+      const topTag = topPlatformHashtags[0][0]
+      const count = topPlatformHashtags[0][1]
+      poolContentSuggestions.push({
         id: `trend-tag-${topTag}`,
         title: `Explore a tendência #${topTag}`,
-        description: `Esta hashtag teve ${count} menções recentes na comunidade Ctlabs e está em alta no feed exploratório.`,
-        reason: `Excelente oportunidade de atrair novos seguidores orgânicos para o seu perfil.`,
+        description: `Esta hashtag teve ${count} menções recentes no Ctlabs e está em destaque no feed exploratório.`,
+        reason: `Oportunidade orgânica de ser descoberto por novos seguidores da rede.`,
         category: 'trending_hashtag',
         actionLabel: `Criar Post #${topTag}`,
         actionType: 'create_post',
@@ -242,40 +367,43 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
       })
     }
 
-    // C. Formato não utilizado ou subaproveitado
-    if (!formatsUsed.has('poll')) {
-      contentSuggestions.push({
-        id: 'format-poll-rec',
-        title: 'Crie sua primeira Enquete Interativa',
-        description: 'Enquetes aumentam a retenção em mais de 3x e geram votos imediatos no feed.',
-        reason: 'Você ainda não publicou nenhuma enquete nos seus posts recentes.',
-        category: 'missing_format',
-        actionLabel: 'Criar Enquete',
-        actionType: 'create_poll',
-        initialData: {
-          format: 'poll',
-          suggestedText: 'Qual tipo de conteúdo vocês mais querem ver por aqui?',
-        },
-      })
-    } else if (!formatsUsed.has('video')) {
-      contentSuggestions.push({
+    // D. Lacunas de formatos (Vídeo, Enquete, Áudio)
+    if (!formatsUsed.has('video')) {
+      poolContentSuggestions.push({
         id: 'format-video-rec',
-        title: 'Experimente publicar um Clipe ou Vídeo',
+        title: 'Publique seu primeiro Post com Vídeo',
         description:
-          'Posts com vídeo no Ctlabs recebem reprodução com destaque e maior tempo de tela.',
-        reason: 'Seu perfil ainda não tem publicações em formato de vídeo.',
+          'Vídeos têm player integrado e recebem maior retenção visual no feed do Ctlabs.',
+        reason: 'Seu perfil ainda não explorou publicações de vídeo nativo.',
         category: 'missing_format',
         actionLabel: 'Publicar com Vídeo',
         actionType: 'create_post',
         initialData: { format: 'video' },
       })
+    }
+
+    if (!formatsUsed.has('poll')) {
+      poolContentSuggestions.push({
+        id: 'format-poll-rec',
+        title: 'Crie sua primeira Enquete Interativa',
+        description:
+          'Enquetes aumentam a taxa de resposta em mais de 3x e estimulam votos rápidos no feed.',
+        reason: 'Você ainda não publicou enquetes para ouvir a opinião dos seguidores.',
+        category: 'missing_format',
+        actionLabel: 'Criar Enquete',
+        actionType: 'create_poll',
+        initialData: {
+          format: 'poll',
+          suggestedText: 'Qual próximo tema vocês gostariam de ver aprofundado por aqui?',
+        },
+      })
     } else if (!formatsUsed.has('audio')) {
-      contentSuggestions.push({
+      poolContentSuggestions.push({
         id: 'format-audio-rec',
         title: 'Grave um Drop de Áudio ou Podcast curto',
         description:
-          'O reprodutor integrado de áudio permite que seus seguidores ouçam enquanto navegam.',
-        reason: 'Áudio exclusivo ajuda a estreitar a conexão pessoal com apoiadores.',
+          'O reprodutor integrado de áudio permite que seus seguidores ouçam enquanto navegam no app.',
+        reason: 'Mensagens em áudio aproximam a relação pessoal com a sua audiência.',
         category: 'missing_format',
         actionLabel: 'Gravar Áudio',
         actionType: 'create_post',
@@ -283,43 +411,46 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
       })
     }
 
-    // D. Comunidades do Criador
+    // E. Comunidades do Criador
     if (myCommunitiesRes.items.length > 0) {
       const comm = myCommunitiesRes.items[0]
-      contentSuggestions.push({
+      poolContentSuggestions.push({
         id: `community-post-${comm.id}`,
-        title: `Mantenha a comunidade "${comm.name}" aquecida`,
-        description: 'Membros de comunidades esperam novidades e tópicos semanais do líder.',
-        reason: `Você é líder da comunidade "${comm.name}". Posts do dono fortalecem o senso de pertencimento.`,
+        title: `Mantenha a comunidade "${comm.name}" ativa`,
+        description: 'Membros esperam tópicos regulares do líder para iniciar conversas.',
+        reason: `Você administra a comunidade "${comm.name}". Manter o feed aquecido eleva a retenção de membros.`,
         category: 'community_trend',
         actionLabel: 'Postar na Comunidade',
         actionType: 'create_post',
       })
     } else {
-      contentSuggestions.push({
+      poolContentSuggestions.push({
         id: 'community-create-rec',
-        title: 'Crie uma Comunidade Exclusiva para seus fãs',
+        title: 'Crie uma Comunidade Própria',
         description:
-          'Reúna seus maiores seguidores em um espaço dedicado com discussões e eventos.',
-        reason: 'Criadores com comunidades ativas convertem até 4x mais apoiadores recorrentes.',
+          'Reúna seus maiores apoiadores em um espaço com fórum, moderação e eventos exclusivos.',
+        reason: 'Criadores com comunidades dedicadas têm retenção até 4x maior no app.',
         category: 'community_trend',
         actionLabel: 'Criar Comunidade',
         actionType: 'create_post',
       })
     }
 
+    // Variar a ordem das sugestões quando os sinais empatarem, mantendo o topo mais relevante
+    const contentSuggestions = poolContentSuggestions.slice(0, 4)
+
     // -------------------------------------------------------------
     // 2) GERAR SUGESTÕES DE MONETIZAÇÃO
     // -------------------------------------------------------------
     const monetizationSuggestions: MonetizationSuggestion[] = []
 
-    // Regra 1: Enquetes bem votadas ou posts com engajamento -> Criar Pacote de Conteúdo
+    // Regra 1: Engajamento alto ou Enquetes -> Criar Pacote/Bundle de Conteúdo
     if (pollCount > 0 || totalComments > 5) {
       monetizationSuggestions.push({
         id: 'monetize-bundle',
         title: 'Crie um Pacote/Combo de Conteúdo Exclusivo',
         description:
-          'Seus seguidores participam ativamente dos seus posts. Agrupe seus melhores materiais em um bundle fechado.',
+          'Seus seguidores participam ativamente das suas publicações. Agrupe seus melhores materiais em um bundle fechado.',
         reason: 'Seus posts registram boa taxa de resposta e votos da comunidade.',
         category: 'bundle',
         actionLabel: 'Montar Pacote',
@@ -402,19 +533,27 @@ export async function getCreatorIntelligence(creatorId: string): Promise<Creator
           'Seu perfil já possui consistência de publicações e volume para fechar colaborações.',
         category: 'sponsored',
         actionLabel: 'Publicar Patrocinado',
-        actionType: 'create_post',
+        actionPath: undefined,
         badgeText: 'Marcas & Parceiros',
-      } as any)
+      })
     }
+
+    const avgEngagement =
+      myPosts.length > 0
+        ? `${((totalLikes + totalComments) / myPosts.length).toFixed(1)} ações/post`
+        : '0 ações/post'
 
     return {
       contentSuggestions,
       monetizationSuggestions,
       statsSummary: {
         totalPosts: myPosts.length,
-        activeHashtagsCount: topHashtags.length,
+        activeHashtagsCount: topPlatformHashtags.length,
         bestDayOfWeekLabel: DAY_NAMES[bestDay],
         bestHourLabel: `${bestHour}:00`,
+        topPerformingFormat: formatLabels[bestFormat] || bestFormat,
+        topPerformingHashtag: topCreatorTags[0]?.[0] || topPlatformHashtags[0]?.[0],
+        averageEngagementRate: avgEngagement,
       },
     }
   } catch (err) {

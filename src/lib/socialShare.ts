@@ -137,10 +137,11 @@ export const shareToPinterest = (url: string, text: string) => {
  * Instagram não tem share URL web aberta: copia o link e avisa que o
  * compartilhamento final acontece dentro do app do Instagram.
  */
-export const shareToInstagram = async (url: string) => {
+export const shareToInstagram = async (url: string, text?: string) => {
+  const fullText = text ? `${text}\n\n${url}` : url
   try {
-    await copyToClipboard(url)
-    return 'Link copiado com sucesso! Cole na legenda ou story do Instagram.'
+    await copyToClipboard(fullText)
+    return 'Legenda e link copiados com sucesso! Cole diretamente no seu post ou story do Instagram.'
   } catch {
     return 'Copie o link: ' + url
   }
@@ -180,7 +181,7 @@ export const useSocialShare = () => {
       } else if (target === 'pinterest') {
         shareToPinterest(url, text)
       } else if (target === 'instagram') {
-        const message = await shareToInstagram(url)
+        const message = await shareToInstagram(url, text)
         toast({ title: message })
       } else {
         await copyToClipboard(url)

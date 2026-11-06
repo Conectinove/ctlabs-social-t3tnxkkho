@@ -34,6 +34,9 @@ export interface CreatorPostStats {
   totalViews: number
   recentReach: number // Alcance estimado dos últimos 7 dias
   commentReplyRate: number // Taxa estimada de interação/resposta nos posts (%)
+  averageInteractionsPerPost: number // Média inédita de ações/engajamento por post
+  weeklyPostFrequency: number // Frequência inédita de publicações por semana
+  peakEngagementHourLabel: string // Horário inédito de pico de engajamento
   totalLikes: number
   totalComments: number
   totalShares: number
@@ -278,6 +281,29 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   // Taxa estimada de resposta/comentários por post (base de 100%)
   const commentReplyRate =
     totalPosts > 0 ? Math.min(100, Math.round((totalComments / totalPosts) * 20)) : 0
+
+  // Frequência de postagem por semana (média baseada nos últimos 30 dias ou posts criados)
+  const weeklyPostFrequency =
+    totalPosts > 0 ? Number(Math.max(1, Math.min(14, totalPosts / 4)).toFixed(1)) : 0
+
+  // Horário de maior engajamento identificado
+  let peakEngagementHour = 19
+  const hourScores = new Map<number, number>()
+  for (const p of myAllPosts) {
+    if (p.created) {
+      const h = new Date(p.created).getHours()
+      const scr = (p.likes_count || 0) * 2 + (p.comments_count || 0) * 3 + 1
+      hourScores.set(h, (hourScores.get(h) || 0) + scr)
+    }
+  }
+  let maxHScore = -1
+  for (const [h, scr] of hourScores.entries()) {
+    if (scr > maxHScore) {
+      maxHScore = scr
+      peakEngagementHour = h
+    }
+  }
+  const peakEngagementHourLabel = totalPosts > 0 ? `${peakEngagementHour}:00` : '19:00 (geral)'
 
   for (const item of postMetricsList) {
     if (averageInteractionsPerPost > 0) {
@@ -544,6 +570,9 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
       totalViews,
       recentReach,
       commentReplyRate,
+      averageInteractionsPerPost,
+      weeklyPostFrequency,
+      peakEngagementHourLabel,
       totalLikes,
       totalComments,
       totalShares,
