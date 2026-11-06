@@ -59,6 +59,20 @@ const AUDIO_EXT = '.webm'
 const AUDIO_ACCEPT =
   'audio/mpeg,audio/mp3,.mp3,audio/ogg,.ogg,audio/mp4,.m4a,audio/x-m4a,audio/wav,.wav,audio/webm,.webm'
 
+export interface CreatePostInitialData {
+  format?: string
+  suggestedHashtag?: string
+  suggestedText?: string
+  type?: PostType
+  isSponsored?: boolean
+  sponsorName?: string
+  isExclusive?: boolean
+  isPaid?: boolean
+  price?: string
+  isScheduled?: boolean
+  scheduledDateTime?: string
+}
+
 export default function CreatePostDialog({
   open,
   onOpenChange,
@@ -66,6 +80,7 @@ export default function CreatePostDialog({
   onCreated,
   communityId,
   groupId,
+  initialData,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -73,6 +88,7 @@ export default function CreatePostDialog({
   onCreated?: (post: Post) => void
   communityId?: string
   groupId?: string
+  initialData?: CreatePostInitialData | null
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -122,6 +138,34 @@ export default function CreatePostDialog({
     },
     [preview, videoPreview, audioPreview],
   )
+
+  useEffect(() => {
+    if (open && initialData) {
+      if (initialData.format === 'video') setType('video')
+      else if (initialData.format === 'audio') setType('audio')
+      else if (initialData.format === 'image') setType('image')
+      else if (initialData.format === 'poll' || initialData.type === 'poll') setType('poll')
+      else if (initialData.type) setType(initialData.type)
+
+      if (initialData.suggestedText) {
+        setContent(initialData.suggestedText)
+      } else if (initialData.suggestedHashtag) {
+        setContent(`#${initialData.suggestedHashtag} `)
+      }
+
+      if (initialData.isSponsored) {
+        setIsSponsored(true)
+        if (initialData.sponsorName) setSponsorName(initialData.sponsorName)
+      }
+      if (initialData.isExclusive) setIsExclusive(true)
+      if (initialData.isPaid) setIsPaid(true)
+      if (initialData.price) setPrice(initialData.price)
+      if (initialData.isScheduled) {
+        setIsScheduled(true)
+        if (initialData.scheduledDateTime) setScheduledDateTime(initialData.scheduledDateTime)
+      }
+    }
+  }, [open, initialData])
 
   const reset = () => {
     setTitle('')
