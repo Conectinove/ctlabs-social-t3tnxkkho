@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T01:15:21.679Z",
+  "generatedAt": "2026-11-06T04:25:15.761Z",
   "collections": [
     {
       "name": "users",
@@ -191,6 +191,12 @@
           "required": false,
           "system": false,
           "selectValues": ["bronze", "prata", "ouro"]
+        },
+        {
+          "name": "featured_badges",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -505,6 +511,24 @@
         {
           "name": "scheduled_at",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_sponsored",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sponsor_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "sponsor_amount_cents",
+          "type": "number",
           "required": false,
           "system": false
         }
@@ -897,6 +921,12 @@
         },
         {
           "name": "is_gift",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_lifetime",
           "type": "bool",
           "required": false,
           "system": false

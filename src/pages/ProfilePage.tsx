@@ -68,6 +68,7 @@ import ProfileMediaGrid from '@/components/ProfileMediaGrid'
 import ReportDialog from '@/components/ReportDialog'
 import { CreatorDonationDialog } from '@/components/CreatorDonationDialog'
 import { CreatorBadgesCard, CreatorBadgesCompact } from '@/components/CreatorBadges'
+import { FeaturedBadgesShowcase } from '@/components/FeaturedBadgesShowcase'
 import { calculateCreatorBadges } from '@/services/creatorBadges'
 import { CreatorBadgeStatus } from '@/types'
 import {
@@ -295,6 +296,16 @@ export default function ProfilePage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* COLUNA PRINCIPAL (ESQUERDA / CENTRO) */}
         <div className="lg:col-span-8 space-y-4">
+          {/* 0. VITRINE DE BADGES DESTACADOS NO TOPO DO PERFIL */}
+          <FeaturedBadgesShowcase
+            user={profile}
+            badges={creatorBadges}
+            isOwner={Boolean(own)}
+            onUpdated={(newFeatured) => {
+              setProfile((prev) => (prev ? { ...prev, featured_badges: newFeatured } : prev))
+            }}
+          />
+
           <div className="rounded-3xl border border-zinc-200 bg-white overflow-hidden shadow-xs">
             {/* 1. BANNER GRANDE NO TOPO */}
             <div className="relative h-48 sm:h-64 md:h-72 w-full bg-zinc-900 overflow-hidden">

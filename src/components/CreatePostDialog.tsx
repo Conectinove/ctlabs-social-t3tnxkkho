@@ -95,6 +95,8 @@ export default function CreatePostDialog({
   const [isExclusive, setIsExclusive] = useState(false)
   const [isPaid, setIsPaid] = useState(false)
   const [price, setPrice] = useState('')
+  const [isSponsored, setIsSponsored] = useState(false)
+  const [sponsorName, setSponsorName] = useState('')
   const [livePost, setLivePost] = useState(false)
   const [streamTitle, setStreamTitle] = useState('')
   const [streamUrl, setStreamUrl] = useState('')
@@ -142,6 +144,8 @@ export default function CreatePostDialog({
     setIsExclusive(false)
     setIsPaid(false)
     setPrice('')
+    setIsSponsored(false)
+    setSponsorName('')
     setLivePost(false)
     setStreamTitle('')
     setStreamUrl('')
@@ -355,6 +359,9 @@ export default function CreatePostDialog({
         isExclusive,
         isPaid,
         priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
+        isSponsored,
+        sponsorName: isSponsored ? sponsorName.trim() || undefined : undefined,
+        sponsorFeeCents: isSponsored ? SPONSORED_POST_FEE_CENTS : undefined,
         community: communityId,
         group: groupId,
         is_live_post: livePost,

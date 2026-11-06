@@ -79,6 +79,9 @@ export interface CreatePostData {
   isExclusive?: boolean
   isPaid?: boolean
   priceCents?: number
+  isSponsored?: boolean
+  sponsorName?: string
+  sponsorFeeCents?: number
   community?: string
   group?: string
   is_live_post?: boolean
@@ -123,6 +126,9 @@ export const createPost = async (data: CreatePostData) => {
   if (data.isExclusive) formData.append('is_exclusive', 'true')
   if (data.isPaid) formData.append('is_paid', 'true')
   if (data.isPaid && data.priceCents) formData.append('price_cents', String(data.priceCents))
+  if (data.isSponsored) formData.append('is_sponsored', 'true')
+  if (data.sponsorName) formData.append('sponsor_name', data.sponsorName)
+  if (data.sponsorFeeCents) formData.append('sponsor_fee_cents', String(data.sponsorFeeCents))
   if (data.scheduledAt) formData.append('scheduled_at', data.scheduledAt)
 
   const created = await pb.collection('posts').create<Post>(formData, {

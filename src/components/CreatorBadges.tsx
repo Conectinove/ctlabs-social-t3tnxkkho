@@ -27,8 +27,21 @@ export function CreatorBadgesCompact({
   const unlocked = badges.filter((b) => b.unlocked)
   if (!unlocked.length) return null
 
+  const getUnlockedDateText = (b: CreatorBadgeStatus) => {
+    if (!b.unlockedAt) return ''
+    try {
+      return new Date(b.unlockedAt).toLocaleDateString('pt-BR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    } catch {
+      return ''
+    }
+  }
+
   return (
-    <TooltipProvider delayDuration={150}>
+    <TooltipProvider delayDuration={100}>
       <div className="inline-flex items-center gap-1 select-none">
         {unlocked.slice(0, maxDisplay).map((badge) => (
           <Tooltip key={badge.key}>
@@ -67,14 +80,16 @@ export function CreatorBadgesCompact({
                 )}
               </p>
               <p className="text-[11px] text-muted-foreground mt-0.5">{badge.description}</p>
-              <p className="text-[10px] font-bold text-emerald-600 mt-1 flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3" /> Conquistado
-                {badge.unlockedAt && (
-                  <span className="text-zinc-400 font-normal">
-                    · {new Date(badge.unlockedAt).toLocaleDateString('pt-BR')}
+              <div className="mt-1 pt-1 border-t border-zinc-100 dark:border-zinc-800 text-[10px] font-bold text-emerald-600 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1">
+                  <CheckCircle2 className="h-3 w-3" /> Conquistado
+                </span>
+                {getUnlockedDateText(badge) && (
+                  <span className="text-muted-foreground font-normal">
+                    📅 {getUnlockedDateText(badge)}
                   </span>
                 )}
-              </p>
+              </div>
             </TooltipContent>
           </Tooltip>
         ))}
@@ -196,19 +211,26 @@ export function CreatorBadgesCard({ badges, userName }: CreatorBadgesGridProps) 
                     <span>{badge.title}</span>
                   </p>
                   <p className="text-[11px] text-muted-foreground mt-1">{badge.description}</p>
-                  <p className="text-[10px] font-bold mt-1.5">
+                  <div className="mt-1.5 pt-1 border-t border-zinc-100 dark:border-zinc-800 text-[10px] flex items-center justify-between gap-2">
                     {badge.unlocked ? (
-                      <span className="text-emerald-600 flex items-center gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Marco atingido ({badge.current}/
-                        {badge.target} {badge.unit})
-                      </span>
+                      <>
+                        <span className="text-emerald-600 font-bold flex items-center gap-1">
+                          <CheckCircle2 className="h-3 w-3" /> Marco atingido ({badge.current}/
+                          {badge.target} {badge.unit})
+                        </span>
+                        {badge.unlockedAt && (
+                          <span className="text-muted-foreground font-normal">
+                            📅 {new Date(badge.unlockedAt).toLocaleDateString('pt-BR')}
+                          </span>
+                        )}
+                      </>
                     ) : (
-                      <span className="text-amber-600 flex items-center gap-1">
+                      <span className="text-amber-600 font-bold flex items-center gap-1">
                         <Lock className="h-3 w-3" /> Progresso: {badge.current}/{badge.target}{' '}
                         {badge.unit} ({badge.progressPercent}%)
                       </span>
                     )}
-                  </p>
+                  </div>
                 </TooltipContent>
               </Tooltip>
             )

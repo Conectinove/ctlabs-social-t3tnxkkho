@@ -8,6 +8,12 @@ export const PREMIUM_PLAN = {
     'Apoie seus criadores favoritos e desbloqueie posts exclusivos. Valor ilustrativo — sem cobrança real nesta versão.',
 } as const
 
+/** Preço padrão de acesso vitalício a um criador (simulado: R$ 149,00 pagamento único) */
+export const CREATOR_LIFETIME_PRICE_CENTS = 14900
+
+/** Valor fixo simulado de remuneração por post patrocinado (R$ 350,00 por post) */
+export const SPONSORED_POST_FIXED_CENTS = 35000
+
 export const formatBRL = (cents: number) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100)
 

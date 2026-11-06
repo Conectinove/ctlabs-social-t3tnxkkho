@@ -120,6 +120,66 @@ export const CREATOR_BADGE_DEFINITIONS: CreatorBadgeDefinition[] = [
     tier: 'ouro',
   },
   {
+    key: 'popular_social',
+    title: 'Popular',
+    description: 'Publicou um post de grande alcance com 100 ou mais curtidas',
+    icon: '🚀',
+    category: 'posts',
+    target: 100,
+    unit: 'curtidas em 1 post',
+    tier: 'ouro',
+  },
+  {
+    key: 'loyal_converser',
+    title: 'Conversa Fiel',
+    description: 'Participou ativamente com 50 ou mais comentários em publicações',
+    icon: '💬',
+    category: 'engagement',
+    target: 50,
+    unit: 'comentários feitos',
+    tier: 'ouro',
+  },
+  {
+    key: 'warm_welcome',
+    title: 'Bem-vindo',
+    description: 'Recebeu 10 ou mais seguidores na fase inicial da sua jornada',
+    icon: '👋',
+    category: 'followers',
+    target: 10,
+    unit: 'seguidores iniciais',
+    tier: 'bronze',
+  },
+  {
+    key: 'community_heart',
+    title: 'Coração da Comunidade',
+    description: 'Alcançou a marca de 100 ou mais curtidas recebidas no total em seus posts',
+    icon: '❤️',
+    category: 'engagement',
+    target: 100,
+    unit: 'curtidas recebidas',
+    tier: 'ouro',
+  },
+  {
+    key: 'curator',
+    title: 'Curador',
+    description: 'Repostou 10 ou mais publicações inspiradoras para seu público',
+    icon: '🔄',
+    category: 'posts',
+    target: 10,
+    unit: 'reposts feitos',
+    tier: 'prata',
+  },
+  {
+    key: 'gold_supporter',
+    title: 'Apoiador Ouro',
+    description: 'Apoiou a rede doando ou enviando gorjetas 10 ou mais vezes',
+    icon: '🥇',
+    category: 'monetization',
+    target: 10,
+    unit: 'apoios/gorjetas enviadas',
+    tier: 'ouro',
+  },
+  {
     key: 'live_streamer',
     title: 'Ao Vivo',
     description: 'Configurou canal de transmissão oficial (Twitch, Kick ou YouTube)',
@@ -263,6 +323,7 @@ export interface CreatorRawMetrics {
   communityMembershipsCount: number
   repostsMadeCount: number
   feedEngagementTotal: number
+  totalLikesReceived: number
 }
 
 /**
@@ -309,6 +370,7 @@ export const calculateCreatorBadges = async (
         communityMembershipsCount: 0,
         repostsMadeCount: 0,
         feedEngagementTotal: 0,
+        totalLikesReceived: 0,
       },
     }
   }
@@ -416,6 +478,7 @@ export const calculateCreatorBadges = async (
     let paidPostsCount = 0
     let repostsMadeCount = 0
     let feedEngagementTotal = 0
+    let totalLikesReceived = 0
 
     // Cálculo do streak de publicação diária
     const postDaysSet = new Set<string>()
@@ -429,8 +492,10 @@ export const calculateCreatorBadges = async (
       if (p.title && p.title.trim()) detectedFormats.add('article')
       if (p.content && !p.audio && !p.image && !p.video && !p.poll_question)
         detectedFormats.add('text')
-      if (p.likes_count && p.likes_count > maxLikes) {
-        maxLikes = p.likes_count
+      const likes = p.likes_count || 0
+      totalLikesReceived += likes
+      if (likes > maxLikes) {
+        maxLikes = likes
       }
       if (p.is_paid) {
         paidPostsCount++
@@ -528,6 +593,7 @@ export const calculateCreatorBadges = async (
       communityMembershipsCount,
       repostsMadeCount,
       feedEngagementTotal,
+      totalLikesReceived,
     }
 
     const savedMap = new Map<CreatorBadgeKey, CreatorBadgeRecord>()
@@ -601,6 +667,24 @@ export const calculateCreatorBadges = async (
           break
         case 'influencer':
           current = feedEngagementTotal
+          break
+        case 'popular_social':
+          current = maxLikes
+          break
+        case 'loyal_converser':
+          current = commentsMadeCount
+          break
+        case 'warm_welcome':
+          current = followersCount
+          break
+        case 'community_heart':
+          current = totalLikesReceived
+          break
+        case 'curator':
+          current = repostsMadeCount
+          break
+        case 'gold_supporter':
+          current = tipsSentCount
           break
       }
 

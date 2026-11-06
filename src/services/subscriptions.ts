@@ -62,6 +62,7 @@ export const subscribe = async (
     paymentMethod?: string
     tierId?: string
     tierName?: string
+    isLifetime?: boolean
   },
 ) => {
   const existing = await getSubscription(userId)
@@ -70,10 +71,15 @@ export const subscribe = async (
   const paymentMethod = planDetails?.paymentMethod || 'pix'
   const tierId = planDetails?.tierId
   const tierName = planDetails?.tierName || planName
+  const isLifetime = Boolean(planDetails?.isLifetime)
 
-  // Próxima renovação simulada daqui a 30 dias
+  // Próxima renovação simulada: para vitalício é perpétua (+100 anos), para mensal daqui a 30 dias
   const nextRenewal = new Date()
-  nextRenewal.setDate(nextRenewal.getDate() + 30)
+  if (isLifetime) {
+    nextRenewal.setFullYear(nextRenewal.getFullYear() + 100)
+  } else {
+    nextRenewal.setDate(nextRenewal.getDate() + 30)
+  }
   const renewalDateStr = nextRenewal.toISOString()
 
   if (existing) {
@@ -85,6 +91,7 @@ export const subscribe = async (
       ...(creatorId ? { creator: creatorId } : {}),
       ...(tierId ? { tier_id: tierId } : {}),
       ...(tierName ? { tier_name: tierName } : {}),
+      is_lifetime: isLifetime,
       renewal_date: renewalDateStr,
     })
   } else {
@@ -97,6 +104,7 @@ export const subscribe = async (
       ...(creatorId ? { creator: creatorId } : {}),
       ...(tierId ? { tier_id: tierId } : {}),
       ...(tierName ? { tier_name: tierName } : {}),
+      is_lifetime: isLifetime,
       renewal_date: renewalDateStr,
     })
   }

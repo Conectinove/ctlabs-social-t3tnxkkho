@@ -74,6 +74,7 @@ export default function CreatorSubscriptionDialog({
   const [validatingCoupon, setValidatingCoupon] = useState(false)
 
   const [isGift, setIsGift] = useState(false)
+  const [isLifetime, setIsLifetime] = useState(false)
   const [giftRecipientUsername, setGiftRecipientUsername] = useState('')
   const [giftRecipientUser, setGiftRecipientUser] = useState<User | null>(null)
   const [checkingRecipient, setCheckingRecipient] = useState(false)
@@ -134,12 +135,20 @@ export default function CreatorSubscriptionDialog({
   if (!creator) return null
 
   const selectedTier = parsedTiers.find((t) => t.id === selectedTierId) || parsedTiers[0]
-  const title = selectedTier
-    ? selectedTier.name
-    : creator.subscription_title || `Assinatura VIP de ${creator.name || creator.username}`
-  const priceCents = selectedTier
+  const title = isLifetime
+    ? `Acesso Vitalício de ${creator.name || creator.username}`
+    : selectedTier
+      ? selectedTier.name
+      : creator.subscription_title || `Assinatura VIP de ${creator.name || creator.username}`
+  const basePriceCents = selectedTier
     ? selectedTier.price_cents
     : creator.subscription_price_cents || PREMIUM_PLAN.priceCents
+  // Preço vitalício padrão ou centralizado
+  const lifetimePriceCents =
+    creator.subscription_lifetime_price_cents ||
+    (selectedTier ? Math.round(selectedTier.price_cents * 4.5) : DEFAULT_LIFETIME_PRICE_CENTS)
+
+  const priceCents = isLifetime ? lifetimePriceCents : basePriceCents
   const priceFormatted = formatBRL(priceCents)
 
   // Extrair benefícios
@@ -274,6 +283,7 @@ export default function CreatorSubscriptionDialog({
         paymentMethod,
         tierId: selectedTier?.id,
         tierName: selectedTier?.name,
+        isLifetime,
       })
 
       if (appliedCoupon) {
@@ -678,19 +688,35 @@ export default function CreatorSubscriptionDialog({
                       type="button"
                       onClick={() => {
                         setIsGift(false)
+                        setIsLifetime(false)
                         handleStartCheckout()
                       }}
                       className="w-full h-12 rounded-full bg-[#00ba51] hover:bg-[#009e44] text-white font-black text-base shadow-md transition transform active:scale-98 flex items-center justify-center gap-2"
                     >
-                      <span>Assinar para mim</span>
+                      <span>Assinar mensal para mim ({formatBRL(basePriceCents)}/mês)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsGift(false)
+                        setIsLifetime(true)
+                        handleStartCheckout()
+                      }}
+                      className="w-full h-11 rounded-full bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-zinc-950 font-black text-xs sm:text-sm shadow-md transition flex items-center justify-center gap-1.5 border border-amber-300"
+                    >
+                      <Crown className="h-4 w-4 text-zinc-950" />
+                      <span>
+                        Acesso vitalício ({formatBRL(lifetimePriceCents)} pagamento único)
+                      </span>
                     </button>
                     <button
                       type="button"
                       onClick={() => {
                         setIsGift(true)
+                        setIsLifetime(false)
                         handleStartCheckout()
                       }}
-                      className="w-full h-10 rounded-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
+                      className="w-full h-9 rounded-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5"
                     >
                       <Gift className="h-3.5 w-3.5" />
                       <span>Presentear assinatura para um amigo</span>
@@ -705,7 +731,9 @@ export default function CreatorSubscriptionDialog({
                   </span>
                 </div>
                 <p className="text-center text-[10px] text-zinc-400 leading-tight">
-                  Assinatura mensal recorrente. Cancele quando quiser.
+                  {isLifetime
+                    ? 'Acesso permanente vitalício sem mensalidades futuras. Cobrança única simulada.'
+                    : 'Assinatura mensal recorrente. Cancele quando quiser.'}
                 </p>
               </div>
             </>

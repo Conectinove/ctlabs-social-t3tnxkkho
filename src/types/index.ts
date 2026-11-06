@@ -33,6 +33,7 @@ export interface User {
   referred_by?: string
   is_ambassador?: boolean
   ambassador_tier?: 'bronze' | 'prata' | 'ouro'
+  featured_badges?: string[]
   created?: string
   updated?: string
   expand?: {
@@ -104,6 +105,9 @@ export interface Post {
   likes_count?: number
   comments_count?: number
   shares_count?: number
+  is_sponsored?: boolean
+  sponsor_name?: string
+  sponsor_amount_cents?: number
   /** dados de enquete enriquecidos no cliente (não persistidos no post) */
   pollResults?: Record<number, number>
   myVote?: number | null
@@ -137,6 +141,7 @@ export interface Subscription {
   tier_name?: string
   gifted_by?: string
   is_gift?: boolean
+  is_lifetime?: boolean
   renewal_date?: string
   created?: string
   updated?: string
@@ -598,6 +603,12 @@ export type CreatorBadgeKey =
   | 'faithful_community'
   | 'reposter'
   | 'influencer'
+  | 'popular_social'
+  | 'loyal_converser'
+  | 'warm_welcome'
+  | 'community_heart'
+  | 'curator'
+  | 'gold_supporter'
 
 export type CreatorBadgeTier = 'bronze' | 'prata' | 'ouro'
 
