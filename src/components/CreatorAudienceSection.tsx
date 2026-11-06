@@ -359,7 +359,7 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
                 </Link>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-2 border-t border-blue-100">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-blue-100">
                 <div className="bg-white/80 rounded-xl p-2.5 border border-blue-100">
                   <span className="text-[10px] font-semibold text-zinc-500 block">
                     Seguidores / Fãs
@@ -381,17 +381,37 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
 
                 <div className="bg-white/80 rounded-xl p-2.5 border border-blue-100">
                   <span className="text-[10px] font-semibold text-zinc-500 block">
+                    Alcance da Página
+                  </span>
+                  <p className="text-lg font-black text-indigo-700 mt-0.5">
+                    {typeof fbInfo.reachCount === 'number'
+                      ? fbInfo.reachCount.toLocaleString('pt-BR')
+                      : typeof fbInfo.impressionsCount === 'number'
+                        ? fbInfo.impressionsCount.toLocaleString('pt-BR')
+                        : 'Indisponível'}
+                  </p>
+                  <p className="text-[9px] text-zinc-400">
+                    {typeof fbInfo.reachCount === 'number'
+                      ? 'Contas únicas atingidas'
+                      : typeof fbInfo.impressionsCount === 'number'
+                        ? 'Impressões'
+                        : 'Insights restritos'}
+                  </p>
+                </div>
+
+                <div className="bg-white/80 rounded-xl p-2.5 border border-blue-100">
+                  <span className="text-[10px] font-semibold text-zinc-500 block">
                     Páginas Conectadas
                   </span>
                   <p className="text-lg font-black text-zinc-800 mt-0.5">
                     {typeof fbInfo.pagesCount === 'number' ? fbInfo.pagesCount : '0'}
                   </p>
-                  <p className="text-[9px] text-zinc-400">
+                  <p className="text-[9px] text-zinc-400 truncate">
                     {fbInfo.pageName ? fbInfo.pageName : 'Páginas públicas'}
                   </p>
                 </div>
 
-                <div className="bg-white/80 rounded-xl p-2.5 border border-blue-100 col-span-2 sm:col-span-1">
+                <div className="bg-white/80 rounded-xl p-2.5 border border-blue-100">
                   <span className="text-[10px] font-semibold text-zinc-500 block">
                     Status da API
                   </span>
@@ -399,16 +419,24 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     Sincronizado
                   </p>
-                  <p className="text-[9px] text-zinc-400">Skip Connectors</p>
+                  <p className="text-[9px] text-zinc-400">Meta Graph API</p>
                 </div>
               </div>
 
-              {!fbInfo.hasMetricsData && (
-                <div className="flex items-start gap-1.5 rounded-lg bg-zinc-50 border border-zinc-200 p-2 text-[11px] text-zinc-600">
-                  <Info className="w-3.5 h-3.5 text-zinc-500 shrink-0 mt-0.5" />
+              {fbInfo.hasReachData ? (
+                <div className="flex items-center gap-1.5 rounded-lg bg-blue-50/70 border border-blue-200/60 p-2 text-[11px] text-blue-800">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                   <span>
-                    {fbInfo.metricsUnavailableReason ||
-                      'Métricas de seguidores indisponíveis: conecte uma Página comercial no Facebook para dados detalhados.'}
+                    Dados reais de alcance sincronizados da Meta Graph API para a página{' '}
+                    <strong>{fbInfo.pageName || 'conectada'}</strong>.
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-start gap-1.5 rounded-lg bg-amber-50/70 border border-amber-200/80 p-2 text-[11px] text-amber-800">
+                  <Info className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    {fbInfo.reachUnavailableReason ||
+                      'Alcance indisponível para esta conta (a API do Facebook exige Página com permissões de insights habilitadas).'}
                   </span>
                 </div>
               )}

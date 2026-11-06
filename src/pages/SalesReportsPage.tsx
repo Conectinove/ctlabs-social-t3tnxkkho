@@ -48,6 +48,7 @@ import { formatBRL } from '@/lib/monetization'
 import { CreatorsRankingSection } from '@/components/CreatorsRankingSection'
 import { SalesDashboardTab } from '@/components/SalesDashboardTab'
 import { PostsPerformanceTab } from '@/components/PostsPerformanceTab'
+import { PostsEngagementTab } from '@/components/PostsEngagementTab'
 import { SalesFunnelTab } from '@/components/SalesFunnelTab'
 import { ViewsReportsTab } from '@/components/ViewsReportsTab'
 import { SubscribersReportTab } from '@/components/SubscribersReportTab'
@@ -59,9 +60,17 @@ export function SalesReportsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
 
-  // Tab: 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views' | 'subscribers'
+  // Tab: 'daily' | 'monthly' | 'dashboard' | 'subscribers' | 'funnel' | 'views' | 'ranking' | 'posts' | 'engagement'
   const [activeTab, setActiveTab] = useState<
-    'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views' | 'subscribers'
+    | 'daily'
+    | 'monthly'
+    | 'dashboard'
+    | 'subscribers'
+    | 'funnel'
+    | 'views'
+    | 'ranking'
+    | 'posts'
+    | 'engagement'
   >('daily')
 
   // Filtros de fontes selecionadas
@@ -603,6 +612,13 @@ export function SalesReportsPage() {
             >
               <FileText className="w-4 h-4 shrink-0" />
               <span>Posts</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="engagement"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-indigo-600 data-[state=active]:text-indigo-700"
+            >
+              <Sparkles className="w-4 h-4 shrink-0" />
+              <span>Engajamento</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1355,6 +1371,38 @@ export function SalesReportsPage() {
                       : 'Período Personalizado'
             }
             selectedSources={selectedSources}
+          />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: ENGAJAMENTO DETALHADO POR POST ===================== */}
+        <TabsContent value="engagement" className="space-y-6 mt-0">
+          <PostsEngagementTab
+            posts={postsPerformance}
+            loading={loadingPosts}
+            periodLabel={
+              periodPreset === 'latest'
+                ? activeDailyReport?.report_date || 'Último Dia'
+                : periodPreset === '7d'
+                  ? 'Últimos 7 dias'
+                  : periodPreset === '14d'
+                    ? 'Últimos 14 dias'
+                    : periodPreset === '30d'
+                      ? 'Últimos 30 dias'
+                      : 'Período Personalizado'
+            }
+            fromDate={
+              periodPreset === '7d'
+                ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                : periodPreset === '14d'
+                  ? new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                  : periodPreset === '30d'
+                    ? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                    : periodPreset === 'custom'
+                      ? customFrom
+                      : undefined
+            }
+            toDate={periodPreset === 'custom' ? customTo : undefined}
+            onRefresh={loadPostsPerformance}
           />
         </TabsContent>
       </Tabs>

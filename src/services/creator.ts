@@ -686,6 +686,11 @@ export interface CreatorFacebookInfo {
   likesCount?: number
   pagesCount?: number
   pageName?: string
+  pageId?: string
+  reachCount?: number
+  impressionsCount?: number
+  hasReachData?: boolean
+  reachUnavailableReason?: string
   hasMetricsData?: boolean
   metricsUnavailableReason?: string
 }
@@ -937,6 +942,9 @@ export async function getCreatorFacebookInfo(): Promise<CreatorFacebookInfo> {
     let likesCount: number | undefined
     let pagesCount: number | undefined
     let pageName: string | undefined
+    let pageId: string | undefined
+    let reachCount: number | undefined
+    let impressionsCount: number | undefined
 
     // 1. Perfil atual do Facebook (/me)
     try {
@@ -968,6 +976,7 @@ export async function getCreatorFacebookInfo(): Promise<CreatorFacebookInfo> {
         if (pagesList.length > 0) {
           const first = pagesList[0]
           pageName = first.name ? String(first.name) : undefined
+          pageId = first.id ? String(first.id) : undefined
           if (typeof first.followers_count === 'number') {
             followersCount = first.followers_count
           }
@@ -980,10 +989,43 @@ export async function getCreatorFacebookInfo(): Promise<CreatorFacebookInfo> {
       console.warn('Erro em FACEBOOK_GET_USER_PAGES:', err)
     }
 
+    // 3. Tenta buscar insights reais de alcance da Página (FACEBOOK_GET_PAGE_INSIGHTS) se houver pageId
+    if (pageId) {
+      try {
+        const insightsRes = await execute('FACEBOOK_GET_PAGE_INSIGHTS', {
+          page_id: pageId,
+          period: 'day',
+          metrics: 'page_impressions,page_impressions_unique,page_post_engagements',
+        })
+        if (insightsRes.successful && insightsRes.data && typeof insightsRes.data === 'object') {
+          const raw = insightsRes.data as Record<string, any>
+          const items: any[] = Array.isArray(raw.data) ? raw.data : Array.isArray(raw) ? raw : []
+          for (const item of items) {
+            const metricName = item.name || item.metric
+            const values = Array.isArray(item.values) ? item.values : []
+            const latestVal = values.length > 0 ? values[values.length - 1]?.value : undefined
+            if (metricName === 'page_impressions_unique' || metricName === 'page_reach') {
+              if (typeof latestVal === 'number') reachCount = latestVal
+            } else if (metricName === 'page_impressions') {
+              if (typeof latestVal === 'number') impressionsCount = latestVal
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('FACEBOOK_GET_PAGE_INSIGHTS não disponível:', err)
+      }
+    }
+
+    const hasReachData = typeof reachCount === 'number' || typeof impressionsCount === 'number'
+    const reachUnavailableReason = !hasReachData
+      ? 'Alcance indisponível para esta conta (a API do Facebook requer Página comercial vinculada com permissão pages_read_engagement para insights de alcance).'
+      : undefined
+
     const hasMetricsData =
       typeof followersCount === 'number' ||
       typeof likesCount === 'number' ||
-      (typeof pagesCount === 'number' && pagesCount > 0)
+      (typeof pagesCount === 'number' && pagesCount > 0) ||
+      hasReachData
 
     const metricsUnavailableReason = !hasMetricsData
       ? 'A conta Facebook pessoal conectada não possui Páginas públicas com métricas de seguidores habilitadas.'
@@ -998,6 +1040,11 @@ export async function getCreatorFacebookInfo(): Promise<CreatorFacebookInfo> {
       likesCount,
       pagesCount,
       pageName,
+      pageId,
+      reachCount,
+      impressionsCount,
+      hasReachData,
+      reachUnavailableReason,
       hasMetricsData,
       metricsUnavailableReason,
     }

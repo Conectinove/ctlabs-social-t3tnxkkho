@@ -459,6 +459,12 @@ export interface CreatorPostPerformanceItem {
   views: number
   likes: number
   comments: number
+  shares?: number
+  reposts?: number
+  bookmarks?: number
+  pollVotes?: number
+  totalInteractions?: number
+  replyRatePercent?: number
   engagementRatePercent: number
   sharedToInstagram: boolean
 }
@@ -711,22 +717,32 @@ export async function getCreatorPostsPerformance(
     const summary = await getCreatorRevenueSummary(creatorId)
     const list = summary.postStats.postsList || []
 
-    return list.map((p) => ({
-      id: p.id,
-      title: p.title || p.content?.slice(0, 50) || 'Publicação',
-      created: p.created,
-      isPaid: Boolean(p.isPaid),
-      priceCents: p.priceCents || 0,
-      revenueCents: p.revenueCents || 0,
-      purchasesCount: p.purchasesCount || 0,
-      tipsCents: p.tipsCents || 0,
-      tipsCount: p.tipsCount || 0,
-      views: p.views || 0,
-      likes: p.likes || 0,
-      comments: p.comments || 0,
-      engagementRatePercent: p.engagementRatePercent || 0,
-      sharedToInstagram: Boolean(p.sharedToInstagram),
-    }))
+    return list.map((p) => {
+      // Taxa estimada de resposta/comentários por post (base de 100%)
+      const replyRate = Math.min(100, Math.round((p.comments || 0) * 20))
+      return {
+        id: p.id,
+        title: p.title || p.content?.slice(0, 50) || 'Publicação',
+        created: p.created,
+        isPaid: Boolean(p.isPaid),
+        priceCents: p.priceCents || 0,
+        revenueCents: p.revenueCents || 0,
+        purchasesCount: p.purchasesCount || 0,
+        tipsCents: p.tipsCents || 0,
+        tipsCount: p.tipsCount || 0,
+        views: p.views || 0,
+        likes: p.likes || 0,
+        comments: p.comments || 0,
+        shares: p.shares || 0,
+        reposts: p.reposts || 0,
+        bookmarks: p.bookmarks || 0,
+        pollVotes: p.pollVotes || 0,
+        totalInteractions: p.totalInteractions || 0,
+        replyRatePercent: replyRate,
+        engagementRatePercent: p.engagementRatePercent || 0,
+        sharedToInstagram: Boolean(p.sharedToInstagram),
+      }
+    })
   } catch (err) {
     console.warn('Erro ao carregar desempenho de posts:', err)
     return []
@@ -795,7 +811,7 @@ export function exportPostsPerformanceToCSV(options: {
   )
   lines.push('')
   lines.push(
-    '"POSICAO","TITULO / PREVIA","DATA","PAGO","PRECO (R$)","RECEITA TOTAL (R$)","VENDAS","GORJETAS (R$)","VIEWS","LIKES","COMENTARIOS","ENG %","INSTAGRAM"',
+    '"POSICAO","TITULO / PREVIA","DATA","PAGO","PRECO (R$)","RECEITA TOTAL (R$)","VENDAS","GORJETAS (R$)","VIEWS","LIKES","COMENTARIOS","REPOSTS","SALVOS","VOTOS ENQUETE","ENG %","INSTAGRAM"',
   )
 
   posts.forEach((p, idx) => {
@@ -805,7 +821,53 @@ export function exportPostsPerformanceToCSV(options: {
     const safeTitle = (p.title || 'Post sem título').replace(/"/g, '""')
     const dateFormatted = p.created ? p.created.slice(0, 10) : ''
     lines.push(
-      `${idx + 1},"${safeTitle}","${dateFormatted}","${p.isPaid ? 'Sim' : 'Nao'}","${priceReais}","${revReais}",${p.purchasesCount},"${tipsReais}",${p.views},${p.likes},${p.comments},"${p.engagementRatePercent}%","${p.sharedToInstagram ? 'Sim' : 'Nao'}"`,
+      `${idx + 1},"${safeTitle}","${dateFormatted}","${p.isPaid ? 'Sim' : 'Nao'}","${priceReais}","${revReais}",${p.purchasesCount},"${tipsReais}",${p.views},${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},"${p.engagementRatePercent}%","${p.sharedToInstagram ? 'Sim' : 'Nao'}"`,
+    )
+  })
+
+  const csvContent = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.setAttribute('href', url)
+  link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+/**
+ * Exporta engajamento detalhado de posts para CSV com BOM UTF-8
+ */
+export function exportPostsEngagementToCSV(options: {
+  filename?: string
+  posts: CreatorPostPerformanceItem[]
+  periodLabel?: string
+}): void {
+  const { filename = 'engajamento-posts-ctlabs', posts, periodLabel = 'Período Atual' } = options
+  const lines: string[] = []
+
+  lines.push('"RELATORIO DE ENGAJAMENTO DETALHADO POR POST - CTLABS SOCIAL"')
+  lines.push(`"Periodo: ${periodLabel}"`)
+  lines.push(`"Gerado em: ${new Date().toISOString()}"`)
+  lines.push(
+    `"Nota: Engajamento calculado a partir de curtidas, comentarios, reposts, salvamentos e votos de enquete"`,
+  )
+  lines.push('')
+  lines.push(
+    '"POSICAO","TITULO / PREVIA","DATA","CURTIDAS","COMENTARIOS","REPOSTS","SALVAMENTOS","VOTOS ENQUETE","TOTAL INTERACOES","TX RESPOSTA (%)","TAXA ENGAJAMENTO (%)","VISUALIZACOES"',
+  )
+
+  posts.forEach((p, idx) => {
+    const safeTitle = (p.title || 'Publicação').replace(/"/g, '""')
+    const dateFormatted = p.created ? p.created.slice(0, 10) : ''
+    const totalInteractions =
+      p.totalInteractions ??
+      p.likes + p.comments + (p.reposts || 0) + (p.bookmarks || 0) + (p.pollVotes || 0)
+    const replyRate = p.replyRatePercent ?? Math.min(100, Math.round((p.comments || 0) * 20))
+    lines.push(
+      `${idx + 1},"${safeTitle}","${dateFormatted}",${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},${totalInteractions},"${replyRate}%","${p.engagementRatePercent}%",${p.views}`,
     )
   })
 
