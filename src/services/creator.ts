@@ -65,6 +65,7 @@ export interface CreatorRevenueSummary {
   postSalesCents: number
   paidPostsCents: number
   paidPostsSoldCount: number
+  subscriptionUnlocksCount: number
   bundleSalesCents: number
   bundlesCents: number
   bundlesSoldCount: number
@@ -109,6 +110,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   let donationsCount = 0
   let postSalesCents = 0
   let paidPostsSoldCount = 0
+  let subscriptionUnlocksCount = 0
   let bundleSalesCents = 0
   let bundlesSoldCount = 0
   let eventTicketsCents = 0
@@ -422,8 +424,13 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
       for (const p of purchases) {
         if (myPostIds.includes(p.post)) {
           const amt = p.price_cents || 0
-          postSalesCents += amt
-          paidPostsSoldCount += 1
+          const pMethod = (p as any).payment_method || 'pix'
+          if (pMethod === 'subscription' || amt === 0) {
+            subscriptionUnlocksCount += 1
+          } else {
+            postSalesCents += amt
+            paidPostsSoldCount += 1
+          }
           if (p.buyer) supportersSet.add(p.buyer)
           const buyerName =
             (p.expand as any)?.buyer?.username || (p.expand as any)?.buyer?.name || 'Comprador'
@@ -431,11 +438,14 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
           transactions.push({
             id: `post-sale-${p.id}`,
             type: 'post_sale',
-            description: `Venda de post: ${postTitle}`,
+            description:
+              pMethod === 'subscription'
+                ? `Acesso liberado por assinatura: ${postTitle}`
+                : `Venda de post: ${postTitle}`,
             buyerName: `@${buyerName}`,
             amountCents: amt,
             created: p.created,
-            paymentMethod: (p as any).payment_method || 'pix',
+            paymentMethod: pMethod,
           })
         }
       }
@@ -605,6 +615,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     postSalesCents,
     paidPostsCents: postSalesCents,
     paidPostsSoldCount,
+    subscriptionUnlocksCount,
     bundleSalesCents,
     bundlesCents: bundleSalesCents,
     bundlesSoldCount,
@@ -655,11 +666,18 @@ export interface CreatorInstagramInfo {
   mediaCount?: number
   name?: string
   profilePictureUrl?: string
+  // Métricas de engajamento reais retornadas pela API do Instagram (quando disponíveis)
+  likesCount?: number
+  commentsCount?: number
+  reachCount?: number
+  impressionsCount?: number
+  hasEngagementData?: boolean
 }
 
 /**
- * Busca o status de conexão e número de seguidores reais da conta Instagram
- * conectada via Skip Connectors (Individual do usuário)
+ * Busca o status de conexão, seguidores e métricas reais de engajamento da conta Instagram
+ * conectada via Skip Connectors (Individual do usuário).
+ * Nunca inventa números: se a API não retornar, os campos permanecem undefined.
  */
 export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
   try {
@@ -671,7 +689,14 @@ export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
       return { connected: false }
     }
 
-    // Tenta buscar informações do usuário autenticado no Instagram
+    let username: string | undefined
+    let name: string | undefined
+    let followersCount: number | undefined
+    let followsCount: number | undefined
+    let mediaCount: number | undefined
+    let profilePictureUrl: string | undefined
+
+    // 1. Tenta buscar informações básicas do perfil
     try {
       const res = await execute('INSTAGRAM_GET_USER_INFO', {
         ig_user_id: 'me',
@@ -682,39 +707,121 @@ export async function getCreatorInstagramInfo(): Promise<CreatorInstagramInfo> {
         const raw = res.data as Record<string, any>
         const dataObj = raw.data && typeof raw.data === 'object' ? raw.data : raw
 
-        const followersCount =
+        followersCount =
           typeof dataObj.followers_count === 'number'
             ? dataObj.followers_count
             : typeof dataObj.followers === 'number'
               ? dataObj.followers
               : undefined
 
-        const followsCount =
+        followsCount =
           typeof dataObj.follows_count === 'number'
             ? dataObj.follows_count
             : typeof dataObj.following === 'number'
               ? dataObj.following
               : undefined
 
-        const mediaCount = typeof dataObj.media_count === 'number' ? dataObj.media_count : undefined
-
-        return {
-          connected: true,
-          username: dataObj.username || undefined,
-          name: dataObj.name || undefined,
-          followersCount,
-          followsCount,
-          mediaCount,
-          profilePictureUrl: dataObj.profile_picture_url || undefined,
-        }
+        mediaCount = typeof dataObj.media_count === 'number' ? dataObj.media_count : undefined
+        username = dataObj.username || undefined
+        name = dataObj.name || undefined
+        profilePictureUrl = dataObj.profile_picture_url || undefined
       }
     } catch (err) {
       console.warn('Erro ao chamar INSTAGRAM_GET_USER_INFO:', err)
     }
 
-    // Se a chamada de campos falhar ou não retornar followers mas estiver conectado
+    let likesCount: number | undefined
+    let commentsCount: number | undefined
+    let reachCount: number | undefined
+    let impressionsCount: number | undefined
+
+    // 2. Tenta buscar métricas de engajamento através das mídias recentes (INSTAGRAM_GET_IG_USER_MEDIA)
+    try {
+      const mediaRes = await execute('INSTAGRAM_GET_IG_USER_MEDIA', {
+        ig_user_id: 'me',
+        limit: 15,
+        fields: 'id,like_count,comments_count,media_type,timestamp',
+      })
+
+      if (mediaRes.successful && mediaRes.data && typeof mediaRes.data === 'object') {
+        const raw = mediaRes.data as Record<string, any>
+        const mediaList: any[] = Array.isArray(raw.data) ? raw.data : Array.isArray(raw) ? raw : []
+
+        if (mediaList.length > 0) {
+          let sumLikes = 0
+          let sumComments = 0
+          let foundMetrics = false
+
+          for (const item of mediaList) {
+            if (typeof item.like_count === 'number') {
+              sumLikes += item.like_count
+              foundMetrics = true
+            }
+            if (typeof item.comments_count === 'number') {
+              sumComments += item.comments_count
+              foundMetrics = true
+            }
+          }
+
+          if (foundMetrics) {
+            likesCount = sumLikes
+            commentsCount = sumComments
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Erro ao chamar INSTAGRAM_GET_IG_USER_MEDIA para engajamento:', err)
+    }
+
+    // 3. Tenta buscar alcance / impressões de conta (INSTAGRAM_GET_USER_INSIGHTS) se for Business/Creator
+    try {
+      const insightsRes = await execute('INSTAGRAM_GET_USER_INSIGHTS', {
+        ig_user_id: 'me',
+        metric: ['reach', 'impressions'],
+        period: 'day',
+      })
+
+      if (insightsRes.successful && insightsRes.data && typeof insightsRes.data === 'object') {
+        const raw = insightsRes.data as Record<string, any>
+        const dataArr: any[] = Array.isArray(raw.data) ? raw.data : []
+        for (const item of dataArr) {
+          const val =
+            Array.isArray(item.values) && item.values[0] && typeof item.values[0].value === 'number'
+              ? item.values[0].value
+              : typeof item.total_value?.value === 'number'
+                ? item.total_value.value
+                : undefined
+
+          if (typeof val === 'number') {
+            if (item.name === 'reach') reachCount = val
+            if (item.name === 'impressions') impressionsCount = val
+          }
+        }
+      }
+    } catch (err) {
+      // Conta pessoal ou permissão restrita não possui endpoint de insights; esperado
+      console.warn('INSTAGRAM_GET_USER_INSIGHTS não disponível ou sem suporte:', err)
+    }
+
+    const hasEngagementData =
+      typeof likesCount === 'number' ||
+      typeof commentsCount === 'number' ||
+      typeof reachCount === 'number' ||
+      typeof impressionsCount === 'number'
+
     return {
       connected: true,
+      username,
+      name,
+      followersCount,
+      followsCount,
+      mediaCount,
+      profilePictureUrl,
+      likesCount,
+      commentsCount,
+      reachCount,
+      impressionsCount,
+      hasEngagementData,
     }
   } catch (err) {
     console.warn('Erro ao verificar conexão Instagram:', err)

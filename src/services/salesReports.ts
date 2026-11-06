@@ -674,16 +674,16 @@ export async function getConsolidatedCreatorsRanking(options?: {
   const creatorIds = Object.keys(creatorsMap)
   if (creatorIds.length > 0) {
     try {
-      const usersList = await pb.collection('users').getFullList({
+      const usersList = await pb.collection('users').getFullList<any>({
         fields: 'id,username,name,avatar',
       })
       const userMap = new Map(usersList.map((u) => [u.id, u]))
       for (const id of creatorIds) {
         const u = userMap.get(id)
         if (u) {
-          creatorsMap[id].username = u.username || u.name || id
-          creatorsMap[id].name = u.name || creatorsMap[id].username
-          creatorsMap[id].avatar = u.avatar
+          creatorsMap[id].username = (u as any).username || (u as any).name || id
+          creatorsMap[id].name = (u as any).name || creatorsMap[id].username
+          creatorsMap[id].avatar = (u as any).avatar
         } else {
           creatorsMap[id].username = id
           creatorsMap[id].name = 'Criador'

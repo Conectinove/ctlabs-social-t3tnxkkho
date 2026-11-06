@@ -26,7 +26,12 @@ import { Post, PostBundle } from '@/types'
 import { avatarUrl, postAudioUrl, postImageUrl, postVideoUrl, timeAgo } from '@/lib/media'
 import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, toggleLike } from '@/services/posts'
-import { hasPurchasedPost, purchasePost } from '@/services/recommendationPosts'
+import {
+  hasPurchasedPost,
+  purchasePost,
+  unlockPostWithSubscription,
+} from '@/services/recommendationPosts'
+import { checkIsCreatorSubscriber } from '@/services/subscriptions'
 import {
   getBundlesForPost,
   getUserAvailableBundleCredits,
@@ -122,6 +127,10 @@ export default function PostCard({
   )
   const [unlockingWithCredit, setUnlockingWithCredit] = useState(false)
 
+  // Desbloqueio direto por assinatura ativa do criador
+  const [isCreatorSubscriber, setIsCreatorSubscriber] = useState(false)
+  const [unlockingWithSubscription, setUnlockingWithSubscription] = useState(false)
+
   const image = postImageUrl(post)
   const isOwnPost = user?.id === author?.id
   const isExclusive = Boolean(post.is_exclusive) && !isOwnPost && !user?.is_premium
@@ -167,6 +176,11 @@ export default function PostCard({
         getUserAvailableBundleCredits(post.id)
           .then(setAvailableBundleCredits)
           .catch(() => {})
+        if (author?.id) {
+          checkIsCreatorSubscriber(author.id)
+            .then(setIsCreatorSubscriber)
+            .catch(() => {})
+        }
       }
     }
   }, [post.id, author?.id, user?.id, post.is_paid, isAuthorFollowed])
@@ -307,10 +321,53 @@ export default function PostCard({
     setShareOpen(true)
   }
 
+  const handleUnlockWithSubscription = async () => {
+    if (!requireAuth()) return
+    setUnlockingWithSubscription(true)
+    try {
+      await unlockPostWithSubscription(post.id)
+      setPurchased(true)
+      toast({
+        title: 'Post desbloqueado com sucesso!',
+        description: 'Você tem acesso liberado com o seu plano de assinante deste criador.',
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Não foi possível desbloquear',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    } finally {
+      setUnlockingWithSubscription(false)
+    }
+  }
+
   const openUnlock = async () => {
     if (!requireAuth()) return
 
-    // ANTES de abrir o checkout de compra avulsa: verificar se há créditos disponíveis em pacotes já adquiridos
+    // 1. Se for assinante ativo do criador, desbloqueia direto sem passar pelo checkout!
+    if (isCreatorSubscriber) {
+      await handleUnlockWithSubscription()
+      return
+    }
+
+    // 2. Se não for assinante, verificar se é assinante no banco caso ainda não tenha verificado
+    if (author?.id) {
+      setCheckingBundleCredits(true)
+      try {
+        const sub = await checkIsCreatorSubscriber(author.id)
+        if (sub) {
+          setIsCreatorSubscriber(true)
+          await handleUnlockWithSubscription()
+          setCheckingBundleCredits(false)
+          return
+        }
+      } catch {
+        // segue para créditos de pacotes
+      }
+    }
+
+    // 3. ANTES de abrir o checkout de compra avulsa: verificar se há créditos disponíveis em pacotes
     setCheckingBundleCredits(true)
     try {
       const credits = await getUserAvailableBundleCredits(post.id)
@@ -328,7 +385,7 @@ export default function PostCard({
       setCheckingBundleCredits(false)
     }
 
-    // Se não tiver pacote com créditos, abre checkout de compra avulsa normal
+    // Se não tiver pacote com créditos nem assinatura, abre checkout de compra avulsa normal
     setCheckoutStep('resumo')
     setCard('')
     setCheckoutOpen(true)
@@ -653,13 +710,20 @@ export default function PostCard({
               <button
                 type="button"
                 onClick={openUnlock}
-                disabled={checkingBundleCredits}
-                className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc] flex items-center gap-1.5"
+                disabled={checkingBundleCredits || unlockingWithSubscription}
+                className="rounded-full bg-[#4d0cff] px-5 py-2 text-xs font-black text-white transition hover:bg-[#3d00dc] flex items-center gap-1.5 shadow-sm"
               >
-                {checkingBundleCredits ? (
+                {checkingBundleCredits || unlockingWithSubscription ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Verificando...</span>
+                    <span>
+                      {unlockingWithSubscription ? 'Liberando acesso...' : 'Verificando...'}
+                    </span>
+                  </>
+                ) : isCreatorSubscriber ? (
+                  <>
+                    <Crown className="h-3.5 w-3.5 text-amber-300" />
+                    <span>Desbloquear com sua assinatura (Grátis)</span>
                   </>
                 ) : availableBundleCredits.length > 0 ? (
                   <>

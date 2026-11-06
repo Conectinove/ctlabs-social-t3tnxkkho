@@ -20,6 +20,8 @@ import {
   Instagram,
   ArrowRight,
   CheckCircle2,
+  Heart,
+  MessageCircle,
 } from 'lucide-react'
 import {
   getCreatorAudienceMetrics,
@@ -110,55 +112,132 @@ export const CreatorAudienceSection: React.FC<CreatorAudienceSectionProps> = ({ 
       {/* Card do Instagram: Conectado com seguidores reais ou convite amigável */}
       <div className="rounded-2xl border border-pink-200 bg-gradient-to-r from-pink-500/5 via-purple-500/5 to-rose-500/5 p-4 sm:p-5 shadow-2xs">
         {igInfo.connected ? (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white shadow-sm">
-                <Instagram className="h-6 w-6" />
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-tr from-amber-500 via-pink-600 to-purple-600 text-white shadow-sm">
+                  <Instagram className="h-6 w-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h4 className="text-sm font-black text-zinc-900">Instagram Conectado</h4>
+                    <Badge
+                      variant="outline"
+                      className="border-pink-300 text-pink-700 bg-pink-50 text-[10px] gap-1"
+                    >
+                      <CheckCircle2 className="w-3 h-3 text-pink-600" />
+                      Ativo
+                    </Badge>
+                    {igInfo.username && (
+                      <span className="text-xs font-semibold text-zinc-500">
+                        @{igInfo.username}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-600 mt-0.5">
+                    Sua conta está integrada para compartilhamento direto e atribuição de vendas no
+                    Ctlabs.
+                  </p>
+                </div>
               </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="text-sm font-black text-zinc-900">Instagram Conectado</h4>
-                  <Badge
-                    variant="outline"
-                    className="border-pink-300 text-pink-700 bg-pink-50 text-[10px] gap-1"
-                  >
-                    <CheckCircle2 className="w-3 h-3 text-pink-600" />
-                    Ativo
-                  </Badge>
-                  {igInfo.username && (
-                    <span className="text-xs font-semibold text-zinc-500">@{igInfo.username}</span>
+
+              <div className="flex items-center gap-6 self-start sm:self-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-pink-200/60">
+                <div className="text-left sm:text-right">
+                  <span className="text-xs font-semibold text-zinc-500 block">
+                    Seguidores no Instagram
+                  </span>
+                  <p className="text-2xl font-black text-pink-600">
+                    {typeof igInfo.followersCount === 'number'
+                      ? igInfo.followersCount.toLocaleString('pt-BR')
+                      : 'Conectado'}
+                  </p>
+                  {typeof igInfo.mediaCount === 'number' && (
+                    <span className="text-[10px] text-zinc-400">
+                      {igInfo.mediaCount} publicações
+                    </span>
                   )}
                 </div>
-                <p className="text-xs text-zinc-600 mt-0.5">
-                  Sua conta está integrada para compartilhamento direto e atribuição de vendas no
-                  Ctlabs.
-                </p>
+                <Link to="/configuracoes">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs border-pink-200 text-pink-700 hover:bg-pink-50"
+                  >
+                    Gerenciar
+                  </Button>
+                </Link>
               </div>
             </div>
 
-            <div className="flex items-center gap-6 self-start sm:self-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-pink-200/60">
-              <div className="text-left sm:text-right">
-                <span className="text-xs font-semibold text-zinc-500 block">
-                  Seguidores no Instagram
+            {/* Sub-painel de engajamento do Instagram: curtidas, comentários, alcance */}
+            <div className="mt-4 pt-4 border-t border-pink-200/60 grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-white/80 rounded-xl p-3 border border-pink-100 shadow-2xs">
+                <span className="text-[11px] font-semibold text-zinc-500 flex items-center gap-1">
+                  <Heart className="w-3 h-3 text-rose-500" />
+                  Curtidas recentes
                 </span>
-                <p className="text-2xl font-black text-pink-600">
-                  {typeof igInfo.followersCount === 'number'
-                    ? igInfo.followersCount.toLocaleString('pt-BR')
-                    : 'Conectado'}
+                <p className="text-base font-black text-zinc-800 mt-1">
+                  {typeof igInfo.likesCount === 'number'
+                    ? igInfo.likesCount.toLocaleString('pt-BR')
+                    : 'Indisponível'}
                 </p>
-                {typeof igInfo.mediaCount === 'number' && (
-                  <span className="text-[10px] text-zinc-400">{igInfo.mediaCount} publicações</span>
-                )}
+                <p className="text-[10px] text-zinc-400 mt-0.5">
+                  {typeof igInfo.likesCount === 'number'
+                    ? 'Mídia conectada'
+                    : 'Aguardando dados da API'}
+                </p>
               </div>
-              <Link to="/configuracoes">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs border-pink-200 text-pink-700 hover:bg-pink-50"
-                >
-                  Gerenciar
-                </Button>
-              </Link>
+
+              <div className="bg-white/80 rounded-xl p-3 border border-pink-100 shadow-2xs">
+                <span className="text-[11px] font-semibold text-zinc-500 flex items-center gap-1">
+                  <MessageCircle className="w-3 h-3 text-purple-500" />
+                  Comentários
+                </span>
+                <p className="text-base font-black text-zinc-800 mt-1">
+                  {typeof igInfo.commentsCount === 'number'
+                    ? igInfo.commentsCount.toLocaleString('pt-BR')
+                    : 'Indisponível'}
+                </p>
+                <p className="text-[10px] text-zinc-400 mt-0.5">
+                  {typeof igInfo.commentsCount === 'number'
+                    ? 'Mídia conectada'
+                    : 'Aguardando dados da API'}
+                </p>
+              </div>
+
+              <div className="bg-white/80 rounded-xl p-3 border border-pink-100 shadow-2xs">
+                <span className="text-[11px] font-semibold text-zinc-500 flex items-center gap-1">
+                  <Eye className="w-3 h-3 text-amber-500" />
+                  Alcance (Insights)
+                </span>
+                <p className="text-base font-black text-zinc-800 mt-1">
+                  {typeof igInfo.reachCount === 'number'
+                    ? igInfo.reachCount.toLocaleString('pt-BR')
+                    : 'Indisponível'}
+                </p>
+                <p className="text-[10px] text-zinc-400 mt-0.5">
+                  {typeof igInfo.reachCount === 'number'
+                    ? 'Conta profissional'
+                    : 'Requer conta Business/Creator'}
+                </p>
+              </div>
+
+              <div className="bg-white/80 rounded-xl p-3 border border-pink-100 shadow-2xs">
+                <span className="text-[11px] font-semibold text-zinc-500 flex items-center gap-1">
+                  <Activity className="w-3 h-3 text-emerald-500" />
+                  Impressões
+                </span>
+                <p className="text-base font-black text-zinc-800 mt-1">
+                  {typeof igInfo.impressionsCount === 'number'
+                    ? igInfo.impressionsCount.toLocaleString('pt-BR')
+                    : 'Indisponível'}
+                </p>
+                <p className="text-[10px] text-zinc-400 mt-0.5">
+                  {typeof igInfo.impressionsCount === 'number'
+                    ? 'Conta profissional'
+                    : 'Requer conta Business/Creator'}
+                </p>
+              </div>
             </div>
           </div>
         ) : (

@@ -42,19 +42,23 @@ import {
   exportReportToCSV,
   getConsolidatedCreatorsRanking,
   getCreatorPostsPerformance,
+  SalesSourcesBreakdown,
 } from '@/services/salesReports'
 import { formatBRL } from '@/lib/monetization'
 import { CreatorsRankingSection } from '@/components/CreatorsRankingSection'
 import { SalesDashboardTab } from '@/components/SalesDashboardTab'
 import { PostsPerformanceTab } from '@/components/PostsPerformanceTab'
+import { SalesFunnelTab } from '@/components/SalesFunnelTab'
+import { ViewsReportsTab } from '@/components/ViewsReportsTab'
+import { Eye, Filter as FunnelIcon } from 'lucide-react'
 
 export function SalesReportsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
 
-  // Tab: 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts'
+  // Tab: 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views'
   const [activeTab, setActiveTab] = useState<
-    'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts'
+    'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views'
   >('daily')
 
   // Filtros de fontes selecionadas
@@ -484,16 +488,18 @@ export function SalesReportsPage() {
         </CardContent>
       </Card>
 
-      {/* Abas: Diário, Mensal, Dashboard, Ranking e Posts */}
+      {/* Abas: Diário, Mensal, Dashboard, Funil de Vendas, Visualizações, Ranking e Posts */}
       <Tabs
         value={activeTab}
         onValueChange={(v) =>
-          setActiveTab(v as 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts')
+          setActiveTab(
+            v as 'daily' | 'monthly' | 'dashboard' | 'ranking' | 'posts' | 'funnel' | 'views',
+          )
         }
         className="space-y-6"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b pb-3">
-          <TabsList className="grid grid-cols-2 sm:grid-cols-5 w-full lg:w-auto h-auto p-1 gap-1">
+          <TabsList className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 w-full lg:w-auto h-auto p-1 gap-1">
             <TabsTrigger
               value="daily"
               className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
@@ -516,6 +522,20 @@ export function SalesReportsPage() {
               <span>Dashboard</span>
             </TabsTrigger>
             <TabsTrigger
+              value="funnel"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+            >
+              <FunnelIcon className="w-4 h-4 shrink-0 text-violet-600" />
+              <span>Funil</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="views"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
+            >
+              <Eye className="w-4 h-4 shrink-0 text-blue-600" />
+              <span>Visualizações</span>
+            </TabsTrigger>
+            <TabsTrigger
               value="ranking"
               className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
             >
@@ -524,7 +544,7 @@ export function SalesReportsPage() {
             </TabsTrigger>
             <TabsTrigger
               value="posts"
-              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3 col-span-2 sm:col-span-1"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-3"
             >
               <FileText className="w-4 h-4 shrink-0" />
               <span>Posts</span>
@@ -1210,6 +1230,56 @@ export function SalesReportsPage() {
             posts={postsPerformance}
             loading={loadingPosts}
             onRefresh={loadPostsPerformance}
+          />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: FUNIL DE VENDAS VISUAL ===================== */}
+        <TabsContent value="funnel" className="space-y-6 mt-0">
+          <SalesFunnelTab
+            postsPerformance={postsPerformance}
+            breakdown={
+              (activeDailyReport?.breakdown || {
+                subscriptions: { count: 0, total_cents: 0, label: 'Assinaturas' },
+                post_purchases: { count: 0, total_cents: 0, label: 'Posts Pagos' },
+                bundle_purchases: { count: 0, total_cents: 0, label: 'Pacotes' },
+                tips: { count: 0, total_cents: 0, label: 'Tips' },
+                orders: { count: 0, total_cents: 0, label: 'Marketplace' },
+                event_attendees: { count: 0, total_cents: 0, label: 'Eventos' },
+                group_payments: { count: 0, total_cents: 0, label: 'Grupos' },
+                instagram: { count: 0, total_cents: 0, label: 'Instagram' },
+              }) as SalesSourcesBreakdown
+            }
+            selectedSources={selectedSources}
+            periodLabel={
+              periodPreset === 'latest'
+                ? activeDailyReport?.report_date || 'Último Dia'
+                : periodPreset === '7d'
+                  ? 'Últimos 7 dias'
+                  : periodPreset === '14d'
+                    ? 'Últimos 14 dias'
+                    : periodPreset === '30d'
+                      ? 'Últimos 30 dias'
+                      : 'Período Personalizado'
+            }
+          />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: RELATÓRIO DE VISUALIZAÇÕES ===================== */}
+        <TabsContent value="views" className="space-y-6 mt-0">
+          <ViewsReportsTab
+            postsPerformance={postsPerformance}
+            periodLabel={
+              periodPreset === 'latest'
+                ? activeDailyReport?.report_date || 'Último Dia'
+                : periodPreset === '7d'
+                  ? 'Últimos 7 dias'
+                  : periodPreset === '14d'
+                    ? 'Últimos 14 dias'
+                    : periodPreset === '30d'
+                      ? 'Últimos 30 dias'
+                      : 'Período Personalizado'
+            }
+            selectedSources={selectedSources}
           />
         </TabsContent>
       </Tabs>

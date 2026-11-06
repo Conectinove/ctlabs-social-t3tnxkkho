@@ -118,5 +118,37 @@ export const purchasePost = async (
   return created
 }
 
+/** Desbloqueia post pago utilizando a assinatura ativa do criador (sem cobrança). */
+export const unlockPostWithSubscription = async (postId: string) => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  const created = await pb.collection('post_purchases').create({
+    post: postId,
+    buyer: currentUserId,
+    price_cents: 0,
+    payment_method: 'subscription',
+  })
+
+  // Notificar o autor do post sobre o desbloqueio por assinante
+  try {
+    const post = await pb.collection('posts').getOne<Post>(postId)
+    if (post.author && post.author !== currentUserId) {
+      await pb.collection('notifications').create({
+        user: post.author,
+        actor: currentUserId,
+        type: 'purchase',
+        post: postId,
+        amount_cents: 0,
+        read: false,
+      })
+    }
+  } catch {
+    /* falha não-bloqueante */
+  }
+
+  return created
+}
+
 /** Extensão opcional do serviço de posts (mantida junto, sem duplicar código). */
 export type { RecommendationContext }

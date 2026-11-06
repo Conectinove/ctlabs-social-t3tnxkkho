@@ -165,10 +165,10 @@ export default function CreatorDashboard({ userId, isOwnProfile = false }: Creat
               {formatBRL(summary.paidPostsCents || 0)}
             </p>
             <p className="text-[10px] text-violet-200/80 mt-0.5">
-              {summary.paidPostsSoldCount || 0} compras
+              {summary.paidPostsSoldCount || 0} compras • {summary.subscriptionUnlocksCount || 0}{' '}
+              por assinatura
             </p>
           </div>
-
           {/* Pacotes */}
           <div className="rounded-2xl bg-white/10 backdrop-blur-xs p-3 border border-white/15">
             <div className="flex items-center justify-between text-violet-200 text-xs">
