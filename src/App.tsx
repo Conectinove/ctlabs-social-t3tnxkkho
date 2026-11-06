@@ -31,6 +31,7 @@ import AmbassadorsPage from '@/pages/AmbassadorsPage'
 import AffiliateLandingPage from '@/pages/AffiliateLandingPage'
 import LabsPage from '@/pages/LabsPage'
 import LabsCanvasDetailPage from '@/pages/LabsCanvasDetailPage'
+import SalesReportsPage from '@/pages/SalesReportsPage'
 import NotFound from '@/pages/NotFound'
 import Layout from '@/components/Layout'
 
@@ -69,6 +70,8 @@ const App = () => (
                   <Route path="/post/:id" element={<PostPage />} />
                   <Route path="/live/:id" element={<LivePage />} />
                   <Route path="/moderacao" element={<ModerationPage />} />
+                  <Route path="/relatorios" element={<SalesReportsPage />} />
+                  <Route path="/relatorios-vendas" element={<SalesReportsPage />} />
                   <Route path="/diretrizes" element={<GuidelinesPage />} />
                   <Route path="/marketplace" element={<MarketplacePage />} />
                   <Route path="/marketplace/vender" element={<SellProductPage />} />

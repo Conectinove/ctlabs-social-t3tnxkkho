@@ -3,14 +3,23 @@
 /**
  * Automação: "Relatorio diario de vendas"
  *
- * Agendado para rodar todos os dias às 09:00 (America/Sao_Paulo, UTC-3),
- * que corresponde a 13:00 UTC (expressão cron: "0 13 * * *").
+ * Agendado para rodar diariamente às 09:00 (UTC-3 America/Sao_Paulo),
+ * correspondente a 13:00 UTC (expressão cron: '0 13 * * *').
  *
- * PocketBase JSVM scoping rule: Any top-level functions or variables referenced
- * inside callbacks must be self-contained within each callback body.
+ * Consolida todas as vendas simuladas das últimas 24h:
+ * 1. subscriptions (assinaturas VIP / criador)
+ * 2. post_purchases (desbloqueios avulsos de posts)
+ * 3. bundle_purchases (pacotes de posts)
+ * 4. tips (gorjetas/doações a criadores)
+ * 5. orders (compras no marketplace)
+ * 6. event_attendees (ingressos de eventos pagos)
+ * 7. group_payments (acesso a grupos pagos)
+ * 8. instagram (vendas atribuídas a posts distribuídos no Instagram)
+ *
+ * Persiste na coleção 'daily_sales_reports' com índice único em report_date.
  */
 
-// 1. Cron Job: "Relatorio diario de vendas"
+// 1. Cron automation diária
 cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
   const jobId = 'Relatorio diario de vendas'
   const logger = $app.logger()
@@ -23,7 +32,6 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
       return `${y}-${m}-${d}`
     }
 
-    // Ontem em UTC
     const now = new Date()
     const todayStart = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0),
@@ -36,7 +44,7 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
     const endFilterStr = `${formatDateUTC(dayEndUTC)} 00:00:00`
 
     logger.info(
-      `[${jobId}] Iniciando geração do relatório diário de vendas`,
+      `[${jobId}] Iniciando consolidação diária de vendas simuladas`,
       'jobId',
       jobId,
       'report_date',
@@ -67,6 +75,11 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
         label: 'Ingressos de Eventos / Lives (simuladas)',
       },
       group_payments: { count: 0, total_cents: 0, label: 'Acesso a Grupos Pagos (simuladas)' },
+      instagram: {
+        count: 0,
+        total_cents: 0,
+        label: 'Vendas Atribuídas ao Instagram (simuladas)',
+      },
     }
 
     let totalCents = 0
@@ -106,9 +119,7 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
         transactionsCount += 1
 
         const creatorId = rec.getString('creator')
-        if (creatorId) {
-          creditCreator(creatorId, price)
-        }
+        if (creatorId) creditCreator(creatorId, price)
       }
     } catch (err) {
       logger.warn(`[${jobId}] Subscriptions: ${err?.message || err}`)
@@ -137,6 +148,11 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
             const postRec = $app.findRecordById('posts', postId)
             const authorId = postRec.getString('author')
             if (authorId) creditCreator(authorId, price)
+
+            if (postRec.getBool('shared_to_instagram')) {
+              breakdown.instagram.count += 1
+              breakdown.instagram.total_cents += price
+            }
           } catch (_) {}
         }
       }
@@ -193,6 +209,17 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
 
         const creatorId = rec.getString('creator')
         if (creatorId) creditCreator(creatorId, amount)
+
+        const postId = rec.getString('post')
+        if (postId) {
+          try {
+            const postRec = $app.findRecordById('posts', postId)
+            if (postRec.getBool('shared_to_instagram')) {
+              breakdown.instagram.count += 1
+              breakdown.instagram.total_cents += amount
+            }
+          } catch (_) {}
+        }
       }
     } catch (err) {
       logger.warn(`[${jobId}] Tips: ${err?.message || err}`)
@@ -209,14 +236,14 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
       )
       for (let i = 0; i < orderRecords.length; i++) {
         const rec = orderRecords[i]
-        const price = rec.getInt('price_cents') || 0
+        const total = rec.getInt('total_cents') || 0
         breakdown.orders.count += 1
-        breakdown.orders.total_cents += price
-        totalCents += price
+        breakdown.orders.total_cents += total
+        totalCents += total
         transactionsCount += 1
 
         const sellerId = rec.getString('seller')
-        if (sellerId) creditCreator(sellerId, price)
+        if (sellerId) creditCreator(sellerId, total)
       }
     } catch (err) {
       logger.warn(`[${jobId}] Orders: ${err?.message || err}`)
@@ -234,8 +261,7 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
       for (let i = 0; i < attendeeRecords.length; i++) {
         const rec = attendeeRecords[i]
         const price = rec.getInt('price_cents') || 0
-        const isPaid = rec.getBool('is_paid_ticket') || price > 0
-        if (isPaid && price > 0) {
+        if (price > 0 || rec.getBool('is_paid_ticket')) {
           breakdown.event_attendees.count += 1
           breakdown.event_attendees.total_cents += price
           totalCents += price
@@ -244,8 +270,8 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
           const eventId = rec.getString('event')
           if (eventId) {
             try {
-              const evRec = $app.findRecordById('events', eventId)
-              const creatorId = evRec.getString('creator')
+              const ev = $app.findRecordById('events', eventId)
+              const creatorId = ev.getString('creator')
               if (creatorId) creditCreator(creatorId, price)
             } catch (_) {}
           }
@@ -319,6 +345,7 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
       `• Pedidos no Marketplace: ${breakdown.orders.count} venda(s) • R$ ${(breakdown.orders.total_cents / 100).toFixed(2).replace('.', ',')}`,
       `• Ingressos de Eventos: ${breakdown.event_attendees.count} ingresso(s) • R$ ${(breakdown.event_attendees.total_cents / 100).toFixed(2).replace('.', ',')}`,
       `• Grupos Pagos: ${breakdown.group_payments.count} assinatura(s) • R$ ${(breakdown.group_payments.total_cents / 100).toFixed(2).replace('.', ',')}`,
+      `• Vendas Atribuídas ao Instagram: ${breakdown.instagram.count} conversão(ões) • R$ ${(breakdown.instagram.total_cents / 100).toFixed(2).replace('.', ',')}`,
       ``,
       `--- Top Criadores/Vendedores do Dia ---`,
       top5.length > 0
@@ -333,7 +360,6 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
       `* Nota: Todos os valores exibidos são SIMULADOS para fins de teste e demonstração da plataforma.`,
     ].join('\n')
 
-    // Persistir na coleção daily_sales_reports (idempotente por report_date)
     const reportDateFormatted = `${reportDateStr} 00:00:00.000Z`
     const reportsColl = $app.findCollectionByNameOrId('daily_sales_reports')
 
@@ -378,19 +404,13 @@ cronAdd('Relatorio diario de vendas', '0 13 * * *', () => {
       transactionsCount,
     )
   } catch (cronErr) {
-    logger.error(
-      `[${jobId}] Erro ao executar job cron`,
-      'jobId',
-      jobId,
-      'error',
-      cronErr?.message || String(cronErr),
-    )
+    logger.error(`[${jobId}] Erro ao executar job cron: ${cronErr?.message || String(cronErr)}`)
   }
 })
 
 // 2. Endpoint administrativo para trigger manual
 routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
-  const jobId = 'Relatorio diario de vendas'
+  const jobId = 'Relatorio diario de vendas Manual'
   const logger = $app.logger()
 
   try {
@@ -428,9 +448,7 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
     const endFilterStr = `${formatDateUTC(dayEndUTC)} 00:00:00`
 
     logger.info(
-      `[${jobId} Manual] Gerando relatório diário de vendas`,
-      'jobId',
-      jobId,
+      `[${jobId}] Iniciando consolidação diária manual`,
       'report_date',
       reportDateStr,
       'start',
@@ -459,6 +477,11 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
         label: 'Ingressos de Eventos / Lives (simuladas)',
       },
       group_payments: { count: 0, total_cents: 0, label: 'Acesso a Grupos Pagos (simuladas)' },
+      instagram: {
+        count: 0,
+        total_cents: 0,
+        label: 'Vendas Atribuídas ao Instagram (simuladas)',
+      },
     }
 
     let totalCents = 0
@@ -480,7 +503,7 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
       creatorsMap[creatorId].transactions_count += 1
     }
 
-    // 1. SUBSCRIPTIONS
+    // Subscriptions
     try {
       const subRecords = $app.findRecordsByFilter(
         'subscriptions',
@@ -500,11 +523,9 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
         const creatorId = rec.getString('creator')
         if (creatorId) creditCreator(creatorId, price)
       }
-    } catch (err) {
-      logger.warn(`[${jobId} Manual] Subscriptions: ${err?.message || err}`)
-    }
+    } catch (_) {}
 
-    // 2. POST_PURCHASES
+    // Post purchases
     try {
       const postPurchaseRecords = $app.findRecordsByFilter(
         'post_purchases',
@@ -527,14 +548,17 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
             const postRec = $app.findRecordById('posts', postId)
             const authorId = postRec.getString('author')
             if (authorId) creditCreator(authorId, price)
+
+            if (postRec.getBool('shared_to_instagram')) {
+              breakdown.instagram.count += 1
+              breakdown.instagram.total_cents += price
+            }
           } catch (_) {}
         }
       }
-    } catch (err) {
-      logger.warn(`[${jobId} Manual] Post_purchases: ${err?.message || err}`)
-    }
+    } catch (_) {}
 
-    // 3. BUNDLE_PURCHASES
+    // Bundle purchases
     try {
       const bundlePurchaseRecords = $app.findRecordsByFilter(
         'bundle_purchases',
@@ -560,11 +584,9 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
           } catch (_) {}
         }
       }
-    } catch (err) {
-      logger.warn(`[${jobId} Manual] Bundle_purchases: ${err?.message || err}`)
-    }
+    } catch (_) {}
 
-    // 4. TIPS
+    // Tips
     try {
       const tipRecords = $app.findRecordsByFilter(
         'tips',
@@ -583,12 +605,21 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
 
         const creatorId = rec.getString('creator')
         if (creatorId) creditCreator(creatorId, amount)
-      }
-    } catch (err) {
-      logger.warn(`[${jobId} Manual] Tips: ${err?.message || err}`)
-    }
 
-    // 5. ORDERS
+        const postId = rec.getString('post')
+        if (postId) {
+          try {
+            const postRec = $app.findRecordById('posts', postId)
+            if (postRec.getBool('shared_to_instagram')) {
+              breakdown.instagram.count += 1
+              breakdown.instagram.total_cents += amount
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+
+    // Orders
     try {
       const orderRecords = $app.findRecordsByFilter(
         'orders',
@@ -599,20 +630,18 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
       )
       for (let i = 0; i < orderRecords.length; i++) {
         const rec = orderRecords[i]
-        const price = rec.getInt('price_cents') || 0
+        const total = rec.getInt('total_cents') || 0
         breakdown.orders.count += 1
-        breakdown.orders.total_cents += price
-        totalCents += price
+        breakdown.orders.total_cents += total
+        totalCents += total
         transactionsCount += 1
 
         const sellerId = rec.getString('seller')
-        if (sellerId) creditCreator(sellerId, price)
+        if (sellerId) creditCreator(sellerId, total)
       }
-    } catch (err) {
-      logger.warn(`[${jobId} Manual] Orders: ${err?.message || err}`)
-    }
+    } catch (_) {}
 
-    // 6. EVENT_ATTENDEES
+    // Event attendees
     try {
       const attendeeRecords = $app.findRecordsByFilter(
         'event_attendees',
@@ -624,8 +653,7 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
       for (let i = 0; i < attendeeRecords.length; i++) {
         const rec = attendeeRecords[i]
         const price = rec.getInt('price_cents') || 0
-        const isPaid = rec.getBool('is_paid_ticket') || price > 0
-        if (isPaid && price > 0) {
+        if (price > 0 || rec.getBool('is_paid_ticket')) {
           breakdown.event_attendees.count += 1
           breakdown.event_attendees.total_cents += price
           totalCents += price
@@ -634,18 +662,16 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
           const eventId = rec.getString('event')
           if (eventId) {
             try {
-              const evRec = $app.findRecordById('events', eventId)
-              const creatorId = evRec.getString('creator')
+              const ev = $app.findRecordById('events', eventId)
+              const creatorId = ev.getString('creator')
               if (creatorId) creditCreator(creatorId, price)
             } catch (_) {}
           }
         }
       }
-    } catch (err) {
-      logger.warn(`[${jobId} Manual] Event_attendees: ${err?.message || err}`)
-    }
+    } catch (_) {}
 
-    // 7. GROUP_PAYMENTS
+    // Group payments
     try {
       const groupPayRecords = $app.findRecordsByFilter(
         'group_payments',
@@ -671,11 +697,8 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
           } catch (_) {}
         }
       }
-    } catch (err) {
-      logger.warn(`[${jobId} Manual] Group_payments: ${err?.message || err}`)
-    }
+    } catch (_) {}
 
-    // Top 5 criadores
     const topCreatorsList = Object.keys(creatorsMap).map((id) => creatorsMap[id])
     topCreatorsList.sort((a, b) => b.total_cents - a.total_cents)
     const top5 = topCreatorsList.slice(0, 5)
@@ -709,6 +732,7 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
       `• Pedidos no Marketplace: ${breakdown.orders.count} venda(s) • R$ ${(breakdown.orders.total_cents / 100).toFixed(2).replace('.', ',')}`,
       `• Ingressos de Eventos: ${breakdown.event_attendees.count} ingresso(s) • R$ ${(breakdown.event_attendees.total_cents / 100).toFixed(2).replace('.', ',')}`,
       `• Grupos Pagos: ${breakdown.group_payments.count} assinatura(s) • R$ ${(breakdown.group_payments.total_cents / 100).toFixed(2).replace('.', ',')}`,
+      `• Vendas Atribuídas ao Instagram: ${breakdown.instagram.count} conversão(ões) • R$ ${(breakdown.instagram.total_cents / 100).toFixed(2).replace('.', ',')}`,
       ``,
       `--- Top Criadores/Vendedores do Dia ---`,
       top5.length > 0
@@ -753,20 +777,6 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
 
     $app.save(reportRecord)
 
-    logger.info(
-      `[${jobId} Manual] Relatório diário de vendas concluído com sucesso`,
-      'jobId',
-      jobId,
-      'report_date',
-      reportDateStr,
-      'recordId',
-      reportRecord.id,
-      'total_cents',
-      totalCents,
-      'transactions_count',
-      transactionsCount,
-    )
-
     return e.json(200, {
       success: true,
       message: 'Relatório diário de vendas gerado com sucesso!',
@@ -775,9 +785,9 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
         report_date: reportDateStr,
         total_cents: totalCents,
         transactions_count: transactionsCount,
-        breakdown: breakdown,
+        breakdown,
         top_creators: top5,
-        summary: summary,
+        summary,
       },
     })
   } catch (err) {
@@ -788,7 +798,7 @@ routerAdd('POST', '/backend/v1/reports/daily-sales/run', (e) => {
   }
 })
 
-// 3. Endpoint para buscar o último relatório
+// 3. Endpoint para buscar o último relatório diário
 routerAdd('GET', '/backend/v1/reports/daily-sales/latest', (e) => {
   try {
     const list = $app.findRecordsByFilter('daily_sales_reports', 'id != ""', '-report_date', 1, 0)
@@ -811,6 +821,39 @@ routerAdd('GET', '/backend/v1/reports/daily-sales/latest', (e) => {
   } catch (err) {
     return e.json(500, {
       error: 'Erro ao buscar último relatório: ' + (err?.message || String(err)),
+    })
+  }
+})
+
+// 4. Endpoint com filtro por período
+routerAdd('GET', '/backend/v1/reports/daily-sales', (e) => {
+  try {
+    const from = e.request?.url?.query?.from || ''
+    const to = e.request?.url?.query?.to || ''
+    let filter = 'id != ""'
+    if (from) {
+      filter += ` && report_date >= '${from} 00:00:00'`
+    }
+    if (to) {
+      filter += ` && report_date <= '${to} 23:59:59'`
+    }
+
+    const list = $app.findRecordsByFilter('daily_sales_reports', filter, '-report_date', 100, 0)
+    const items = list.map((rec) => ({
+      id: rec.id,
+      report_date: rec.getString('report_date'),
+      total_cents: rec.getInt('total_cents'),
+      transactions_count: rec.getInt('transactions_count'),
+      breakdown: JSON.parse(rec.getString('breakdown') || '{}'),
+      top_creators: JSON.parse(rec.getString('top_creators') || '[]'),
+      summary: rec.getString('summary'),
+      created: rec.getString('created'),
+    }))
+
+    return e.json(200, { items })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Erro ao listar relatórios diários: ' + (err?.message || String(err)),
     })
   }
 })

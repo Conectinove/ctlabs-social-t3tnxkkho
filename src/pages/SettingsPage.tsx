@@ -577,6 +577,27 @@ export default function SettingsPage() {
             </button>
 
             <button
+              onClick={() => navigate('/relatorios')}
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
+            >
+              <div className="flex items-center gap-3">
+                <TrendingUp className="h-5 w-5 text-violet-500" />
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-foreground">
+                    Relatórios de Vendas (Diário &amp; Mensal)
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] border-violet-500/30 text-violet-600"
+                  >
+                    Filtros &amp; CSV
+                  </Badge>
+                </div>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
+
+            <button
               onClick={() => setActiveModal('connected_accounts')}
               className="flex w-full items-center justify-between px-4 py-3.5 text-left transition hover:bg-muted/50"
             >

@@ -102,10 +102,16 @@ export default function ShareDialog({
           })
 
           if (pubRes.successful) {
+            try {
+              const { markPostSharedToInstagram } = await import('@/services/salesReports')
+              await markPostSharedToInstagram(post.id)
+            } catch {
+              /* intentionally ignored */
+            }
             toast({
               title: 'Publicado no Instagram!',
               description:
-                'O post foi enviado com sucesso para a sua conta conectada do Instagram.',
+                'O post foi enviado com sucesso para a sua conta conectada do Instagram e vinculado para atribuição de vendas.',
             })
             setPublishingIg(false)
             return
@@ -117,6 +123,12 @@ export default function ShareDialog({
       // fornecemos degradação amigável copiando a legenda + link e direcionando o criador
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(caption)
+      }
+      try {
+        const { markPostSharedToInstagram } = await import('@/services/salesReports')
+        await markPostSharedToInstagram(post.id)
+      } catch {
+        /* intentionally ignored */
       }
       toast({
         title: 'Legenda e link copiados!',
@@ -141,6 +153,14 @@ export default function ShareDialog({
 
   const pick = async (target: (typeof SHARE_TARGETS)[number]['id']) => {
     setLoading(target)
+    if (target === 'instagram') {
+      try {
+        const { markPostSharedToInstagram } = await import('@/services/salesReports')
+        await markPostSharedToInstagram(post.id)
+      } catch {
+        /* intentionally ignored */
+      }
+    }
     const count = await share(target, post.id, post.content || '')
     if (typeof count === 'number') onShared?.(count)
     setLoading(null)

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T08:08:58.394Z",
+  "generatedAt": "2026-11-06T08:22:53.081Z",
   "collections": [
     {
       "name": "users",
@@ -529,6 +529,12 @@
         {
           "name": "sponsor_amount_cents",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "shared_to_instagram",
+          "type": "bool",
           "required": false,
           "system": false
         }
@@ -2879,6 +2885,84 @@
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_daily_sales_reports_date ON daily_sales_reports (report_date)"
+      ]
+    },
+    {
+      "name": "monthly_sales_reports",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "report_month",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "month_key",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_cents",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transactions_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "breakdown",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "top_creators",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "previous_month_comparison",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_monthly_sales_reports_month ON monthly_sales_reports (report_month)"
       ]
     }
   ]
