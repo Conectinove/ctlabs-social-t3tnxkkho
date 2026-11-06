@@ -110,13 +110,17 @@ export default function SettingsPage() {
 
   const [igConnected, setIgConnected] = useState(false)
 
-  useEffect(() => {
+  const refreshInstagram = () => {
     listConnectors()
       .then((list) => {
         const found = list.find((c) => c.toolkit === 'instagram')
-        setIgConnected(Boolean(found?.connected))
+        setIgConnected(found?.status === 'connected')
       })
       .catch(() => setIgConnected(false))
+  }
+
+  useEffect(() => {
+    refreshInstagram()
   }, [])
 
   // Estado para transações
@@ -1678,13 +1682,9 @@ export default function SettingsPage() {
                 <span className="text-xs font-semibold text-muted-foreground">
                   Status da conexão:
                 </span>
-                <ConnectorButton
-                  toolkit="instagram"
-                  onStatusChange={(status: ConnectorStatus) => {
-                    setIgConnected(Boolean(status.connected))
-                  }}
-                  className="text-xs"
-                />
+                <div onClick={refreshInstagram}>
+                  <ConnectorButton toolkit="instagram" name="Instagram" className="text-xs" />
+                </div>
               </div>
             </div>
 

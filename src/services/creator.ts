@@ -124,6 +124,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
   let totalViews = 0
   let recentReach = 0
   let followersCount = 0
+  let myAllPosts: any[] = []
   const postMetricsList: CreatorPostMetricItem[] = []
 
   // Mapa para os últimos 7 dias de atividade
@@ -155,7 +156,7 @@ export async function getCreatorRevenueSummary(creatorId: string): Promise<Creat
     followersCount = followersRes.totalItems || 0
 
     // Buscar posts do criador
-    const myAllPosts = await pb.collection('posts').getFullList({
+    myAllPosts = await pb.collection('posts').getFullList({
       filter: `author='${creatorId}'`,
       fields:
         'id,title,content,image,likes_count,comments_count,shares_count,reposts_count,poll_options,price_cents,is_paid,created',

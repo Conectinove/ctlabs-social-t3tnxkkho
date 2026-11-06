@@ -45,7 +45,7 @@ export default function ShareDialog({
     try {
       const list = await listConnectors()
       const found = list.find((c) => c.toolkit === 'instagram')
-      setIgConnected(Boolean(found?.connected))
+      setIgConnected(found?.status === 'connected')
     } catch {
       setIgConnected(false)
     }
@@ -66,20 +66,22 @@ export default function ShareDialog({
 
     try {
       // 1. Obter informações da conta conectada (Business ou Creator)
-      const userRes = await execute('instagram', 'INSTAGRAM_GET_USER_INFO', {
+      const userRes = await execute('INSTAGRAM_GET_USER_INFO', {
         ig_user_id: 'me',
         fields: 'id,username',
       })
 
       const igUserId =
         userRes.successful && userRes.data && typeof userRes.data === 'object'
-          ? (userRes.data as Record<string, unknown>).id ||
-            ((userRes.data as Record<string, unknown>).data as Record<string, unknown>)?.id
+          ? ((userRes.data as Record<string, unknown>).id as string | undefined) ||
+            (((userRes.data as Record<string, unknown>).data as Record<string, unknown>)?.id as
+              | string
+              | undefined)
           : null
 
       // Se temos o ID do usuário e uma mídia com URL pública acessível, tentamos criar o container
       if (igUserId && (mediaImage || mediaVideo)) {
-        const containerRes = await execute('instagram', 'INSTAGRAM_POST_IG_USER_MEDIA', {
+        const containerRes = await execute('INSTAGRAM_POST_IG_USER_MEDIA', {
           ig_user_id: String(igUserId),
           caption,
           image_url: mediaImage || undefined,
@@ -89,12 +91,12 @@ export default function ShareDialog({
 
         const creationId =
           containerRes.successful && containerRes.data && typeof containerRes.data === 'object'
-            ? (containerRes.data as Record<string, unknown>).id ||
-              (containerRes.data as Record<string, unknown>).creation_id
+            ? ((containerRes.data as Record<string, unknown>).id as string | undefined) ||
+              ((containerRes.data as Record<string, unknown>).creation_id as string | undefined)
             : null
 
         if (creationId) {
-          const pubRes = await execute('instagram', 'INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH', {
+          const pubRes = await execute('INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH', {
             ig_user_id: String(igUserId),
             creation_id: String(creationId),
           })
@@ -201,13 +203,9 @@ export default function ShareDialog({
                 </p>
               </div>
             </div>
-            <ConnectorButton
-              toolkit="instagram"
-              onStatusChange={(status: ConnectorStatus) => {
-                setIgConnected(Boolean(status.connected))
-              }}
-              className="text-xs"
-            />
+            <div onClick={checkInstagramConnection}>
+              <ConnectorButton toolkit="instagram" name="Instagram" className="text-xs" />
+            </div>
           </div>
 
           {igConnected && (
