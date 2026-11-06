@@ -31,6 +31,7 @@ import {
   Wallet,
   Share2,
   Instagram,
+  TrendingUp,
 } from 'lucide-react'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { listConnectors, ConnectorStatus } from '@/lib/skipConnectors'

@@ -341,7 +341,7 @@ export function SalesReportsPage() {
       <PageHeader
         title="Relatórios de Vendas"
         description="Acompanhe a receita simulada consolidada por fontes, com atribuição do Instagram, relatórios diários e mensais."
-        backTo="/settings"
+        back
       />
 
       {/* Aviso de valores simulados */}
