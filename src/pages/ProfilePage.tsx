@@ -1,7 +1,9 @@
 import { useEffect, useState, useMemo } from 'react'
 import {
   Ban,
+  Calendar,
   Check,
+  Clock,
   Crown,
   Edit3,
   ExternalLink,
@@ -121,7 +123,7 @@ export default function ProfilePage() {
     try {
       const [p, list, f, fg, isf, blockStatus, subStatus, subCount, commList] = await Promise.all([
         getUserById(id),
-        getPosts({ filter: `author='${id}'`, perPage: 100 }),
+        getPosts({ filter: `author='${id}'`, perPage: 100, currentUserId: user?.id }),
         getFollowersCount(id),
         getFollowingCount(id),
         isOther ? checkIsFollowing(id) : Promise.resolve(false),
@@ -175,9 +177,28 @@ export default function ProfilePage() {
     return () => window.removeEventListener('ctlabs:follow-change', handleGlobalFollow)
   }, [id])
 
-  // Posts ordenados: fixado primeiro, depois pela ordem de criação
+  // Posts agendados do próprio autor (ainda não publicados)
+  const scheduledPosts = useMemo(() => {
+    if (!own) return []
+    const nowTime = Date.now()
+    return posts
+      .filter((p) => {
+        if (!p.scheduled_at) return false
+        const time = new Date(p.scheduled_at).getTime()
+        return !isNaN(time) && time > nowTime
+      })
+      .sort((a, b) => new Date(a.scheduled_at!).getTime() - new Date(b.scheduled_at!).getTime())
+  }, [posts, own])
+
+  // Posts ordenados: fixado primeiro, depois pela ordem de criação (exclui agendados futuros no feed geral)
   const sortedPosts = useMemo(() => {
-    return [...posts].sort((a, b) => {
+    const nowTime = Date.now()
+    const feedEligible = posts.filter((p) => {
+      if (!p.scheduled_at) return true
+      const time = new Date(p.scheduled_at).getTime()
+      return isNaN(time) || time <= nowTime
+    })
+    return [...feedEligible].sort((a, b) => {
       if (a.pinned && !b.pinned) return -1
       if (!a.pinned && b.pinned) return 1
       return new Date(b.created).getTime() - new Date(a.created).getTime()
@@ -649,19 +670,40 @@ export default function ProfilePage() {
               </button>
 
               {own && (
-                <button
-                  type="button"
-                  onClick={() => setSearchParams({ tab: 'criador' })}
-                  className={cn(
-                    'flex items-center gap-2 py-3 px-6 border-b-2 transition -mb-[1px]',
-                    activeTab === 'criador'
-                      ? 'border-[#4d0cff] text-[#4d0cff]'
-                      : 'border-transparent text-zinc-500 hover:text-zinc-900',
-                  )}
-                >
-                  <Crown className="h-3.5 w-3.5 text-amber-500" />
-                  <span>Painel do Criador</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setSearchParams({ tab: 'agendados' })}
+                    className={cn(
+                      'flex items-center gap-2 py-3 px-6 border-b-2 transition -mb-[1px]',
+                      activeTab === 'agendados'
+                        ? 'border-[#4d0cff] text-[#4d0cff]'
+                        : 'border-transparent text-zinc-500 hover:text-zinc-900',
+                    )}
+                  >
+                    <Clock className="h-3.5 w-3.5 text-amber-600" />
+                    <span>Agendados</span>
+                    {scheduledPosts.length > 0 && (
+                      <span className="inline-flex items-center rounded-full bg-amber-100 text-amber-800 px-2 py-0.5 text-xs font-black">
+                        {scheduledPosts.length}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSearchParams({ tab: 'criador' })}
+                    className={cn(
+                      'flex items-center gap-2 py-3 px-6 border-b-2 transition -mb-[1px]',
+                      activeTab === 'criador'
+                        ? 'border-[#4d0cff] text-[#4d0cff]'
+                        : 'border-transparent text-zinc-500 hover:text-zinc-900',
+                    )}
+                  >
+                    <Crown className="h-3.5 w-3.5 text-amber-500" />
+                    <span>Painel do Criador</span>
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -671,6 +713,39 @@ export default function ProfilePage() {
             <div className="p-4 bg-white rounded-3xl border border-zinc-200 shadow-xs">
               <CreatorDashboard userId={profile.id} isOwnProfile={true} />
             </div>
+          ) : activeTab === 'agendados' && own ? (
+            scheduledPosts.length > 0 ? (
+              <div className="space-y-3">
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-xs text-amber-900">
+                  <p className="font-bold flex items-center gap-1.5 mb-1">
+                    <Clock className="h-4 w-4 text-amber-600" />
+                    Suas publicações programadas
+                  </p>
+                  <p className="text-amber-800">
+                    Estes posts são visíveis apenas para você e serão publicados automaticamente no
+                    feed quando o horário marcado for atingido. Você pode publicar agora ou cancelar
+                    pelo menu do post.
+                  </p>
+                </div>
+                {scheduledPosts.map((post) => (
+                  <div
+                    key={post.id}
+                    className="rounded-3xl border border-zinc-200 bg-white overflow-hidden shadow-xs"
+                  >
+                    <PostCard post={post} onMetricsChange={handlePostMetricsChange} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-20 text-center text-sm text-zinc-400 bg-white rounded-3xl border border-zinc-200 p-6">
+                <Calendar className="h-8 w-8 text-zinc-300 mx-auto mb-2" />
+                <p className="font-bold text-zinc-700">Nenhum post agendado no momento</p>
+                <p className="text-xs text-zinc-400 mt-1 max-w-sm mx-auto">
+                  Ao criar uma publicação, você pode ativar a opção "Agendar publicação" para
+                  programar o envio para qualquer data e hora futura.
+                </p>
+              </div>
+            )
           ) : activeTab === 'midia' ? (
             <ProfileMediaGrid
               posts={posts}

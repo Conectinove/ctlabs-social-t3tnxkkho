@@ -571,6 +571,7 @@ export type NotificationType =
   | 'community_post'
   | 'community_member_joined'
   | 'bundle_purchase'
+  | 'scheduled_published'
 
 export interface NotificationItem {
   id: string

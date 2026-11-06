@@ -1094,20 +1094,37 @@ export default function CreatePostDialog({
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-zinc-400">{content.length}/2000</span>
-            <Button
-              onClick={submit}
-              disabled={loading}
-              className="rounded-full bg-[#4d0cff] px-5 font-bold hover:bg-[#3d00dc]"
-            >
-              {loading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <>
-                  <Send className="mr-2 h-4 w-4" />
-                  Publicar
-                </>
-              )}
-            </Button>
+            {isScheduled ? (
+              <Button
+                onClick={submit}
+                disabled={loading}
+                className="rounded-full bg-amber-500 px-5 font-bold text-white hover:bg-amber-600 shadow-sm"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Calendar className="mr-2 h-4 w-4" />
+                    Agendar
+                  </>
+                )}
+              </Button>
+            ) : (
+              <Button
+                onClick={submit}
+                disabled={loading}
+                className="rounded-full bg-[#4d0cff] px-5 font-bold hover:bg-[#3d00dc]"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Send className="mr-2 h-4 w-4" />
+                    Publicar
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </div>
       </DialogContent>

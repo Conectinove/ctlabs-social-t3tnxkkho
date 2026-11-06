@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bell,
   CheckCheck,
+  Clock,
   Crown,
   HandCoins,
   Heart,
@@ -194,6 +195,8 @@ export default function NotificationsPage() {
         return item.expand?.community?.name
           ? `entrou na sua comunidade ${item.expand.community.name}`
           : 'entrou na sua comunidade'
+      case 'scheduled_published':
+        return 'seu post agendado foi publicado automaticamente e já está disponível no feed!'
       default:
         return 'interagiu com você'
     }
@@ -222,6 +225,8 @@ export default function NotificationsPage() {
       case 'community_post':
       case 'community_member_joined':
         return <Users2 className="h-4 w-4 text-[#4d0cff]" />
+      case 'scheduled_published':
+        return <Clock className="h-4 w-4 text-amber-600" />
       case 'follow':
       default:
         return <UserPlus className="h-4 w-4 text-emerald-500" />
