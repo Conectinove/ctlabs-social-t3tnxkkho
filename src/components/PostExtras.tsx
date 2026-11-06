@@ -108,6 +108,7 @@ export function PostMenu({
   onPostUpdated,
   onPostDeleted,
   onMutedTopic,
+  onHideAuthor,
 }: {
   post: Post
   onBlocked?: (userId: string) => void

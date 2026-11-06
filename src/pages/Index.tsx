@@ -167,8 +167,15 @@ const Index = () => {
         )
       }
     }
+    const handleGlobalAuthorUnhidden = () => {
+      load()
+    }
     window.addEventListener('ctlabs:author-hidden', handleGlobalAuthorHidden)
-    return () => window.removeEventListener('ctlabs:author-hidden', handleGlobalAuthorHidden)
+    window.addEventListener('ctlabs:author-unhidden', handleGlobalAuthorUnhidden)
+    return () => {
+      window.removeEventListener('ctlabs:author-hidden', handleGlobalAuthorHidden)
+      window.removeEventListener('ctlabs:author-unhidden', handleGlobalAuthorUnhidden)
+    }
   }, [])
 
   return (
