@@ -23,7 +23,6 @@ import {
   Loader2,
   LogIn,
   Bot,
-  Wand2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -46,7 +45,7 @@ import { LabsTemplateGalleryDialog } from '@/components/labs/LabsTemplateGallery
 import { LabsHelpDialog } from '@/components/labs/LabsHelpDialog'
 import { LabsCreativesMode } from '@/components/labs/LabsCreativesMode'
 import { LabsAssistantTab } from '@/components/labs/LabsAssistantTab'
-import { LabsSuperAgentTab } from '@/components/labs/LabsSuperAgentTab'
+import LabsSuperAgentTab from '@/components/labs/LabsSuperAgentTab'
 
 type LabsTab = 'estudio' | 'assistente' | 'superagente'
 
@@ -134,6 +133,33 @@ export default function LabsPage() {
       description: `${name} foi injetado na caixa de texto.`,
     })
   }
+
+  // -------------------------------------------------------------------
+  // Consumo do rascunho do Super Agente Criador.
+  // Ao chegar ao Estúdio com o sinal `labs_superagent_open_canvas` ativo,
+  // o prompt recebe o rascunho gravado em `labs_superagent_canvas_draft`
+  // e o sinal é limpo para não reabrir em visitas futuras.
+  // -------------------------------------------------------------------
+  useEffect(() => {
+    try {
+      const signal = sessionStorage.getItem('labs_superagent_open_canvas')
+      if (!signal) return
+      sessionStorage.removeItem('labs_superagent_open_canvas')
+      const draft = sessionStorage.getItem('labs_superagent_canvas_draft')
+      if (draft && draft.trim()) {
+        setMode('geral')
+        setTab('estudio')
+        setPrompt(draft.trim())
+        toast({
+          title: 'Rascunho do Super Agente carregado',
+          description: 'O conteúdo gerado foi preenchido no prompt do Estúdio.',
+        })
+      }
+      sessionStorage.removeItem('labs_superagent_canvas_draft')
+    } catch {
+      // sessionStorage indisponível (ex.: navegação privada): segue sem rascunho.
+    }
+  }, [tab])
 
   const handleAttach = (a: { id: string; name: string; content?: string }) => {
     const attachment: AttachedFile = { id: a.id, name: a.name, content: a.content }
@@ -452,7 +478,12 @@ export default function LabsPage() {
           </div>
         ) : tab === 'superagente' ? (
           <div className="mb-10">
-            <LabsSuperAgentTab />
+            <LabsSuperAgentTab
+              onUseInCanvas={() => {
+                setTab('estudio')
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
+            />
           </div>
         ) : (
           <>

@@ -36,6 +36,11 @@ import {
   Plug,
 } from 'lucide-react'
 
+interface LabsSuperAgentTabProps {
+  /** Ao clicar em "Usar no canvas": leva o usuário ao destino (Estúdio) com o rascunho gravado. */
+  onUseInCanvas?: () => void
+}
+
 interface ContentPackage {
   title: string
   caption: string
@@ -73,7 +78,7 @@ function HonestInvite({ retry }: { retry: () => void }) {
   )
 }
 
-export default function LabsSuperAgentTab() {
+export default function LabsSuperAgentTab({ onUseInCanvas }: LabsSuperAgentTabProps) {
   const { user } = useAuth()
   const { analysis, loading: loadingTimes } = useBestTimes(user?.id)
   const [briefing, setBriefing] = useState('')
@@ -210,6 +215,16 @@ export default function LabsSuperAgentTab() {
     try {
       sessionStorage.setItem('labs_superagent_canvas_draft', canvasText)
       sessionStorage.setItem('labs_superagent_open_canvas', '1')
+      // Leva o usuário ao destino agora: o Estúdio consome o sinal/rascunho
+      // (LabsPage preenche o prompt e limpa o sinal ao ficar ativo).
+      if (onUseInCanvas) {
+        onUseInCanvas()
+        toast({
+          title: 'Pronto para o canvas!',
+          description: 'Você está no Estúdio — o conteúdo do pacote já está no prompt.',
+        })
+        return
+      }
       toast({
         title: 'Pronto para o canvas!',
         description: 'Abra um canvas no Labs Studio — o conteúdo será preenchido automaticamente.',
