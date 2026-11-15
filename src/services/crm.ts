@@ -49,9 +49,9 @@ export const CRM_STATUS_LABELS: Record<
     badgeClass: 'bg-cyan-50 text-cyan-700 border-cyan-200',
   },
   proposta: {
-    label: 'Proposta Enviada',
-    color: '#f59e0b',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+    label: 'Proposta em Elaboração',
+    color: '#d97706',
+    badgeClass: 'bg-orange-50 text-orange-700 border-orange-200',
   },
   proposta_enviada: {
     label: 'Proposta Enviada',
@@ -94,7 +94,7 @@ export const CRM_TASK_TYPE_LABELS: Record<string, { label: string; icon: string 
   novo: { label: 'Novo Contato', icon: 'Sparkles' },
   contato_feito: { label: 'Contato Realizado', icon: 'Send' },
   qualificado: { label: 'Qualificação', icon: 'Target' },
-  proposta: { label: 'Acompanhar Proposta', icon: 'Clock' },
+  proposta: { label: 'Elaborar Proposta', icon: 'FileEdit' },
   proposta_enviada: { label: 'Acompanhar Proposta', icon: 'Clock' },
   negociacao: { label: 'Negociação Final', icon: 'Handshake' },
   ganho: { label: 'Boas-vindas', icon: 'Award' },

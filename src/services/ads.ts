@@ -1,5 +1,12 @@
 import pb from '@/lib/pocketbase/client'
-import { AdCampaign, AdCampaignPlatform, AdCampaignStatus, Post } from '@/types'
+import {
+  AdCampaign,
+  AdCampaignPlatform,
+  AdCampaignReport,
+  AdCampaignStatus,
+  AdReportSocialNetwork,
+  Post,
+} from '@/types'
 
 export interface CreateCampaignInput {
   name: string
@@ -61,6 +68,11 @@ export const CAMPAIGN_PLATFORM_LABELS: Record<
     label: 'Google Ads',
     color: '#4285F4',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
+  },
+  meta_ads: {
+    label: 'Meta Ads',
+    color: '#0866FF',
+    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200',
   },
   instagram: {
     label: 'Instagram Ads',
@@ -209,6 +221,185 @@ export async function fetchGoogleAdsCampaigns(
   }
 }
 
+export interface MetaAdsAccountStatus {
+  connected: boolean
+  accounts?: { id: string; name: string }[]
+  primaryAccountId?: string
+  primaryAccountName?: string
+  errorMessage?: string
+}
+
+export interface MetaAdsRemoteCampaign {
+  id: string
+  name: string
+  status: string
+  budgetCents: number
+  spentCents: number
+  impressions: number
+  clicks: number
+  conversions: number
+  ctr: number
+  costPerClickCents: number
+}
+
+/**
+ * Verifica se a conta do Facebook/Meta está conectada pelo usuário atual
+ * e lista as contas de anúncio acessíveis (Meta Marketing API via conector).
+ * Nunca inventa números: sem conexão ou sem contas, retorna estado honesto.
+ */
+export async function getMetaAdsAccountStatus(): Promise<MetaAdsAccountStatus> {
+  try {
+    const { listConnectors, execute } = await import('@/lib/skipConnectors')
+    const list = await listConnectors()
+    const found = list.find((c) => c.toolkit === 'facebook')
+
+    if (!found || found.status !== 'connected') {
+      return { connected: false }
+    }
+
+    const res = await execute('FACEBOOK_LIST_AD_ACCOUNTS', {
+      limit: 25,
+      fields: 'id,name,account_id,currency',
+    })
+
+    if (!res.successful) {
+      return {
+        connected: true,
+        errorMessage: res.error || 'Não foi possível listar as contas de anúncio da Meta.',
+      }
+    }
+
+    const data = res.data as any
+    const rawList: any[] = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []
+
+    const accounts = rawList
+      .map((a) => ({
+        id: String(
+          a.account_id || (typeof a.id === 'string' ? a.id.replace(/^act_/, '') : '') || '',
+        ),
+        name: String(a.name || 'Conta de anúncios'),
+      }))
+      .filter((a) => a.id)
+
+    return {
+      connected: true,
+      accounts,
+      primaryAccountId: accounts[0]?.id,
+      primaryAccountName: accounts[0]?.name,
+    }
+  } catch (err: any) {
+    console.warn('Erro ao consultar status Meta Ads:', err)
+    return {
+      connected: false,
+      errorMessage: err?.message || 'Falha ao comunicar com a Meta Ads',
+    }
+  }
+}
+
+/**
+ * Busca campanhas e métricas reais da Meta Ads (conta Facebook conectada):
+ * lista campanhas da conta e consulta insights de cada uma (últimos 30 dias).
+ * Nunca inventa números: sem conexão, sem contas ou com erro, retorna estado honesto.
+ */
+export async function fetchMetaAdsCampaigns(
+  adAccountId?: string,
+): Promise<{ campaigns: MetaAdsRemoteCampaign[]; error?: string }> {
+  try {
+    const { execute } = await import('@/lib/skipConnectors')
+
+    let accountId = adAccountId
+    if (!accountId) {
+      const status = await getMetaAdsAccountStatus()
+      if (!status.connected) {
+        return { campaigns: [], error: 'Conta do Facebook/Meta não conectada.' }
+      }
+      accountId = status.primaryAccountId
+      if (!accountId) {
+        return {
+          campaigns: [],
+          error: 'Nenhuma conta de anúncios da Meta foi encontrada na sua conta do Facebook.',
+        }
+      }
+    }
+
+    const actId = accountId.startsWith('act_') ? accountId : `act_${accountId}`
+
+    const res = await execute('FACEBOOK_LIST_AD_ACCOUNT_CAMPAIGNS', {
+      ad_account_id: actId,
+      limit: 25,
+      fields: 'id,name,status,effective_status,daily_budget,lifetime_budget',
+    })
+
+    if (!res.successful) {
+      return {
+        campaigns: [],
+        error: res.error || 'Erro ao consultar campanhas da Meta Ads.',
+      }
+    }
+
+    const data = res.data as any
+    const rows: any[] = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : []
+
+    const campaigns: MetaAdsRemoteCampaign[] = await Promise.all(
+      rows.slice(0, 12).map(async (row) => {
+        const id = String(row.id || '')
+        let spentCents = 0
+        let impressions = 0
+        let clicks = 0
+        let conversions = 0
+
+        if (id) {
+          try {
+            const insightsRes = await execute('FACEBOOK_GET_AD_INSIGHTS', {
+              advertising_object_id: id,
+              fields: 'impressions,clicks,spend,conversions',
+              date_preset: 'last_30d',
+            })
+
+            if (insightsRes.successful) {
+              const insRaw = insightsRes.data as any
+              const insList: any[] = Array.isArray(insRaw?.data)
+                ? insRaw.data
+                : Array.isArray(insRaw)
+                  ? insRaw
+                  : []
+              const ins = insList[0] || {}
+              spentCents = Math.round(parseFloat(String(ins.spend || '0')) * 100)
+              impressions = Math.round(Number(ins.impressions || 0))
+              clicks = Math.round(Number(ins.clicks || 0))
+              conversions = Math.round(Number(ins.conversions || 0))
+            }
+          } catch (insErr) {
+            console.warn(`Erro ao buscar insights da campanha Meta ${id}:`, insErr)
+          }
+        }
+
+        const ctr = impressions > 0 ? clicks / impressions : 0
+
+        return {
+          id,
+          name: String(row.name || 'Campanha Meta Ads'),
+          status: String(row.effective_status || row.status || 'UNKNOWN'),
+          budgetCents: Number(row.daily_budget || row.lifetime_budget || 0),
+          spentCents,
+          impressions,
+          clicks,
+          conversions,
+          ctr,
+          costPerClickCents: clicks > 0 ? Math.round(spentCents / clicks) : 0,
+        }
+      }),
+    )
+
+    return { campaigns }
+  } catch (err: any) {
+    return {
+      campaigns: [],
+      error: err?.message || 'Falha ao buscar campanhas da Meta Ads',
+    }
+  }
+}
+
 /**
  * Lista as campanhas salvas no Ctlabs Social (incluindo vínculos com posts nativos)
  */
@@ -346,4 +537,209 @@ export function exportCampaignsToCSV(
   link.click()
   document.body.removeChild(link)
   URL.revokeObjectURL(url)
+}
+
+/* ------------------------------------------------------------------ */
+/* Relatórios de campanha personalizados (coleção ad_campaign_reports) */
+/* ------------------------------------------------------------------ */
+
+export type AdCampaignReportMetricKey = 'spend' | 'impressions' | 'clicks' | 'ctr' | 'conversions'
+
+export const CAMPAIGN_REPORT_METRICS: { key: AdCampaignReportMetricKey; label: string }[] = [
+  { key: 'spend', label: 'Investimento (R$)' },
+  { key: 'impressions', label: 'Impressões' },
+  { key: 'clicks', label: 'Cliques' },
+  { key: 'ctr', label: 'CTR (%)' },
+  { key: 'conversions', label: 'Conversões' },
+]
+
+export interface SaveCampaignReportInput {
+  name: string
+  date_from?: string
+  date_to?: string
+  metrics: AdCampaignReportMetricKey[]
+  campaign_ids: string[]
+}
+
+export interface CampaignReportSocialColumn {
+  key: AdReportSocialNetwork
+  label: string
+  connected: boolean
+  /** Nome/arroba da conta conectada, quando disponível */
+  detail: string
+  followersCount: number | null
+}
+
+/** Campos json do PocketBase podem chegar como array ou como string JSON */
+export function normalizeReportStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((v) => String(v)).filter(Boolean)
+  if (typeof value === 'string' && value.trim()) {
+    try {
+      const parsed = JSON.parse(value)
+      return Array.isArray(parsed) ? parsed.map((v) => String(v)).filter(Boolean) : []
+    } catch {
+      return []
+    }
+  }
+  return []
+}
+
+/** Filtra campanhas locais pelos ids e período escolhidos no relatório */
+export function filterCampaignsForReport(
+  campaigns: AdCampaign[],
+  report: { campaign_ids?: unknown; date_from?: string | null; date_to?: string | null },
+): AdCampaign[] {
+  const ids = normalizeReportStringArray(report.campaign_ids)
+
+  return campaigns.filter((c) => {
+    if (ids.length > 0 && !ids.includes(c.id)) return false
+    if (!report.date_from && !report.date_to) return true
+
+    const ref = c.start_date || c.created
+    const t = new Date(ref).getTime()
+    if (Number.isNaN(t)) return true
+    if (report.date_from && t < new Date(report.date_from).getTime()) return false
+    if (report.date_to) {
+      const end = new Date(report.date_to)
+      end.setHours(23, 59, 59, 999)
+      if (t > end.getTime()) return false
+    }
+    return true
+  })
+}
+
+/**
+ * Lista os relatórios de campanha salvos pelo usuário atual
+ */
+export async function getCampaignReports(): Promise<AdCampaignReport[]> {
+  try {
+    const records = await pb.collection('ad_campaign_reports').getFullList({
+      sort: '-updated',
+      requestKey: null,
+    })
+    return records as unknown as AdCampaignReport[]
+  } catch (err) {
+    console.warn('Erro ao buscar relatórios de campanha:', err)
+    return []
+  }
+}
+
+/**
+ * Salva um relatório de campanha personalizado (período, métricas e campanhas)
+ */
+export async function createCampaignReport(
+  input: SaveCampaignReportInput,
+): Promise<AdCampaignReport> {
+  const currentUserId = pb.authStore.model?.id
+  if (!currentUserId) throw new Error('Usuário não autenticado')
+
+  const record = await pb.collection('ad_campaign_reports').create({
+    creator: currentUserId,
+    name: input.name.trim(),
+    date_from: input.date_from || undefined,
+    date_to: input.date_to || undefined,
+    metrics: input.metrics,
+    campaign_ids: input.campaign_ids,
+  })
+
+  return record as unknown as AdCampaignReport
+}
+
+/**
+ * Exclui um relatório de campanha salvo
+ */
+export async function deleteCampaignReport(reportId: string): Promise<boolean> {
+  try {
+    await pb.collection('ad_campaign_reports').delete(reportId)
+    return true
+  } catch (err) {
+    console.error('Erro ao excluir relatório de campanha:', err)
+    return false
+  }
+}
+
+function downloadCsvFile(lines: string[], filename: string): void {
+  const csvContent = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.setAttribute('href', url)
+  link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+/**
+ * Exporta um relatório de campanha personalizado para CSV com BOM UTF-8,
+ * incluindo colunas das redes sociais (Facebook, Instagram e LinkedIn).
+ * Sem conta conectada, a coluna registra "nao conectado" — sem números inventados.
+ */
+export function exportCampaignReportToCSV(
+  report: { name: string; date_from?: string; date_to?: string; metrics: unknown },
+  campaigns: AdCampaign[],
+  socialColumns: CampaignReportSocialColumn[],
+  filename = 'relatorio-campanha-ctlabs',
+): void {
+  const lines: string[] = []
+  lines.push(`"RELATORIO DE CAMPANHA: ${report.name.replace(/"/g, '""')}"`)
+  lines.push(`"Gerado em: ${new Date().toLocaleString('pt-BR')}"`)
+
+  const periodFrom = report.date_from
+    ? new Date(report.date_from).toLocaleDateString('pt-BR')
+    : 'início'
+  const periodTo = report.date_to ? new Date(report.date_to).toLocaleDateString('pt-BR') : 'hoje'
+  lines.push(`"Periodo: ${periodFrom} a ${periodTo}"`)
+  lines.push('')
+
+  const metricKeys = normalizeReportStringArray(report.metrics).filter((m) =>
+    CAMPAIGN_REPORT_METRICS.some((k) => k.key === m),
+  )
+
+  const header = [
+    '"CAMPANHA"',
+    '"PLATAFORMA"',
+    '"STATUS"',
+    ...metricKeys.map((m) => `"${CAMPAIGN_REPORT_METRICS.find((k) => k.key === m)?.label || m}"`),
+    ...socialColumns.map((s) => `"${s.label} (SEGUIDORES)"`),
+  ]
+  lines.push(header.join(','))
+
+  const metricValue = (c: AdCampaign, key: string): string => {
+    switch (key) {
+      case 'spend':
+        return c.spent_cents ? (c.spent_cents / 100).toFixed(2).replace('.', ',') : '0,00'
+      case 'impressions':
+        return String(c.impressions || 0)
+      case 'clicks':
+        return String(c.clicks || 0)
+      case 'ctr': {
+        const imps = c.impressions || 0
+        const clicks = c.clicks || 0
+        return imps > 0 ? ((clicks / imps) * 100).toFixed(2) : '0,00'
+      }
+      case 'conversions':
+        return String(c.conversions || 0)
+      default:
+        return ''
+    }
+  }
+
+  campaigns.forEach((c) => {
+    const plat = CAMPAIGN_PLATFORM_LABELS[c.platform]?.label || c.platform
+    const stat = CAMPAIGN_STATUS_LABELS[c.status]?.label || c.status
+    const cells = [
+      `"${c.name.replace(/"/g, '""')}"`,
+      `"${plat}"`,
+      `"${stat}"`,
+      ...metricKeys.map((k) => metricValue(c, k)),
+      ...socialColumns.map((s) =>
+        s.connected && s.followersCount != null ? String(s.followersCount) : 'nao conectado',
+      ),
+    ]
+    lines.push(cells.join(','))
+  })
+
+  downloadCsvFile(lines, filename)
 }

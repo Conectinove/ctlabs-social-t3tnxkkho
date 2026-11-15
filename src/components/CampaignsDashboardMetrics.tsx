@@ -2,12 +2,15 @@ import React from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { AdCampaign } from '@/types'
-import { GoogleAdsRemoteCampaign } from '@/services/ads'
+import { GoogleAdsRemoteCampaign, MetaAdsRemoteCampaign } from '@/services/ads'
 import { Megaphone, DollarSign, Eye, MousePointerClick, TrendingUp, BarChart3 } from 'lucide-react'
+
+type AnyRemoteCampaign = GoogleAdsRemoteCampaign | MetaAdsRemoteCampaign
 
 interface CampaignsDashboardMetricsProps {
   campaigns: AdCampaign[]
-  remoteGoogleAds: GoogleAdsRemoteCampaign[]
+  /** Campanhas reais da plataforma atualmente conectada (Google ou Meta) */
+  remoteGoogleAds: AnyRemoteCampaign[]
   isGoogleAdsConnected: boolean
 }
 
@@ -59,7 +62,7 @@ export function CampaignsDashboardMetrics({
       clicks: r.clicks,
       impressions: r.impressions,
       spent: r.spentCents / 100,
-      source: 'Google Ads Real',
+      source: 'Plataforma conectada (real)',
       color: '#4285F4',
     })),
   ]
@@ -82,7 +85,7 @@ export function CampaignsDashboardMetrics({
               R$ {(totalSpentCents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
             </p>
             <p className="text-[11px] text-zinc-400">
-              {isGoogleAdsConnected ? 'Campanhas + Google Ads Real' : 'Campanhas cadastradas'}
+              {isGoogleAdsConnected ? 'Campanhas + plataforma conectada' : 'Campanhas cadastradas'}
             </p>
           </CardContent>
         </Card>
@@ -146,7 +149,7 @@ export function CampaignsDashboardMetrics({
           <div className="flex items-center gap-2">
             <div className="flex items-center gap-1.5 text-xs text-zinc-500">
               <span className="w-2.5 h-2.5 rounded-full bg-[#4285F4]" />
-              <span>Google Ads</span>
+              <span>Plataforma conectada</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-zinc-500">
               <span className="w-2.5 h-2.5 rounded-full bg-[#4d0cff]" />

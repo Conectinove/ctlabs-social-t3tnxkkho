@@ -1,282 +1,323 @@
-import React, { useState, useEffect } from 'react'
-import { PageHeader } from '@/components/PageHeader'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
-import { useToast } from '@/hooks/use-toast'
-import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import { useCallback, useEffect, useState } from 'react'
 import {
-  getCampaigns,
-  deleteCampaign,
-  exportCampaignsToCSV,
-  getGoogleAdsAccountStatus,
-  fetchGoogleAdsCampaigns,
+  type CampaignReportSocialColumn,
+  getCreatorFacebookInfo,
+  getCreatorInstagramInfo,
+  getCreatorLinkedInInfo,
+  type CreatorFacebookInfo,
+  type CreatorInstagramInfo,
+  type CreatorLinkedInInfo,
+} from '@/services/creator'
+import {
   CAMPAIGN_PLATFORM_LABELS,
   CAMPAIGN_STATUS_LABELS,
-  GoogleAdsRemoteCampaign,
+  fetchGoogleAdsCampaigns,
+  fetchMetaAdsCampaigns,
+  getCampaigns,
+  deleteCampaign,
 } from '@/services/ads'
-import { AdCampaign } from '@/types'
+import type { GoogleAdsRemoteCampaign, MetaAdsRemoteCampaign } from '@/services/ads'
+import type { AdCampaign } from '@/types'
+import { CampaignReportsSection } from '@/components/ads/CampaignReportsSection'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { CampaignsDashboardMetrics } from '@/components/CampaignsDashboardMetrics'
 import { CreateEditCampaignDialog } from '@/components/CreateEditCampaignDialog'
+import { PageHeader } from '@/components/PageHeader'
+import { useToast } from '@/hooks/use-toast'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
-  Megaphone,
-  Plus,
-  Download,
-  Link2,
-  Trash2,
-  Edit2,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
+  Facebook,
+  Instagram,
+  Linkedin,
+  BarChart3,
   AlertCircle,
-  CheckCircle2,
-  ExternalLink,
+  Loader2,
+  Edit2,
+  Trash2,
+  Plus,
+  Link2,
   Eye,
   Heart,
   MessageCircle,
-  Sparkles,
-  TrendingUp,
-  RefreshCw,
-  Search,
+  Megaphone,
 } from 'lucide-react'
 
+type AdsPlatform = 'google' | 'meta'
+
+/** Página de Anúncios: campanhas cadastradas, alternância Google/Meta Ads e relatórios personalizados. */
 export function AdsCampaignsPage() {
   const { toast } = useToast()
 
+  const [loading, setLoading] = useState(true)
   const [campaigns, setCampaigns] = useState<AdCampaign[]>([])
+
+  const [platform, setPlatform] = useState<AdsPlatform>('google')
+  const [googleAdsConnected, setGoogleAdsConnected] = useState(false)
+  const [facebookConnected, setFacebookConnected] = useState(false)
+
   const [remoteGoogleAds, setRemoteGoogleAds] = useState<GoogleAdsRemoteCampaign[]>([])
-  const [isGoogleAdsConnected, setIsGoogleAdsConnected] = useState<boolean>(false)
-  const [googleAdsError, setGoogleAdsError] = useState<string | null>(null)
-  const [loading, setLoading] = useState<boolean>(true)
-  const [refreshingRemote, setRefreshingRemote] = useState<boolean>(false)
+  const [remoteMetaAds, setRemoteMetaAds] = useState<MetaAdsRemoteCampaign[]>([])
+  const [remoteError, setRemoteError] = useState<string | null>(null)
+  const [remoteLoading, setRemoteLoading] = useState(false)
 
-  // Dialogs
-  const [createEditDialogOpen, setCreateEditDialogOpen] = useState<boolean>(false)
+  const [createEditDialogOpen, setCreateEditDialogOpen] = useState(false)
   const [editingCampaign, setEditingCampaign] = useState<AdCampaign | null>(null)
+  const [deletingCampaign, setDeletingCampaign] = useState<AdCampaign | null>(null)
 
-  const loadData = async () => {
+  // Seguidores reais das redes sociais conectadas (colunas do relatório)
+  const [socialColumns, setSocialColumns] = useState<CampaignReportSocialColumn[]>([])
+  const [socialConnectedTick, setSocialConnectedTick] = useState(0)
+
+  const loadSocialColumns = useCallback(async () => {
+    const [fb, ig, li] = await Promise.all([
+      getCreatorFacebookInfo().catch<CreatorFacebookInfo>(() => ({ connected: false })),
+      getCreatorInstagramInfo().catch<CreatorInstagramInfo>(() => ({ connected: false })),
+      getCreatorLinkedInInfo().catch<CreatorLinkedInInfo>(() => ({ connected: false })),
+    ])
+    setSocialColumns([
+      {
+        key: 'facebook',
+        label: 'Facebook',
+        connected: Boolean(fb?.connected),
+        detail: fb?.connected && fb.pageName ? fb.pageName : undefined,
+        followersCount: fb?.followersCount ?? null,
+      },
+      {
+        key: 'instagram',
+        label: 'Instagram',
+        connected: Boolean(ig?.connected),
+        detail: ig?.connected && ig.username ? `@${ig.username}` : undefined,
+        followersCount: ig?.followersCount ?? null,
+      },
+      {
+        key: 'linkedin',
+        label: 'LinkedIn',
+        connected: Boolean(li?.connected),
+        detail: li?.connected && li.vanityName ? `@${li.vanityName}` : undefined,
+        followersCount: li?.followersCount ?? null,
+      },
+    ])
+  }, [])
+
+  useEffect(() => {
+    loadSocialColumns()
+    // Recarrega seguidores quando qualquer rede social é (des)conectada
+  }, [loadSocialColumns, socialConnectedTick])
+
+  const loadData = useCallback(async () => {
     setLoading(true)
-    try {
-      const [localList, adsStatus] = await Promise.all([
-        getCampaigns(),
-        getGoogleAdsAccountStatus(),
-      ])
-
-      setCampaigns(localList)
-      setIsGoogleAdsConnected(adsStatus.connected)
-      setGoogleAdsError(adsStatus.errorMessage || null)
-
-      if (adsStatus.connected) {
-        const remoteRes = await fetchGoogleAdsCampaigns(adsStatus.primaryCustomerId)
-        setRemoteGoogleAds(remoteRes.campaigns)
-        if (remoteRes.error) {
-          setGoogleAdsError(remoteRes.error)
-        }
-      } else {
-        setRemoteGoogleAds([])
-      }
-    } catch (err: any) {
-      toast({
-        title: 'Erro ao carregar dados de campanhas',
-        description: err?.message,
-        variant: 'destructive',
-      })
-    } finally {
-      setLoading(false)
-    }
-  }
+    const list = await getCampaigns()
+    setCampaigns(list)
+    setLoading(false)
+  }, [])
 
   useEffect(() => {
     loadData()
-  }, [])
+  }, [loadData])
 
-  const handleRefreshGoogleAds = async () => {
-    setRefreshingRemote(true)
+  /** Carrega as campanhas da plataforma remota escolhida, apenas quando conectada. */
+  const loadRemoteCampaigns = useCallback(async () => {
+    setRemoteError(null)
+    if (platform === 'google' && !googleAdsConnected) {
+      setRemoteGoogleAds([])
+      return
+    }
+    if (platform === 'meta' && !facebookConnected) {
+      setRemoteMetaAds([])
+      return
+    }
+
+    setRemoteLoading(true)
     try {
-      const adsStatus = await getGoogleAdsAccountStatus()
-      setIsGoogleAdsConnected(adsStatus.connected)
-      if (adsStatus.connected) {
-        const remoteRes = await fetchGoogleAdsCampaigns(adsStatus.primaryCustomerId)
-        setRemoteGoogleAds(remoteRes.campaigns)
-        toast({
-          title: 'Google Ads sincronizado!',
-          description: `${remoteRes.campaigns.length} campanhas reais atualizadas.`,
-        })
+      if (platform === 'google') {
+        const { campaigns, error } = await fetchGoogleAdsCampaigns()
+        setRemoteGoogleAds(campaigns)
+        if (error) setRemoteError(error)
       } else {
-        setRemoteGoogleAds([])
+        const { campaigns, error } = await fetchMetaAdsCampaigns()
+        setRemoteMetaAds(campaigns)
+        if (error) setRemoteError(error)
       }
+    } catch (err) {
+      setRemoteError(
+        err instanceof Error ? err.message : 'Não foi possível carregar as campanhas remotas.',
+      )
     } finally {
-      setRefreshingRemote(false)
+      setRemoteLoading(false)
     }
-  }
+  }, [platform, googleAdsConnected, facebookConnected])
 
-  const handleDeleteCampaign = async (campaignId: string, campaignName: string) => {
-    if (!window.confirm(`Tem certeza que deseja excluir a campanha "${campaignName}"?`)) return
-    try {
-      await deleteCampaign(campaignId)
-      toast({
-        title: 'Campanha excluída',
-        description: `"${campaignName}" foi removida com sucesso.`,
-      })
+  useEffect(() => {
+    loadRemoteCampaigns()
+  }, [loadRemoteCampaigns])
+
+  const handleDeleteCampaign = async () => {
+    if (!deletingCampaign) return
+    const ok = await deleteCampaign(deletingCampaign.id)
+    if (ok) {
+      toast({ title: 'Campanha excluída', description: `"${deletingCampaign.name}" removida.` })
       loadData()
-    } catch {
-      toast({
-        title: 'Erro ao excluir campanha',
-        variant: 'destructive',
-      })
+    } else {
+      toast({ title: 'Erro ao excluir campanha', variant: 'destructive' })
     }
+    setDeletingCampaign(null)
   }
 
-  const handleExportCSV = () => {
-    exportCampaignsToCSV(campaigns)
-    toast({
-      title: 'Exportação iniciada',
-      description: `${campaigns.length} campanhas exportadas para arquivo CSV.`,
-    })
-  }
+  const connected = platform === 'google' ? googleAdsConnected : facebookConnected
+  const remoteCampaigns = platform === 'google' ? remoteGoogleAds : remoteMetaAds
+  const platformName = platform === 'google' ? 'Google Ads' : 'Meta Ads'
+  const toolkit = platform === 'google' ? 'googleads' : 'facebook'
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-16">
+    <div className="space-y-4">
       <PageHeader
-        title="Campanhas de Anúncios & Tráfego"
-        subtitle="Monitore métricas reais do Google Ads conectado e cruze desempenho com posts da comunidade"
-        action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportCSV}
-              disabled={campaigns.length === 0}
-              className="text-xs font-semibold gap-1.5 h-9"
-              aria-label="Exportar campanhas em CSV"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span>Exportar CSV</span>
-            </Button>
+        title="Anúncios"
+        description="Campanhas pagas de Google Ads, Meta (Facebook/Instagram) e outras plataformas, com relatórios personalizados"
+      />
 
-            <Button
-              size="sm"
-              onClick={() => {
-                setEditingCampaign(null)
-                setCreateEditDialogOpen(true)
+      {/* Alternância de plataforma + botões de conexão */}
+      <Card className="border-zinc-200 shadow-2xs">
+        <CardContent className="p-4 space-y-3">
+          <div
+            role="tablist"
+            aria-label="Plataforma de anúncios"
+            className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-1"
+          >
+            {(
+              [
+                { key: 'google', label: 'Google Ads', icon: BarChart3 },
+                { key: 'meta', label: 'Meta Ads', icon: Facebook },
+              ] as const
+            ).map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={platform === key}
+                onClick={() => setPlatform(key)}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition ${
+                  platform === key
+                    ? 'bg-[#4d0cff] text-white shadow-2xs'
+                    : 'text-zinc-600 hover:text-zinc-900'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <ConnectorButton
+              key={toolkit}
+              toolkit={toolkit}
+              name={platformName}
+              onConnected={() => {
+                if (platform === 'google') setGoogleAdsConnected(true)
+                else setFacebookConnected(true)
               }}
-              className="bg-[#4d0cff] hover:bg-[#3d00e0] text-white text-xs font-bold gap-1.5 h-9"
-              aria-label="Cadastrar nova campanha"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Nova Campanha</span>
-            </Button>
+              onDisconnected={() => {
+                if (platform === 'google') {
+                  setGoogleAdsConnected(false)
+                  setRemoteGoogleAds([])
+                } else {
+                  setFacebookConnected(false)
+                  setRemoteMetaAds([])
+                }
+              }}
+            />
+            <span className="text-[11px] text-zinc-500">
+              {connected
+                ? `Conta conectada — exibindo campanhas reais do ${platformName}.`
+                : `Conecte sua conta do ${platformName} para puxar campanhas e métricas reais (nenhum número é simulado).`}
+            </span>
           </div>
-        }
-      />
 
-      {/* Banner de Conexão com Google Ads (Conector Oficial) */}
-      <div className="rounded-xl border border-blue-200 bg-gradient-to-r from-blue-50/70 via-indigo-50/50 to-violet-50/40 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="p-2.5 rounded-xl bg-[#4285F4] text-white shrink-0 mt-0.5">
-            <Megaphone className="h-5 w-5" />
+          {/* Redes sociais (colunas dos relatórios) */}
+          <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-3">
+            <span className="text-[11px] font-bold text-zinc-600">Redes sociais:</span>
+            {(
+              [
+                { key: 'facebook', label: 'Facebook', icon: Facebook },
+                { key: 'instagram', label: 'Instagram', icon: Instagram },
+                { key: 'linkedin', label: 'LinkedIn', icon: Linkedin },
+              ] as const
+            ).map(({ key, label, icon: Icon }) => (
+              <div key={key} className="inline-flex items-center gap-1.5">
+                <ConnectorButton
+                  toolkit={key}
+                  name={label}
+                  onConnected={() => setSocialConnectedTick((t) => t + 1)}
+                  onDisconnected={() => setSocialConnectedTick((t) => t + 1)}
+                />
+              </div>
+            ))}
           </div>
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-bold text-zinc-900">Integração Oficial com Google Ads</h3>
-              {isGoogleAdsConnected ? (
-                <Badge className="bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200">
-                  Conectado
-                </Badge>
-              ) : (
-                <Badge variant="outline" className="text-zinc-600 border-zinc-300 text-[10px]">
-                  Não conectado
-                </Badge>
-              )}
+
+          {remoteError && (
+            <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900 flex items-start gap-2">
+              <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <p>
+                <strong>Aviso {platformName}:</strong> {remoteError}
+              </p>
             </div>
-            <p className="text-xs text-zinc-600 leading-relaxed max-w-2xl">
-              {isGoogleAdsConnected
-                ? 'Sua conta Google Ads está conectada. As métricas de investimento, impressões, cliques e conversões abaixo são extraídas em tempo real da sua conta oficial.'
-                : 'Conecte sua conta do Google Ads para puxar campanhas, investimento e conversões reais sem números simulados ou falsos.'}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {isGoogleAdsConnected && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleRefreshGoogleAds}
-              disabled={refreshingRemote}
-              className="h-9 text-xs font-bold gap-1 text-zinc-700"
-              aria-label="Atualizar métricas do Google Ads"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${refreshingRemote ? 'animate-spin' : ''}`} />
-              <span>Sincronizar</span>
-            </Button>
           )}
+        </CardContent>
+      </Card>
 
-          <ConnectorButton
-            toolkit="googleads"
-            name="Google Ads"
-            onConnected={() => {
-              toast({
-                title: 'Google Ads conectado com sucesso!',
-                description: 'Buscando campanhas e métricas reais da conta.',
-              })
-              loadData()
-            }}
-            onDisconnected={() => {
-              setIsGoogleAdsConnected(false)
-              setRemoteGoogleAds([])
-            }}
-          />
-        </div>
-      </div>
-
-      {googleAdsError && isGoogleAdsConnected && (
-        <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs text-amber-900 flex items-start gap-2">
-          <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-          <p>
-            <strong>Aviso Google Ads:</strong> {googleAdsError} (Certifique-se de que a conta possui
-            campanhas ativas e permissões de leitura no Google Ads API).
-          </p>
-        </div>
-      )}
-
-      {/* Métricas e Dashboard Consolidado */}
-      <CampaignsDashboardMetrics
-        campaigns={campaigns}
-        remoteGoogleAds={remoteGoogleAds}
-        isGoogleAdsConnected={isGoogleAdsConnected}
-      />
-
-      {/* Campanhas Reais do Google Ads (quando conectado) */}
-      {isGoogleAdsConnected && (
-        <Card className="border-blue-200 shadow-2xs">
+      {/* Campanhas remotas da plataforma conectada */}
+      {connected && (
+        <Card className="border-zinc-200 shadow-2xs">
           <CardHeader className="pb-3 border-b border-zinc-100 flex flex-row items-center justify-between">
             <div className="space-y-0.5">
               <CardTitle className="text-sm font-black text-zinc-900 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#4285F4]" />
-                <span>Campanhas Reais do Google Ads Conectado</span>
-                <Badge className="bg-blue-100 text-blue-800 text-[10px] font-bold border-blue-200">
-                  {remoteGoogleAds.length} encontrada(s)
+                <span
+                  className={`w-2.5 h-2.5 rounded-full ${
+                    platform === 'google' ? 'bg-[#4285F4]' : 'bg-[#1877F2]'
+                  }`}
+                />
+                <span>Campanhas Reais do {platformName} Conectado</span>
+                <Badge variant="outline" className="text-[10px] border-zinc-200">
+                  {remoteCampaigns.length} encontrada(s)
                 </Badge>
               </CardTitle>
               <p className="text-xs text-zinc-500">
-                Puxadas diretamente via Google Ads API (métricas não inventadas)
+                Puxadas diretamente da API da plataforma (métricas não inventadas)
               </p>
             </div>
           </CardHeader>
 
           <CardContent className="p-4">
-            {remoteGoogleAds.length === 0 ? (
+            {remoteLoading ? (
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-10 w-full rounded-xl" />
+                ))}
+              </div>
+            ) : remoteCampaigns.length === 0 ? (
               <div className="py-6 text-center text-zinc-400 space-y-1">
                 <p className="text-xs font-medium">
-                  Nenhuma campanha retornada pela conta Google Ads.
+                  Nenhuma campanha retornada pela conta {platformName}.
                 </p>
                 <p className="text-[11px] text-zinc-400">
-                  Verifique se suas campanhas no Google Ads estão publicadas ou têm impressões
-                  recentes.
+                  Verifique se suas campanhas estão ativas ou tiveram impressões recentes.
                 </p>
               </div>
             ) : (
               <div className="divide-y divide-zinc-100">
-                {remoteGoogleAds.map((rc) => (
+                {remoteCampaigns.map((rc) => (
                   <div
                     key={rc.id}
                     className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -284,10 +325,7 @@ export function AdsCampaignsPage() {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-bold text-zinc-900">{rc.name}</span>
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] bg-blue-50 text-blue-700 border-blue-200"
-                        >
+                        <Badge variant="outline" className="text-[10px] border-zinc-200">
                           {rc.status}
                         </Badge>
                       </div>
@@ -328,7 +366,15 @@ export function AdsCampaignsPage() {
         </Card>
       )}
 
-      {/* Campanhas do Ctlabs (Vinculadas a Posts e Redes) */}
+      <CampaignsDashboardMetrics
+        campaigns={campaigns}
+        remoteGoogleAds={remoteCampaigns}
+        isGoogleAdsConnected={connected}
+      />
+
+      <CampaignReportsSection campaigns={campaigns} socialColumns={socialColumns} />
+
+      {/* Campanhas cadastradas no Ctlabs Social */}
       <Card className="border-zinc-200 shadow-2xs">
         <CardHeader className="pb-3 border-b border-zinc-100 flex flex-row items-center justify-between">
           <div className="space-y-0.5">
@@ -380,12 +426,16 @@ export function AdsCampaignsPage() {
           ) : (
             <div className="space-y-3">
               {campaigns.map((c) => {
-                const platMeta = CAMPAIGN_PLATFORM_LABELS[c.platform] || {
+                const platMeta = CAMPAIGN_PLATFORM_LABELS[
+                  c.platform as keyof typeof CAMPAIGN_PLATFORM_LABELS
+                ] || {
                   label: c.platform,
                   color: '#6b7280',
                   badgeClass: 'bg-zinc-100 text-zinc-700',
                 }
-                const statusMeta = CAMPAIGN_STATUS_LABELS[c.status] || {
+                const statusMeta = CAMPAIGN_STATUS_LABELS[
+                  c.status as keyof typeof CAMPAIGN_STATUS_LABELS
+                ] || {
                   label: c.status,
                   badgeClass: 'bg-zinc-100 text-zinc-700',
                 }
@@ -431,7 +481,7 @@ export function AdsCampaignsPage() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            onClick={() => handleDeleteCampaign(c.id, c.name)}
+                            onClick={() => setDeletingCampaign(c)}
                             className="h-8 w-8 p-0 text-zinc-400 hover:text-rose-600"
                             aria-label={`Excluir ${c.name}`}
                           >
@@ -543,6 +593,31 @@ export function AdsCampaignsPage() {
         onOpenChange={setCreateEditDialogOpen}
         onSuccess={() => loadData()}
       />
+
+      {/* Confirmação de exclusão */}
+      <AlertDialog
+        open={Boolean(deletingCampaign)}
+        onOpenChange={(open) => !open && setDeletingCampaign(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir campanha?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A campanha "{deletingCampaign?.name}" será removida permanentemente. Esta ação não
+              pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-rose-600 hover:bg-rose-700 text-white"
+              onClick={handleDeleteCampaign}
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   ConnectPopupBlockedError,
@@ -15,16 +15,37 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
+  onDisconnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  /** Called after this user's status becomes connected (refresh or click). */
+  onConnected?: () => void
+  /** Called after this user's status stops being connected. */
+  onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The consent page, when the browser blocked opening it: offered as a link.
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
+
+  // Report status TRANSITIONS through the optional callbacks: the page holding
+  // them reacts (loads the platform's campaigns, clears stale data…). The first
+  // resolved status is the mount state, already loaded by the page itself.
+  const prevStatusRef = useRef<ConnectorStatus | null>(null)
+  const applyStatus = (next: ConnectorStatus | null) => setStatus(next)
+
+  useEffect(() => {
+    const prev = prevStatusRef.current
+    prevStatusRef.current = status
+    if (prev === null) return
+    if (onConnected && status === 'connected' && prev !== 'connected') onConnected()
+    if (onDisconnected && prev === 'connected' && status !== 'connected') onDisconnected()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status])
 
   useEffect(() => {
     let cancelled = false
@@ -34,7 +55,7 @@ export function ConnectorButton({
     setError(null)
     listConnectors()
       .then((all) => {
-        if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
+        if (!cancelled) applyStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(errorText(e))
@@ -71,7 +92,7 @@ export function ConnectorButton({
     try {
       if (status === 'connected') {
         await disconnect(toolkit)
-        setStatus('not_connected')
+        applyStatus('not_connected')
       } else {
         await connect(toolkit)
       }
