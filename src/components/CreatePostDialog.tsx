@@ -52,6 +52,7 @@ import { Clock3, Lightbulb } from 'lucide-react'
 import { RichTextToolbar } from '@/components/RichTextToolbar'
 import { PencilLine } from 'lucide-react'
 import { fileUrl } from '@/lib/media'
+import { PostAiHelpDialog } from '@/components/posts/PostAiHelpDialog'
 
 const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'text', label: 'Texto', icon: Send },
@@ -143,6 +144,7 @@ export default function CreatePostDialog({
   const [loading, setLoading] = useState(false)
   const [createBundleOpen, setCreateBundleOpen] = useState(false)
   const [editingPost, setEditingPost] = useState<Post | null>(null)
+  const [aiHelpOpen, setAiHelpOpen] = useState(false)
   const contentRef = useRef<HTMLTextAreaElement>(null)
   // Arquivos de mídia existentes que devem ser removidos ao salvar a edição
   const [existingImage, setExistingImage] = useState<string>('')
@@ -740,7 +742,20 @@ export default function CreatePostDialog({
             maxLength={type === 'article' ? 10000 : 2000}
           />
         </div>
-        <RichTextToolbar value={content} onChange={setContent} textareaRef={contentRef} />
+        <div className="flex items-center justify-between gap-2">
+          <RichTextToolbar value={content} onChange={setContent} textareaRef={contentRef} />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAiHelpOpen(true)}
+            className="h-8 shrink-0 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
+            aria-label="Pedir ajuda à IA para escrever o post"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            Pedir ajuda à IA
+          </Button>
+        </div>
 
         {type === 'image' && preview && (
           <div className="relative overflow-hidden rounded-2xl border">
@@ -1528,6 +1543,15 @@ export default function CreatePostDialog({
       {createBundleOpen && (
         <CreateBundleDialog open={createBundleOpen} onOpenChange={setCreateBundleOpen} />
       )}
+      <PostAiHelpDialog
+        open={aiHelpOpen}
+        onOpenChange={setAiHelpOpen}
+        onUse={(text) => {
+          // Substitui o texto do post pelo gerado (mantém o que já havia no histórico de edição).
+          setContent(text)
+          setTimeout(() => contentRef.current?.focus(), 50)
+        }}
+      />
     </Dialog>
   )
 }

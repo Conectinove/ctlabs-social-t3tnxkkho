@@ -72,6 +72,20 @@ export const listAssistantConversations = async (limit = 20): Promise<AssistantC
   return raw.map(toConversation).filter((c): c is AssistantConversation => c !== null)
 }
 
+/** Apaga TODA a memória do agente para o usuário autenticado (rota real do hook). */
+export const clearAssistantMemory = async (): Promise<AssistantMemorySummary> => {
+  const res: unknown = await pb.send('/backend/v1/assistant/memory', { method: 'DELETE' })
+  if (!isRecord(res) || res.ok !== true) {
+    throw new Error('O backend não confirmou a limpeza da memória.')
+  }
+  return {
+    ok: true,
+    deletedConversations:
+      typeof res.deletedConversations === 'number' ? res.deletedConversations : null,
+    deletedMessages: typeof res.deletedMessages === 'number' ? res.deletedMessages : null,
+  }
+}
+
 /** Mensagens de uma conversa anterior — restaura o chat na tela. */
 export const listAssistantMessages = async (
   conversationId: string,
@@ -95,6 +109,13 @@ export interface ChatStreamOptions {
   onToken: (text: string) => void
   onConversationId?: (id: string) => void
   signal?: AbortSignal
+}
+
+export interface AssistantMemorySummary {
+  ok: boolean
+  /** Nulo quando o backend usa a API pública do plugin (não devolve contagem). */
+  deletedConversations: number | null
+  deletedMessages: number | null
 }
 
 /** Erro com status para a UI distinguir 503 (IA não conectada) de falha genérica. */

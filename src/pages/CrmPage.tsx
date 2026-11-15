@@ -32,6 +32,7 @@ import { BulkWhatsAppDialog } from '@/components/crm/BulkWhatsAppDialog'
 import { MessageCircle, CheckSquare, Square } from 'lucide-react'
 import { LeadFollowupConfigDialog } from '@/components/crm/LeadFollowupConfigDialog'
 import CrmIntegrationsSection from '@/components/crm/CrmIntegrationsSection'
+import { LabsAssistantTab, type AssistantInitialContext } from '@/components/labs/LabsAssistantTab'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { nextFollowupTouchNumber } from '@/services/crm'
 import {
@@ -69,7 +70,7 @@ export function CrmPage() {
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [selectedStatus, setSelectedStatus] = useState<CrmLeadStatus | null>(null)
   const [selectedSource, setSelectedSource] = useState<string>('all')
-  const [activeTab, setActiveTab] = useState<'lista' | 'funil' | 'tarefas'>('lista')
+  const [activeTab, setActiveTab] = useState<'lista' | 'funil' | 'tarefas' | 'assistente'>('lista')
   const [viewMode, setViewMode] = useState<'lista' | 'kanban'>('lista')
 
   // Modais
@@ -82,6 +83,24 @@ export function CrmPage() {
   const [bulkWhatsAppOpen, setBulkWhatsAppOpen] = useState<boolean>(false)
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set())
   const [selectionMode, setSelectionMode] = useState<boolean>(false)
+
+  // Aba Assistente: lead cujo contexto é enviado na 1ª mensagem do chat
+  const [assistantLead, setAssistantLead] = useState<CrmLead | null>(null)
+  const [assistantContext, setAssistantContext] = useState<AssistantInitialContext | null>(null)
+
+  const handleOpenAssistantForLead = (lead: CrmLead) => {
+    const statusLabel = CRM_STATUS_LABELS[lead.status]?.label || lead.status
+    const sourceLabel = CRM_SOURCE_LABELS[lead.source] || lead.source || 'desconhecida'
+    setAssistantLead(lead)
+    setAssistantContext({
+      chip: `${lead.name} · ${statusLabel}`,
+      message:
+        `Estou vendo o lead ${lead.name} no CRM, status "${statusLabel}", origem "${sourceLabel}". ` +
+        (lead.notes ? `Observações registradas: "${lead.notes}". ` : '') +
+        'Me ajude a pensar o próximo passo com este lead.',
+    })
+    setActiveTab('assistente')
+  }
 
   const toggleLeadSelection = (id: string) => {
     setSelectedLeadIds((prev) => {
@@ -302,6 +321,17 @@ export function CrmPage() {
             <span>Todos os Leads ({leads.length})</span>
           </button>
           <button
+            onClick={() => setActiveTab('assistente')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              activeTab === 'assistente'
+                ? 'bg-white text-zinc-900 shadow-2xs'
+                : 'text-zinc-600 hover:text-zinc-900'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-violet-600" />
+            <span>Assistente IA</span>
+          </button>
+          <button
             onClick={() => setActiveTab('tarefas')}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
               activeTab === 'tarefas'
@@ -444,7 +474,36 @@ export function CrmPage() {
       )}
 
       {/* Conteúdo da Aba Ativa */}
-      {activeTab === 'tarefas' ? (
+      {activeTab === 'assistente' ? (
+        <div className="space-y-3">
+          {assistantLead && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/60 px-3 py-2 text-xs dark:border-violet-900 dark:bg-violet-950/30">
+              <span className="flex min-w-0 items-center gap-1.5 font-bold text-violet-800 dark:text-violet-300">
+                <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="truncate">Contexto: {assistantLead.name}</span>
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setAssistantLead(null)
+                  setAssistantContext(null)
+                }}
+                className="h-7 shrink-0 px-2 text-[11px] font-bold"
+              >
+                <X className="h-3 w-3" aria-hidden />
+                Limpar contexto
+              </Button>
+            </div>
+          )}
+          <LabsAssistantTab
+            key={assistantContext ? assistantContext.chip : 'crm-chat'}
+            initialContext={assistantContext}
+            onContextConsumed={() => setAssistantContext(null)}
+            showMemoryPanel={false}
+          />
+        </div>
+      ) : activeTab === 'tarefas' ? (
         <CrmTasksUpcoming
           tasks={tasks}
           leads={leads}
@@ -641,6 +700,18 @@ export function CrmPage() {
                     >
                       <RefreshCcw className="h-3.5 w-3.5 text-[#4d0cff]" />
                       <span>Follow-up</span>
+                    </Button>
+
+                    {/* Botão IA: abre o Assistente com o contexto deste lead */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleOpenAssistantForLead(lead)}
+                      className="h-8 w-8 p-0 text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950"
+                      aria-label={`Falar com a IA sobre ${lead.name}`}
+                      title="Perguntar à IA sobre este lead"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
                     </Button>
 
                     {/* Botão Editar */}
