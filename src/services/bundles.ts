@@ -1,6 +1,13 @@
 import pb from '@/lib/pocketbase/client'
 import type { PostBundle, BundlePurchase } from '@/types'
 
+export interface CreateBundleData {
+  title: string
+  description?: string
+  posts: string[]
+  price_cents: number
+}
+
 /** Cria um pacote de 2+ posts pagos */
 export const createBundle = async (data: CreateBundleData): Promise<PostBundle> => {
   const currentUserId = pb.authStore.record?.id

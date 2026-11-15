@@ -20,6 +20,8 @@ import type { GoogleAdsRemoteCampaign, MetaAdsRemoteCampaign } from '@/services/
 import type { AdCampaign } from '@/types'
 import { CampaignReportsSection } from '@/components/ads/CampaignReportsSection'
 import { PlatformComparison } from '@/components/ads/PlatformComparison'
+import { PerformanceReport } from '@/components/ads/PerformanceReport'
+import { CampaignsRoiDashboard } from '@/components/ads/CampaignsRoiDashboard'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { CampaignsDashboardMetrics } from '@/components/CampaignsDashboardMetrics'
 import { CreateEditCampaignDialog } from '@/components/CreateEditCampaignDialog'
@@ -384,7 +386,12 @@ export function AdsCampaignsPage() {
         remoteMetaAds={remoteMetaAds}
         isGoogleConnected={googleAdsConnected}
         isMetaConnected={facebookConnected}
+        campaigns={campaigns}
       />
+
+      <PerformanceReport campaigns={campaigns} loading={loading} />
+
+      <CampaignsRoiDashboard campaigns={campaigns} loading={loading} />
 
       <CampaignsDashboardMetrics
         campaigns={campaigns}

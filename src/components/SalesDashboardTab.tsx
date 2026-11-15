@@ -155,6 +155,7 @@ export const SalesDashboardTab: React.FC<SalesDashboardTabProps> = ({
       event_attendees: '#f97316', // laranja
       group_payments: '#06b6d4', // ciano
       instagram: '#ec4899', // rosa instagram
+      boosts: '#4d0cff', // roxo da marca — impulsionamento de publicações
     }
 
     for (const src of ALL_SALES_SOURCES) {

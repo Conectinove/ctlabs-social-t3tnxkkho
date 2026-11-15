@@ -1,12 +1,10 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import type { GoogleAdsRemoteCampaign, MetaAdsRemoteCampaign } from '@/services/ads'
 import type { AdCampaign } from '@/types'
 import { fetchRevenueByPost } from '@/services/adsRevenue'
 import { formatBRL } from '@/lib/monetization'
-import { useEffect, useState } from 'react'
 import { BarChart3, Facebook, TrendingUp } from 'lucide-react'
 
 interface PlatformComparisonProps {
@@ -25,6 +23,10 @@ interface PlatformTotals {
   ctr: number // fração
   conversions: number
   count: number
+  /** Receita simulada somada dos posts vinculados às campanhas cadastradas da plataforma. */
+  revenueCents: number
+  /** ROAS = receita simulada ÷ investimento; null quando não há investimento (mostra "—"). */
+  roas: number | null
   /** Métricas derivadas — null quando a divisão de origem é zero ("—"). */
   cpmCents: number | null
   cpcCents: number | null
@@ -39,6 +41,8 @@ const EMPTY: PlatformTotals = {
   ctr: 0,
   conversions: 0,
   count: 0,
+  revenueCents: 0,
+  roas: null,
   cpmCents: null,
   cpcCents: null,
   cpaCents: null,
@@ -47,19 +51,22 @@ const EMPTY: PlatformTotals = {
 
 function sumTotals<
   T extends { spentCents: number; impressions: number; clicks: number; conversions: number },
->(campaigns: T[]): PlatformTotals {
-  if (campaigns.length === 0) return EMPTY
-  const spentCents = campaigns.reduce((acc, c) => acc + (c.spentCents || 0), 0)
-  const impressions = campaigns.reduce((acc, c) => acc + (c.impressions || 0), 0)
-  const clicks = campaigns.reduce((acc, c) => acc + (c.clicks || 0), 0)
-  const conversions = campaigns.reduce((acc, c) => acc + (c.conversions || 0), 0)
+>(remoteCampaigns: T[], revenueCents: number): PlatformTotals {
+  if (remoteCampaigns.length === 0) return { ...EMPTY, revenueCents }
+  const spentCents = remoteCampaigns.reduce((acc, c) => acc + (c.spentCents || 0), 0)
+  const impressions = remoteCampaigns.reduce((acc, c) => acc + (c.impressions || 0), 0)
+  const clicks = remoteCampaigns.reduce((acc, c) => acc + (c.clicks || 0), 0)
+  const conversions = remoteCampaigns.reduce((acc, c) => acc + (c.conversions || 0), 0)
   return {
     spentCents,
     impressions,
     clicks,
     conversions,
     ctr: impressions > 0 ? clicks / impressions : 0,
-    count: campaigns.length,
+    count: remoteCampaigns.length,
+    revenueCents,
+    // ROAS = receita simulada dos posts vinculados ÷ investimento; "—" sem investimento
+    roas: spentCents > 0 ? revenueCents / spentCents : null,
     // Métricas derivadas — null quando a divisão de origem é zero (a UI mostra "—")
     cpmCents: impressions > 0 ? (spentCents / impressions) * 1000 : null,
     cpcCents: clicks > 0 ? spentCents / clicks : null,
@@ -81,15 +88,14 @@ function DiffBadge({ value, invert = false }: { value: number | null; invert?: b
   const neutral = rounded === 0
   if (neutral) {
     return (
-      <Badge variant="outline" className="text-[10px] border-zinc-200 text-zinc-500">
+      <span className="text-[10px] font-bold border border-zinc-200 rounded-full px-2 py-0.5 text-zinc-500">
         = Google
-      </Badge>
+      </span>
     )
   }
   return (
-    <Badge
-      variant="outline"
-      className={`text-[10px] font-bold ${
+    <span
+      className={`text-[10px] font-bold border rounded-full px-2 py-0.5 ${
         good
           ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
           : 'border-rose-200 bg-rose-50 text-rose-700'
@@ -97,7 +103,7 @@ function DiffBadge({ value, invert = false }: { value: number | null; invert?: b
     >
       {rounded > 0 ? '+' : ''}
       {rounded.toFixed(1).replace('.', ',')}%
-    </Badge>
+    </span>
   )
 }
 
@@ -133,15 +139,56 @@ function MetricRow({
 /**
  * Comparativo lado a lado Google Ads vs Meta Ads com dados reais das contas
  * conectadas. Lado desconectado mostra convite honesto para conectar — nunca zeros.
+ * O ROAS cruza o investimento de cada plataforma com a receita SIMULADA dos posts
+ * vinculados às campanhas cadastradas dessa plataforma (post → post_purchases).
  */
 export function PlatformComparison({
   remoteGoogleAds,
   remoteMetaAds,
   isGoogleConnected,
   isMetaConnected,
+  campaigns,
 }: PlatformComparisonProps) {
-  const google = useMemo(() => sumTotals(remoteGoogleAds), [remoteGoogleAds])
-  const meta = useMemo(() => sumTotals(remoteMetaAds), [remoteMetaAds])
+  // Receita simulada por post vinculado — uma única busca para as duas plataformas
+  const [revenueByPost, setRevenueByPost] = useState<Map<string, number>>(new Map())
+  useEffect(() => {
+    let cancelled = false
+    fetchRevenueByPost(campaigns)
+      .then((map) => {
+        if (!cancelled) setRevenueByPost(map)
+      })
+      .catch(() => {
+        if (!cancelled) setRevenueByPost(new Map())
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [campaigns])
+
+  // Só campanhas cadastradas da plataforma com post vinculado entram no cruzamento
+  const googleRevenue = useMemo(() => {
+    let total = 0
+    for (const c of campaigns) {
+      if (c.platform !== 'google_ads' || !c.post) continue
+      total += revenueByPost.get(c.post as string) || 0
+    }
+    return total
+  }, [campaigns, revenueByPost])
+
+  const metaRevenue = useMemo(() => {
+    let total = 0
+    for (const c of campaigns) {
+      if (c.platform !== 'meta_ads' || !c.post) continue
+      total += revenueByPost.get(c.post as string) || 0
+    }
+    return total
+  }, [campaigns, revenueByPost])
+
+  const google = useMemo(
+    () => sumTotals(remoteGoogleAds, googleRevenue),
+    [remoteGoogleAds, googleRevenue],
+  )
+  const meta = useMemo(() => sumTotals(remoteMetaAds, metaRevenue), [remoteMetaAds, metaRevenue])
 
   const diffs = {
     spent: diffPct(google.spentCents, meta.spentCents),
@@ -153,6 +200,7 @@ export function PlatformComparison({
     cpc: diffPct(google.cpcCents || -1, meta.cpcCents || -1),
     cpa: diffPct(google.cpaCents || -1, meta.cpaCents || -1),
     convRate: diffPct(google.convRate || -1, meta.convRate || -1),
+    roas: diffPct(google.roas || -1, meta.roas || -1),
   }
   // Diff com base "ausente" (null de ambos os lados) vira null — nada para comparar
   const noneMissing = (g: number | null, m: number | null) =>
@@ -165,6 +213,8 @@ export function PlatformComparison({
   const mcpa = meta.cpaCents
   const gcr = google.convRate
   const mcr = meta.convRate
+  const groas = google.roas
+  const mroas = meta.roas
 
   return (
     <Card className="border-zinc-200 shadow-2xs">
@@ -175,7 +225,8 @@ export function PlatformComparison({
           <TrendingUp className="h-3.5 w-3.5 text-zinc-300" />
         </CardTitle>
         <p className="text-xs text-zinc-500 mt-0.5">
-          Métricas reais das contas conectadas, lado a lado (últimos 30 dias por campanha)
+          Métricas reais das contas conectadas, lado a lado (últimos 30 dias por campanha). O ROAS é
+          cruzado com receita simulada dos posts vinculados.
         </p>
       </CardHeader>
 
@@ -280,9 +331,16 @@ export function PlatformComparison({
               metaValue={mcr !== null ? `${(mcr * 100).toFixed(2).replace('.', ',')}%` : '—'}
               metaDiff={noneMissing(gcr, mcr) === null ? null : diffs.convRate}
             />
+            <MetricRow
+              label="ROAS (receita simulada ÷ investimento)"
+              googleValue={groas !== null ? `${groas.toFixed(2).replace('.', ',')}x` : '—'}
+              metaValue={mroas !== null ? `${mroas.toFixed(2).replace('.', ',')}x` : '—'}
+              metaDiff={noneMissing(groas, mroas) === null ? null : diffs.roas}
+            />
             <p className="pt-3 text-[11px] text-zinc-400 text-center">
               {google.count} campanha(s) no Google · {meta.count} campanha(s) na Meta — puxadas
-              diretamente das APIs, nada simulado.
+              diretamente das APIs, nada simulado. ROAS cruzado com receita simulada (posts
+              vinculados → post_purchases).
             </p>
           </div>
         )}

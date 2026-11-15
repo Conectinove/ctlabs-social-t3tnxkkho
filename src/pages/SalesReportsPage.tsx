@@ -334,6 +334,11 @@ export function SalesReportsPage() {
       },
       group_payments: { count: 0, total_cents: 0, label: 'Acesso a Grupos Pagos (simuladas)' },
       instagram: { count: 0, total_cents: 0, label: 'Vendas Atribuídas ao Instagram (simuladas)' },
+      boosts: {
+        count: 0,
+        total_cents: 0,
+        label: 'Impulsionamento de Publicações (simuladas)',
+      },
     }
 
     for (const r of dailyReportsList) {
