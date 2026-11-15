@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T12:13:28.273Z",
+  "generatedAt": "2026-11-15T12:28:17.819Z",
   "collections": [
     {
       "name": "users",
@@ -3682,13 +3682,6 @@
           "collectionRef": "crm_leads"
         },
         {
-          "name": "channel",
-          "type": "select",
-          "required": true,
-          "system": false,
-          "selectValues": ["gmail", "outlook"]
-        },
-        {
           "name": "recipient",
           "type": "text",
           "required": true,
@@ -3706,6 +3699,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "channel",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["gmail", "outlook", "whatsapp"]
         }
       ],
       "indexes": [
