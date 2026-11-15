@@ -302,7 +302,10 @@ export function CreateEditLeadDialog({
             </div>
             <div className="space-y-1">
               <Label className="text-[11px] font-bold text-zinc-600">Status da sequência</Label>
-              <Select value={followupStatus} onValueChange={(v: string) => setFollowupStatus(v)}>
+              <Select
+                value={followupStatus}
+                onValueChange={(v: string) => setFollowupStatus(v as CrmLeadFollowupStatus)}
+              >
                 <SelectTrigger className="h-9 text-sm">
                   <SelectValue />
                 </SelectTrigger>

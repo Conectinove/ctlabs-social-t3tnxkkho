@@ -154,6 +154,9 @@ export function ScheduledReportsTab() {
     return { upcoming, overdue, next7Days, weekdayBars, hourBars }
   }, [scheduledPosts])
 
+  // Hooks devem rodar incondicionalmente: calculado antes de qualquer early return.
+  const bestTimesAnalysis = useMemo(() => analyzeBestTimes(publishedHistory), [publishedHistory])
+
   const buildSyncEvents = (): CalendarSyncEventInput[] =>
     scheduledPosts
       .filter((p) => p.scheduled_at)
@@ -318,8 +321,6 @@ export function ScheduledReportsTab() {
       </Card>
     )
   }
-
-  const bestTimesAnalysis = useMemo(() => analyzeBestTimes(publishedHistory), [publishedHistory])
 
   return (
     <div className="space-y-4">
