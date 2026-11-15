@@ -59,6 +59,7 @@ import {
 } from '@/services/labs'
 import { listConnectors, execute } from '@/lib/skipConnectors'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import { LabsAIDriveDialog, LabsStoryBibleDialog } from '@/components/labs/LabsPlusMenuDialogs'
 
 // Modelos fixos dos cards de 2 colunas abaixo do hero com textos verbatim solicitados
 interface ModelCardData {
@@ -279,6 +280,10 @@ export default function LabsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedLocalFile, setSelectedLocalFile] = useState<File | null>(null)
 
+  // Diálogos do menu "+": AI Drive e Bíblia de história
+  const [aiDriveDialogOpen, setAiDriveDialogOpen] = useState(false)
+  const [storyBibleDialogOpen, setStoryBibleDialogOpen] = useState(false)
+
   // Integração Google Drive
   const [gdriveDialogOpen, setGdriveDialogOpen] = useState(false)
   const [gdriveConnected, setGdriveConnected] = useState(false)
@@ -480,18 +485,67 @@ export default function LabsPage() {
       openGoogleDrivePicker()
       return
     }
-    // Itens sem integração real avisam amigavelmente "Em breve"
+    if (item === 'ai_drive') {
+      if (!user) {
+        openAuth('login')
+        return
+      }
+      setAiDriveDialogOpen(true)
+      return
+    }
+    if (item === 'bible') {
+      setStoryBibleDialogOpen(true)
+      return
+    }
+    // Itens sem integração possível nesta plataforma avisam com honestidade
     const labels: Record<string, string> = {
-      ai_drive: 'AI Drive',
       sharepoint: 'SharePoint',
       capture: 'Capturar elemento web',
       skills: 'Habilidades',
-      bible: 'Bíblia de história',
     }
     toast({
-      title: `${labels[item] || item} (Em breve)`,
-      description: 'Esta integração estará disponível na próxima atualização do Ctlabs Labs.',
+      title: `${labels[item] || item} — ainda não disponível`,
+      description: 'Esta integração não está disponível nesta plataforma do Ctlabs Labs.',
     })
+  }
+
+  // AI Drive: documento escolhido vira anexo e seu conteúdo é injetado no prompt
+  const handleAIDriveAttach = (file: {
+    id: string
+    name: string
+    mimeType?: string
+    content?: string
+  }) => {
+    setSelectedGdriveFile({ id: file.id, name: file.name, mimeType: file.mimeType })
+    if (file.content?.trim()) {
+      setPromptText(
+        (prev) =>
+          (prev ? `${prev}\n\n` : '') +
+          `Contexto do AI Drive (${file.name}):\n${file.content!.trim()}`,
+      )
+      toast({
+        title: 'Documento do AI Drive injetado no prompt',
+        description: `"${file.name}" foi adicionado como contexto de escrita na caixa de prompt.`,
+      })
+    } else {
+      toast({
+        title: 'Documento do AI Drive anexado',
+        description: `"${file.name}" será vinculado ao canvas como referência.`,
+      })
+    }
+    window.scrollTo({ top: 120, behavior: 'smooth' })
+  }
+
+  // Bíblia de história: entrada escolhida é injetada no prompt como contexto narrativo
+  const handleStoryBibleUse = (title: string, content: string) => {
+    setPromptText(
+      (prev) => (prev ? `${prev}\n\n` : '') + `Bíblia de história — ${title}:\n${content}`,
+    )
+    toast({
+      title: 'Entrada da Bíblia injetada no prompt',
+      description: `"${title}" foi adicionado como contexto narrativo na caixa de prompt.`,
+    })
+    window.scrollTo({ top: 120, behavior: 'smooth' })
   }
 
   // Ação: Botão "Gerar"
@@ -681,6 +735,18 @@ export default function LabsPage() {
         accept="image/*,video/*,audio/*,.pdf,.doc,.docx"
       />
 
+      {/* Diálogos do menu "+": AI Drive (Google Drive conectado) e Bíblia de história */}
+      <LabsAIDriveDialog
+        open={aiDriveDialogOpen}
+        onOpenChange={setAiDriveDialogOpen}
+        onAttach={handleAIDriveAttach}
+      />
+      <LabsStoryBibleDialog
+        open={storyBibleDialogOpen}
+        onOpenChange={setStoryBibleDialogOpen}
+        onUseInPrompt={handleStoryBibleUse}
+      />
+
       {/* Modal Seletor de Arquivos do Google Drive */}
       <Dialog open={gdriveDialogOpen} onOpenChange={setGdriveDialogOpen}>
         <DialogContent className="sm:max-w-md">
@@ -798,9 +864,13 @@ export default function LabsPage() {
             Novo canvas
           </Button>
 
-          {/* Aviso vermelho verbatim quando não houver créditos / cota */}
-          <p className="mt-2 text-[11px] font-medium leading-snug text-red-600 dark:text-red-400">
-            Você atingiu o limite de uso gratuito hoje
+          {/* Indicação honesta de uso: contagem real de canvases do usuário */}
+          <p className="mt-2 text-[11px] font-medium leading-snug text-zinc-500 dark:text-zinc-400">
+            {user
+              ? recentCanvases.length > 0
+                ? `${recentCanvases.length} projeto(s) recentes — gere sem limite de cota.`
+                : 'Nenhuma geração ainda — seu primeiro canvas aparece aqui.'
+              : 'Entre para criar e salvar seus canvases.'}
           </p>
 
           {/* Itens de menu com ícones */}
@@ -828,8 +898,9 @@ export default function LabsPage() {
             <button
               onClick={() => {
                 toast({
-                  title: 'Skills Studio',
-                  description: 'Biblioteca de habilidades e automações criativas de IA.',
+                  title: 'Skills — ainda não disponível',
+                  description:
+                    'A biblioteca de habilidades e automações criativas não está disponível nesta plataforma.',
                 })
               }}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
@@ -840,8 +911,9 @@ export default function LabsPage() {
             <button
               onClick={() => {
                 toast({
-                  title: 'Estilos de IA',
-                  description: 'Selecione e salve presets visuais, iluminação e modelos.',
+                  title: 'Estilos de IA — ainda não disponível',
+                  description:
+                    'O salvamento de presets visuais e modelos não está disponível nesta plataforma.',
                 })
               }}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
@@ -852,8 +924,9 @@ export default function LabsPage() {
             <button
               onClick={() => {
                 toast({
-                  title: 'Central de Ajuda',
-                  description: 'Tutoriais rápidos sobre geração de vídeo, imagem e canvas.',
+                  title: 'Central de Ajuda — em breve',
+                  description:
+                    'Os tutoriais da central de ajuda ainda não estão disponíveis nesta plataforma.',
                 })
               }}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"

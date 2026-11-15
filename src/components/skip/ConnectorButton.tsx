@@ -21,8 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Called after the toolkit's status changes (refresh of status via focus). */
+  /** Chamado após conectar com sucesso (e no foco, se o status passou a conectado). */
   onConnected?: () => void
+  /** Chamado após desconectar com sucesso. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
