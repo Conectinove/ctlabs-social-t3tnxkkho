@@ -15,11 +15,20 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
+  onDisconnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  /** Called after the toolkit's status becomes `connected`. */
+  onConnected?: () => void
+  /** Called after the toolkit's status becomes `not_connected` (a disconnect). */
+  onDisconnected?: () => void
 }) {
+  // onConnected fires right after `connect` resolves (the consent window was
+  // approved); onDisconnected after an in-place disconnect. Status changes that
+  // happen out of band (focus refresh) do not fire them.
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,12 +77,15 @@ export function ConnectorButton({
     setBusy(true)
     setError(null)
     setBlockedUrl(null)
+    const wasConnected = status === 'connected'
     try {
-      if (status === 'connected') {
+      if (wasConnected) {
         await disconnect(toolkit)
         setStatus('not_connected')
+        onDisconnected?.()
       } else {
         await connect(toolkit)
+        onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

@@ -61,6 +61,10 @@ import {
 import { listConnectors, execute } from '@/lib/skipConnectors'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { LabsAIDriveDialog, LabsStoryBibleDialog } from '@/components/labs/LabsPlusMenuDialogs'
+import { LabsOneDriveDialog } from '@/components/labs/LabsOneDriveDialog'
+import { LabsFirecrawlDialog } from '@/components/labs/LabsFirecrawlDialog'
+import { LabsSkillsDialog, LabsStylesDialog } from '@/components/labs/LabsLibraryDialogs'
+import { LabsHelpDialog } from '@/components/labs/LabsHelpDialog'
 import { LabsCreativesMode } from '@/components/labs/LabsCreativesMode'
 
 // Modelos fixos dos cards de 2 colunas abaixo do hero com textos verbatim solicitados
@@ -285,6 +289,11 @@ export default function LabsPage() {
   // Diálogos do menu "+": AI Drive e Bíblia de história
   const [aiDriveDialogOpen, setAiDriveDialogOpen] = useState(false)
   const [storyBibleDialogOpen, setStoryBibleDialogOpen] = useState(false)
+  const [oneDriveDialogOpen, setOneDriveDialogOpen] = useState(false)
+  const [firecrawlDialogOpen, setFirecrawlDialogOpen] = useState(false)
+  const [skillsDialogOpen, setSkillsDialogOpen] = useState(false)
+  const [stylesDialogOpen, setStylesDialogOpen] = useState(false)
+  const [helpDialogOpen, setHelpDialogOpen] = useState(false)
 
   // Integração Google Drive
   const [gdriveDialogOpen, setGdriveDialogOpen] = useState(false)
@@ -500,16 +509,34 @@ export default function LabsPage() {
       setStoryBibleDialogOpen(true)
       return
     }
-    // Itens sem integração possível nesta plataforma avisam com honestidade
-    const labels: Record<string, string> = {
-      sharepoint: 'SharePoint',
-      capture: 'Capturar elemento web',
-      skills: 'Habilidades',
+    if (item === 'sharepoint') {
+      if (!user) {
+        openAuth('login')
+        return
+      }
+      setOneDriveDialogOpen(true)
+      return
     }
-    toast({
-      title: `${labels[item] || item} — ainda não disponível`,
-      description: 'Esta integração não está disponível nesta plataforma do Ctlabs Labs.',
-    })
+    if (item === 'capture') {
+      if (!user) {
+        openAuth('login')
+        return
+      }
+      setFirecrawlDialogOpen(true)
+      return
+    }
+    if (item === 'skills') {
+      setSkillsDialogOpen(true)
+      return
+    }
+    if (item === 'styles') {
+      setStylesDialogOpen(true)
+      return
+    }
+    if (item === 'help') {
+      setHelpDialogOpen(true)
+      return
+    }
   }
 
   // AI Drive: documento escolhido vira anexo e seu conteúdo é injetado no prompt
@@ -536,6 +563,59 @@ export default function LabsPage() {
         description: `"${file.name}" será vinculado ao canvas como referência.`,
       })
     }
+    window.scrollTo({ top: 120, behavior: 'smooth' })
+  }
+
+  // OneDrive/SharePoint: documento escolhido vira anexo e seu conteúdo é injetado no prompt
+  const handleOneDriveAttach = (file: { id: string; name: string; content?: string }) => {
+    setSelectedGdriveFile({ id: file.id, name: file.name })
+    if (file.content?.trim()) {
+      setPromptText(
+        (prev) =>
+          (prev ? `${prev}\n\n` : '') +
+          `Contexto de ${file.name} (OneDrive/SharePoint):\n${file.content!.trim()}`,
+      )
+      toast({
+        title: 'Documento do OneDrive injetado no prompt',
+        description: `"${file.name}" foi adicionado como contexto na caixa de prompt.`,
+      })
+    } else {
+      toast({
+        title: 'Documento do OneDrive anexado',
+        description: `"${file.name}" será vinculado ao canvas como referência.`,
+      })
+    }
+    window.scrollTo({ top: 120, behavior: 'smooth' })
+  }
+
+  // Captura web (Firecrawl): markdown da página é injetado no prompt
+  const handleFirecrawlAttach = (page: { id: string; name: string; content: string }) => {
+    setSelectedGdriveFile({ id: page.id, name: page.name })
+    setPromptText(
+      (prev) =>
+        (prev ? `${prev}\n\n` : '') +
+        `Contexto de ${page.name} (página web capturada):\n${page.content.trim()}`,
+    )
+    window.scrollTo({ top: 120, behavior: 'smooth' })
+  }
+
+  // Skills: comando escolhido é preenchido no prompt
+  const handleSkillUse = (name: string, command: string) => {
+    setPromptText((prev) => (prev ? `${prev}\n\n` : '') + command)
+    toast({
+      title: `Skill "${name}" injetado no prompt`,
+      description: 'Ajuste se precisar e clique em Gerar.',
+    })
+    window.scrollTo({ top: 120, behavior: 'smooth' })
+  }
+
+  // Estilos: preset visual escolhido é anotado no prompt
+  const handleStyleUse = (name: string, style: string) => {
+    setPromptText((prev) => (prev ? `${prev}\n\n` : '') + `Estilo visual — ${name}: ${style}`)
+    toast({
+      title: `Estilo "${name}" injetado no prompt`,
+      description: 'O preset visual foi adicionado à caixa de prompt.',
+    })
     window.scrollTo({ top: 120, behavior: 'smooth' })
   }
 
@@ -760,6 +840,27 @@ export default function LabsPage() {
         onOpenChange={setStoryBibleDialogOpen}
         onUseInPrompt={handleStoryBibleUse}
       />
+      <LabsOneDriveDialog
+        open={oneDriveDialogOpen}
+        onOpenChange={setOneDriveDialogOpen}
+        onAttach={handleOneDriveAttach}
+      />
+      <LabsFirecrawlDialog
+        open={firecrawlDialogOpen}
+        onOpenChange={setFirecrawlDialogOpen}
+        onAttach={handleFirecrawlAttach}
+      />
+      <LabsSkillsDialog
+        open={skillsDialogOpen}
+        onOpenChange={setSkillsDialogOpen}
+        onUseSkill={handleSkillUse}
+      />
+      <LabsStylesDialog
+        open={stylesDialogOpen}
+        onOpenChange={setStylesDialogOpen}
+        onUseStyle={handleStyleUse}
+      />
+      <LabsHelpDialog open={helpDialogOpen} onOpenChange={setHelpDialogOpen} />
 
       {/* Modal Seletor de Arquivos do Google Drive */}
       <Dialog open={gdriveDialogOpen} onOpenChange={setGdriveDialogOpen}>
@@ -910,39 +1011,21 @@ export default function LabsPage() {
               Projetos
             </button>
             <button
-              onClick={() => {
-                toast({
-                  title: 'Skills — ainda não disponível',
-                  description:
-                    'A biblioteca de habilidades e automações criativas não está disponível nesta plataforma.',
-                })
-              }}
+              onClick={() => handlePlusMenuItem('skills')}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
             >
               <Sparkles className="h-4 w-4" />
               Skills
             </button>
             <button
-              onClick={() => {
-                toast({
-                  title: 'Estilos de IA — ainda não disponível',
-                  description:
-                    'O salvamento de presets visuais e modelos não está disponível nesta plataforma.',
-                })
-              }}
+              onClick={() => handlePlusMenuItem('styles')}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
             >
               <Palette className="h-4 w-4" />
               Estilos
             </button>
             <button
-              onClick={() => {
-                toast({
-                  title: 'Central de Ajuda — em breve',
-                  description:
-                    'Os tutoriais da central de ajuda ainda não estão disponíveis nesta plataforma.',
-                })
-              }}
+              onClick={() => handlePlusMenuItem('help')}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs font-medium text-zinc-600 transition hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-white"
             >
               <HelpCircle className="h-4 w-4" />
