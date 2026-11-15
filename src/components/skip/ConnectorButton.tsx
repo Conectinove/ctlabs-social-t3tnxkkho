@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import {
   ConnectPopupBlockedError,
@@ -10,13 +10,7 @@ import {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/**
- * Connect / reconnect / disconnect one toolkit for the signed-in user.
- * `onConnected`/`onDisconnected` are OPTIONAL conveniences fired from the
- * button's OWN refresh (after connect/disconnect resolves) — callers must
- * NOT rely on them for state: the button re-reads the connector list from
- * the backend on mount and on window focus, which is the source of truth.
- */
+/** Connect / reconnect / disconnect one toolkit for the signed-in user. */
 export function ConnectorButton({
   toolkit,
   name,
@@ -27,7 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
+  /** Chamado após o status mudar (conexão, desconexão, reconexão ou refresh). */
   onConnected?: () => void
+  /** Chamado quando o toolkit fica sem conexão. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -74,6 +70,16 @@ export function ConnectorButton({
     }
   }, [toolkit])
 
+  // Avisa o pai quando o estado muda — sem callback, os pais recarregam ao
+  // receber o foco da janela (montagem/foco é o estado-fonte deles).
+  const notify = useCallback(
+    (connected: boolean) => {
+      if (connected) onConnected?.()
+      else onDisconnected?.()
+    },
+    [onConnected, onDisconnected],
+  )
+
   const onClick = async () => {
     setBusy(true)
     setError(null)
@@ -82,10 +88,10 @@ export function ConnectorButton({
       if (status === 'connected') {
         await disconnect(toolkit)
         setStatus('not_connected')
-        onDisconnected?.()
+        notify(false)
       } else {
         await connect(toolkit)
-        onConnected?.()
+        notify(true)
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

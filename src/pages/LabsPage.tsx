@@ -391,7 +391,8 @@ export default function LabsPage() {
       const created = await createLabsCanvas({
         title: 'Projeto sem título',
         prompt: '',
-        media_type: activeMediaTab,
+        // A aba "criativos" não é um tipo de mídia de canvas — cai em 'geral'
+        media_type: activeMediaTab === 'criativos' ? 'geral' : activeMediaTab,
         quality,
         status: 'rascunho',
       })
@@ -617,7 +618,8 @@ export default function LabsPage() {
         // Vídeo, Áudio e 3D: fila demonstrativa com aviso honesto
         const created = await createLabsCanvas({
           prompt: promptClean,
-          media_type: activeMediaTab,
+          // A aba "criativos" não é um tipo de mídia de canvas — cai em 'geral'
+          media_type: activeMediaTab === 'criativos' ? 'geral' : activeMediaTab,
           quality,
           status: 'fila_demo',
           asset_file: selectedLocalFile,

@@ -56,6 +56,8 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
   const [loadingCredits, setLoadingCredits] = useState(false)
   // Modo de pagamento: interno (Ctlabs Cash / crédito de pacote) ou método externo simulado
   const [paymentChannel, setPaymentChannel] = useState<'internal' | BoostPaymentMethod>('internal')
+  /** Valor que o serviço boostPost espera para o canal interno (saldo/creditos). */
+  const INTERNAL_CHANNEL_VALUE = 'ctlabs_cash' as const
   const [paymentDetails, setPaymentDetails] = useState<PaymentDetails | null>(null)
 
   useEffect(() => {
@@ -119,7 +121,10 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
     if (!postId || !chosen) return
     setSubmitting(true)
     try {
-      const result = await boostPost(postId, chosen.id, paymentChannel)
+      // Canal "interno" do RadioGroup é mapeado para o valor que o serviço espera
+      const method: BoostPaymentMethod =
+        paymentChannel === 'internal' ? INTERNAL_CHANNEL_VALUE : paymentChannel
+      const result = await boostPost(postId, chosen.id, method)
       const methodLabels: Record<string, string> = {
         pix: 'PIX',
         credit_card: 'cartão de crédito',
