@@ -116,7 +116,7 @@ export async function isPlatformConnected(platform: CrmPlatformId): Promise<bool
   try {
     const statuses = await listConnectors()
     const st = statuses.find((s) => s.toolkit === platform)
-    return Boolean(st?.connected)
+    return st?.status === 'connected'
   } catch {
     return false
   }
@@ -130,7 +130,7 @@ export async function isPlatformConnected(platform: CrmPlatformId): Promise<bool
 export async function exportLeadToPlatform(
   platform: CrmPlatformId,
   lead: CrmLead,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: boolean; error?: string }> {
   const sourceLabel = lead.source
     ? (CRM_SOURCE_LABELS as Record<string, string>)[lead.source] || lead.source
     : 'Outro'
@@ -184,7 +184,7 @@ export async function exportLeadToPlatform(
     if (!result.successful) {
       return { ok: false, error: result.error || 'Falha na exportação' }
     }
-    return { ok: true }
+    return { ok: true, error: undefined }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Falha na exportação' }
   }
@@ -208,7 +208,7 @@ export async function exportLeadsToPlatform(
       exported += 1
     } else {
       failed += 1
-      if (!firstError) firstError = res.error
+      if (!firstError) firstError = res.error || 'Falha na exportação'
     }
   }
 
