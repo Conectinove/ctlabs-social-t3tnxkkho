@@ -55,7 +55,7 @@ function computeTotals(posts: CreatorPostPerformanceItem[]): PeriodTotals {
     views += p.views || 0
     likes += p.likes || 0
     comments += p.comments || 0
-    shares += p.sharesCount || 0
+    shares += p.shares || 0
     revenueCents += p.revenueCents || 0
   }
 
@@ -90,21 +90,25 @@ export function buildPeriodComparison(
   const currentPosts = posts.filter((p) => inWindow(p, currentStart, currentEnd))
   const previousPosts = posts.filter((p) => inWindow(p, previousStart, currentStart))
 
+  const current: PeriodWindow = {
+    label: `Últimos ${windowDays} dias`,
+    start: currentStart,
+    end: currentEnd,
+    posts: currentPosts,
+    totals: computeTotals(currentPosts),
+  }
+  const previous: PeriodWindow = {
+    label: `${windowDays} dias anteriores`,
+    start: previousStart,
+    end: currentStart,
+    posts: previousPosts,
+    totals: computeTotals(previousPosts),
+  }
+
   return {
-    current: {
-      label: `Últimos ${windowDays} dias`,
-      start: currentStart,
-      end: currentEnd,
-      posts: currentPosts,
-      totals: computeTotals(currentPosts),
-    },
-    previous: {
-      label: `${windowDays} dias anteriores`,
-      start: previousStart,
-      end: currentStart,
-      posts: previousPosts,
-      totals: computeTotals(previousPosts),
-    },
+    current,
+    previous,
+    variations: buildMetricVariations(current.totals, previous.totals),
   }
 }
 

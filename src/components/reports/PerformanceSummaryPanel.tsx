@@ -7,6 +7,7 @@ import {
   Activity,
   ArrowDownRight,
   ArrowUpRight,
+  Download,
   Eye,
   Heart,
   MessageCircle,
