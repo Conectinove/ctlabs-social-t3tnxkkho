@@ -21,9 +21,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após uma conexão (ou reconexão) bem-sucedida. */
   onConnected?: () => void
-  /** Chamado após uma desconexão bem-sucedida. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -81,7 +79,9 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        setStatus('connected')
+        // The consent screen navigated away and back: call it here — the
+        // focus refresh restores the status, but the callback should not
+        // depend on the window regaining focus.
         onConnected?.()
       }
     } catch (e: unknown) {

@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { listConnectors, execute, ConnectorStatus } from '@/lib/skipConnectors'
 import { useToast } from '@/hooks/use-toast'
+import PublishViaConnectorDialog from '@/components/PublishViaConnectorDialog'
 import {
   Dialog,
   DialogContent,
@@ -42,6 +43,7 @@ export default function ShareDialog({
   const [fbConnected, setFbConnected] = useState(false)
   const [liConnected, setLiConnected] = useState(false)
   const [publishingIg, setPublishingIg] = useState(false)
+  const [publishViaOpen, setPublishViaOpen] = useState(false)
 
   const checkSocialConnections = async () => {
     try {
@@ -309,10 +311,32 @@ export default function ShareDialog({
           )}
           Copiar link direto da publicação
         </button>
+
+        {/* Publicação real pela conta conectada (LinkedIn, Telegram, Facebook) */}
+        <button
+          type="button"
+          onClick={() => setPublishViaOpen(true)}
+          className="flex items-center gap-2 rounded-xl border border-[#4d0cff]/30 bg-violet-50/60 px-3 py-2.5 text-left text-xs font-bold text-[#4d0cff] transition hover:bg-violet-100/70 dark:bg-violet-950/20"
+        >
+          <Send className="h-4 w-4" />
+          Publicar via conta conectada (LinkedIn · Telegram · Facebook)
+        </button>
+
         <p className="pb-1 text-[11px] leading-relaxed text-zinc-400">
           WhatsApp, X, Reddit, Threads, Pinterest e Telegram abrem telas de compartilhamento direto.
           Instagram e TikTok copiam o link e a legenda prontos para colar no app.
         </p>
+
+        <PublishViaConnectorDialog
+          post={{
+            id: post.id,
+            title: post.title,
+            content: post.content,
+            url: postUrl(post.id),
+          }}
+          open={publishViaOpen}
+          onOpenChange={setPublishViaOpen}
+        />
       </DialogContent>
     </Dialog>
   )

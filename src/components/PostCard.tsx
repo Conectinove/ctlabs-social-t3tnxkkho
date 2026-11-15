@@ -40,7 +40,7 @@ import {
   unlockPostWithBundleCredit,
   UserBundleCreditsInfo,
 } from '@/services/bundles'
-import { Layers } from 'lucide-react'
+import { Globe2, Layers } from 'lucide-react'
 import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
 import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
 import { checkIsPostSaved, savePost, unsavePost } from '@/services/preferences'
@@ -69,6 +69,7 @@ import {
 import CommentsDialog from '@/components/CommentsDialog'
 import PollCard from '@/components/PollCard'
 import ShareDialog from '@/components/ShareDialog'
+import PublishViaConnectorDialog from '@/components/PublishViaConnectorDialog'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { PostMenu } from '@/components/PostExtras'
 import AudioPlayer from '@/components/AudioPlayer'
@@ -1052,6 +1053,19 @@ export default function PostCard({
             <Send className="h-5 w-5 -rotate-45 stroke-[1.8] stroke-zinc-700 transition group-hover:scale-110 group-hover:stroke-[#4d0cff]" />
           </button>
 
+          {/* Publicar via conta conectada (LinkedIn / Telegram / Facebook) */}
+          {isOwnPost && (
+            <button
+              type="button"
+              onClick={() => setPublishViaOpen(true)}
+              className="group flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition hover:text-[#4d0cff]"
+              title="Publicar via conta conectada"
+              aria-label="Publicar via conta conectada"
+            >
+              <Globe2 className="h-5 w-5 stroke-[1.8] stroke-zinc-700 transition group-hover:scale-110 group-hover:stroke-[#4d0cff]" />
+            </button>
+          )}
+
           {/* Impulsionar — apenas o autor do post (pagamento SIMULADO com Ctlabs Cash) */}
           {isOwnPost && (
             <button
@@ -1093,6 +1107,18 @@ export default function PostCard({
         open={shareOpen}
         onOpenChange={setShareOpen}
         onShared={(count) => onMetricsChange?.(post.id, { shares_count: count })}
+      />
+
+      {/* Publicar via conta conectada (LinkedIn / Telegram / Facebook) */}
+      <PublishViaConnectorDialog
+        post={{
+          id: post.id,
+          title: post.title,
+          content: post.content,
+          url: undefined,
+        }}
+        open={publishViaOpen}
+        onOpenChange={setPublishViaOpen}
       />
 
       {/* Impulsionar publicação (pagamento SIMULADO com Ctlabs Cash) */}
