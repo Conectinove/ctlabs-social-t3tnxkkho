@@ -23,6 +23,7 @@ import {
   Loader2,
   LogIn,
   Bot,
+  Wand2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -45,8 +46,9 @@ import { LabsTemplateGalleryDialog } from '@/components/labs/LabsTemplateGallery
 import { LabsHelpDialog } from '@/components/labs/LabsHelpDialog'
 import { LabsCreativesMode } from '@/components/labs/LabsCreativesMode'
 import { LabsAssistantTab } from '@/components/labs/LabsAssistantTab'
+import { LabsSuperAgentTab } from '@/components/labs/LabsSuperAgentTab'
 
-type LabsTab = 'estudio' | 'assistente'
+type LabsTab = 'estudio' | 'assistente' | 'superagente'
 
 // ---------------------------------------------------------------------
 // Modos de mídia disponíveis no Labs
@@ -427,11 +429,30 @@ export default function LabsPage() {
             <Bot className="h-4 w-4" aria-hidden />
             Assistente
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'superagente'}
+            onClick={() => setTab('superagente')}
+            className={cn(
+              'flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition',
+              tab === 'superagente'
+                ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
+            )}
+          >
+            <Wand2 className="h-4 w-4" aria-hidden />
+            Super Agente
+          </button>
         </div>
 
         {tab === 'assistente' ? (
           <div className="mb-10">
             <LabsAssistantTab />
+          </div>
+        ) : tab === 'superagente' ? (
+          <div className="mb-10">
+            <LabsSuperAgentTab />
           </div>
         ) : (
           <>

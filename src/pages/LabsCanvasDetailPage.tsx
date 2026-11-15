@@ -14,6 +14,7 @@ import {
   Loader2,
   Bot,
 } from 'lucide-react'
+import { CanvasAiEditPanel } from '@/components/labs/CanvasAiEditPanel'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -283,6 +284,33 @@ export default function LabsCanvasDetailPage() {
               </Badge>
             </div>
           </div>
+
+          {/* Painel Editar com IA (transformações de texto reais) */}
+          <CanvasAiEditPanel
+            content={prompt || canvas.result_notes || ''}
+            title={title}
+            mediaType={canvas.media_type}
+            onApply={(result) => {
+              setPrompt(result)
+              void (async () => {
+                try {
+                  const updated = await updateCanvas(canvas.id, { prompt: result })
+                  if (updated) setCanvas(updated)
+                  toast({
+                    title: 'Conteúdo atualizado!',
+                    description: 'A transformação da IA foi aplicada ao canvas.',
+                  })
+                } catch {
+                  toast({
+                    title: 'Erro ao aplicar',
+                    description:
+                      'A transformação foi gerada, mas não foi possível salvar o canvas.',
+                    variant: 'destructive',
+                  })
+                }
+              })()
+            }}
+          />
 
           {/* Bloco de Resultado / Conteúdo Gerado */}
           {canvas.result_notes && (

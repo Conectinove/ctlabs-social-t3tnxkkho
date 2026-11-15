@@ -2,8 +2,13 @@
 
 /**
  * Endpoint de geração de IA para o Ctlabs Labs AI Media Studio.
- * Suporta modo owner via $connectors.executeAsOwner('openai', ...)
- * e fallback nativo/gracioso em caso de falha de cota ou indisponibilidade de conta.
+ * Geração REAL via conector OpenAI do owner ($connectors.executeAsOwner).
+ *
+ * REGRA DE HONESTIDADE (0.0.144): NÃO existe conteúdo simulado aqui.
+ * Sem OpenAI conectada (ou com erro do provider) a rota responde 503 com
+ * convite honesto para conectar — o frontend mostra o ConnectorButton.
+ * Vídeo/Áudio/3D não têm geração real nesta plataforma: resposta honesta
+ * de fila_demo (200), nunca um arquivo fingido.
  */
 routerAdd(
   'POST',
@@ -26,111 +31,98 @@ routerAdd(
         return e.json(400, { error: 'O prompt é obrigatório para a geração.' })
       }
 
+      const hasConnectors =
+        typeof $connectors !== 'undefined' && typeof $connectors.executeAsOwner === 'function'
+
+      const notConnected =
+        'A OpenAI não está conectada ou recusou o pedido. ' +
+        'Conecte sua conta OpenAI nos Conectores do portal para gerar conteúdo REAL ' +
+        '— o Ctlabs Labs não simula resultados.'
+
       let outputText = ''
       let outputImageUrl = ''
-      let isAiGenerated = false
-      let providerUsed = 'none'
+      let providerUsed = 'openai'
       let providerError = null
 
-      // 1. GERAÇÃO DE TEXTO (Aba Geral)
+      // 1. GERAÇÃO DE TEXTO (Aba Geral) — real via OpenAI ou 503 honesto
       if (mediaType === 'geral') {
+        if (!hasConnectors) {
+          return e.json(503, { error: notConnected })
+        }
         try {
-          if (
-            typeof $connectors !== 'undefined' &&
-            typeof $connectors.executeAsOwner === 'function'
-          ) {
-            const res = $connectors.executeAsOwner('openai', 'OPENAI_CREATE_CHAT_COMPLETION', {
-              model: 'gpt-4o-mini',
-              messages: [
-                {
-                  role: 'system',
-                  content:
-                    'Você é o assistente criativo do Ctlabs Labs (AI Media Studio). Crie conteúdo criativo, envolvente, estruturado e em português brasileiro conforme o prompt do usuário.',
-                },
-                {
-                  role: 'user',
-                  content: prompt,
-                },
-              ],
-              temperature: 0.7,
-              max_tokens: 1000,
-            })
+          const res = $connectors.executeAsOwner('openai', 'OPENAI_CREATE_CHAT_COMPLETION', {
+            model: 'gpt-4o-mini',
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'Você é o assistente criativo do Ctlabs Labs (AI Media Studio). Crie conteúdo criativo, envolvente, estruturado e em português brasileiro conforme o prompt do usuário.',
+              },
+              {
+                role: 'user',
+                content: prompt,
+              },
+            ],
+            temperature: 0.7,
+            max_tokens: 1000,
+          })
 
-            if (res && res.successful && res.data) {
-              const choices = res.data.choices || (res.data.data && res.data.data.choices) || []
-              if (choices.length > 0 && choices[0].message) {
-                outputText = choices[0].message.content || ''
-                isAiGenerated = true
-                providerUsed = 'openai'
-              }
-            } else if (res && res.error) {
-              providerError = typeof res.error === 'string' ? res.error : JSON.stringify(res.error)
+          if (res && res.successful && res.data) {
+            const choices = res.data.choices || (res.data.data && res.data.data.choices) || []
+            if (choices.length > 0 && choices[0].message) {
+              outputText = choices[0].message.content || ''
             }
+          } else if (res && res.error) {
+            providerError = typeof res.error === 'string' ? res.error : JSON.stringify(res.error)
           }
         } catch (err) {
           providerError = err.message || String(err)
         }
 
-        // Se o conector OpenAI não gerou texto por conta/cota, fallback elegante com texto de alta relevância
         if (!outputText) {
-          outputText =
-            '💡 [Ctlabs AI Studio]\n\n' +
-            'Prompt: "' +
-            prompt +
-            '"\n\n' +
-            'Conceito Criativo:\n' +
-            '• Estrutura: Peça de mídia social com alto apelo visual e narrativa focada na comunidade Ctlabs.\n' +
-            '• Gancho inicial: Uma chamada instigante conectando inovação e estética moderna.\n' +
-            '• Roteiro/Copy: "Explore os limites da criatividade no Ctlabs Labs — crie, remixe e compartilhe suas visões com o mundo."\n' +
-            '• Call-to-action: Deixe seu apoio, participe do grupo e assine conteúdos exclusivos no perfil!'
-          isAiGenerated = false
+          return e.json(503, {
+            error:
+              notConnected + (providerError ? ' Detalhe do provider: ' + providerError + '.' : ''),
+          })
         }
       }
 
-      // 2. GERAÇÃO DE IMAGEM (Aba Imagem)
+      // 2. GERAÇÃO DE IMAGEM (Aba Imagem) — real via DALL·E 3 ou 503 honesto
       else if (mediaType === 'imagem') {
+        if (!hasConnectors) {
+          return e.json(503, { error: notConnected })
+        }
         try {
-          if (
-            typeof $connectors !== 'undefined' &&
-            typeof $connectors.executeAsOwner === 'function'
-          ) {
-            const imgSize =
-              quality === 'ultra' ? '1024x1024' : quality === 'hd' ? '1024x1024' : '1024x1024'
-            const res = $connectors.executeAsOwner('openai', 'OPENAI_CREATE_IMAGE', {
-              model: 'dall-e-3',
-              prompt: prompt,
-              size: imgSize,
-              quality: quality === 'ultra' ? 'hd' : 'standard',
-              n: 1,
-            })
+          const res = $connectors.executeAsOwner('openai', 'OPENAI_CREATE_IMAGE', {
+            model: 'dall-e-3',
+            prompt: prompt,
+            size: '1024x1024',
+            quality: quality === 'ultra' || quality === 'hd' ? 'hd' : 'standard',
+            n: 1,
+          })
 
-            if (res && res.successful && res.data) {
-              const dataArr = res.data.data || []
-              if (dataArr.length > 0 && dataArr[0].url) {
-                outputImageUrl = dataArr[0].url
-                isAiGenerated = true
-                providerUsed = 'openai-dall-e-3'
-              }
-            } else if (res && res.error) {
-              providerError = typeof res.error === 'string' ? res.error : JSON.stringify(res.error)
+          if (res && res.successful && res.data) {
+            const dataArr = res.data.data || (res.data.data && res.data.data.data) || []
+            if (dataArr.length > 0 && dataArr[0].url) {
+              outputImageUrl = dataArr[0].url
+              providerUsed = 'openai-dall-e-3'
             }
+          } else if (res && res.error) {
+            providerError = typeof res.error === 'string' ? res.error : JSON.stringify(res.error)
           }
         } catch (err) {
           providerError = err.message || String(err)
         }
 
-        // Se OpenAI falhou ou não conectado, fallback com imagem temática no CDN seguro da plataforma
         if (!outputImageUrl) {
-          const queryEncoded = encodeURIComponent(
-            prompt.slice(0, 30).replace(/[^a-zA-Z0-9 ]/g, '') || 'creative art digital',
-          )
-          outputImageUrl =
-            'https://img.usecurling.com/p/800/600?q=' + (queryEncoded || 'digital+art')
-          isAiGenerated = false
+          return e.json(503, {
+            error:
+              notConnected + (providerError ? ' Detalhe do provider: ' + providerError + '.' : ''),
+          })
         }
       }
 
-      // 3. SE VÍDEO, ÁUDIO OU 3D: Retorna status fila_demo com aviso honesto
+      // 3. VÍDEO, ÁUDIO OU 3D: fila demonstrativa com aviso honesto (200)
       else {
         return e.json(200, {
           canvas_id: canvasId,
@@ -144,10 +136,8 @@ routerAdd(
         })
       }
 
-      // Atualiza ou cria o registro no labs_canvases se canvasId for informado
+      // Atualiza o registro no labs_canvases se canvasId for informado
       let savedCanvas = null
-      const canvasesColl = $app.findCollectionByNameOrId('labs_canvases')
-
       if (canvasId) {
         try {
           const record = $app.findRecordById('labs_canvases', canvasId)
@@ -159,14 +149,10 @@ routerAdd(
               record.set('thumbnail_url', outputImageUrl)
               record.set('preview_url', outputImageUrl)
             }
-            record.set('status', isAiGenerated ? 'concluido' : 'fila_demo')
+            record.set('status', 'concluido')
             record.set(
               'model_name',
-              isAiGenerated
-                ? mediaType === 'imagem'
-                  ? 'OpenAI DALL-E 3'
-                  : 'OpenAI GPT-4o-mini'
-                : 'Ctlabs Diffusion Studio',
+              mediaType === 'imagem' ? 'OpenAI DALL-E 3' : 'OpenAI GPT-4o-mini',
             )
             $app.save(record)
             savedCanvas = {
@@ -186,19 +172,13 @@ routerAdd(
       return e.json(200, {
         canvas_id: canvasId,
         media_type: mediaType,
-        is_ai_generated: isAiGenerated,
+        is_ai_generated: true,
         provider: providerUsed,
         provider_error: providerError,
         text: outputText || null,
         image_url: outputImageUrl || null,
         canvas: savedCanvas,
-        notice: isAiGenerated
-          ? 'Conteúdo gerado com sucesso via OpenAI conectado!'
-          : providerError
-            ? 'Não foi possível gerar via OpenAI (' +
-              providerError +
-              '). Um resultado aproximado foi gerado no canvas com fallback.'
-            : 'Gerado no modo demonstrativo Ctlabs Labs.',
+        notice: 'Conteúdo gerado com sucesso via OpenAI conectado!',
       })
     } catch (globalErr) {
       return e.json(500, {
