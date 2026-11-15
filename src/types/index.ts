@@ -817,6 +817,8 @@ export type CrmLeadSource =
   | 'site'
   | 'outro'
 
+export type CrmLeadFollowupStatus = 'inativa' | 'ativa' | 'pausada' | 'concluida'
+
 export interface CrmLead {
   id: string
   creator: string
@@ -827,6 +829,16 @@ export interface CrmLead {
   status: CrmLeadStatus
   notes?: string
   last_contact_date?: string
+  /** dias entre cada toque da sequência de follow-up (migração 0059) */
+  followup_interval_days?: number
+  /** quantidade total de toques da sequência */
+  followup_max_touches?: number
+  /** estado da sequência: inativa | ativa | pausada | concluida */
+  followup_status?: CrmLeadFollowupStatus
+  /** toques realmente enviados (contagem real, nunca estimada) */
+  followup_touches_sent?: number
+  /** data do último toque enviado de verdade */
+  followup_last_sent?: string
   created: string
   updated: string
   expand?: {

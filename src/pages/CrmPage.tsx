@@ -28,7 +28,9 @@ import { CrmTasksUpcoming } from '@/components/CrmTasksUpcoming'
 import { CrmKanban } from '@/components/CrmKanban'
 import { CreateEditLeadDialog } from '@/components/CreateEditLeadDialog'
 import { SendLeadEmailDialog } from '@/components/SendLeadEmailDialog'
+import { LeadFollowupConfigDialog } from '@/components/crm/LeadFollowupConfigDialog'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import { nextFollowupTouchNumber } from '@/services/crm'
 import {
   Users,
   UserPlus,
@@ -49,6 +51,7 @@ import {
   MoreVertical,
   List,
   Columns,
+  RefreshCcw,
 } from 'lucide-react'
 
 export function CrmPage() {
@@ -70,6 +73,8 @@ export function CrmPage() {
   const [editingLead, setEditingLead] = useState<CrmLead | null>(null)
   const [emailDialogOpen, setEmailDialogOpen] = useState<boolean>(false)
   const [emailTargetLead, setEmailTargetLead] = useState<CrmLead | null>(null)
+  const [followupDialogOpen, setFollowupDialogOpen] = useState<boolean>(false)
+  const [followupLead, setFollowupLead] = useState<CrmLead | null>(null)
 
   const loadData = async () => {
     setLoading(true)
@@ -146,6 +151,18 @@ export function CrmPage() {
   }
 
   const handleOpenEmailDialog = (lead: CrmLead) => {
+    setEmailTargetLead(lead)
+    setEmailDialogOpen(true)
+  }
+
+  const handleOpenFollowupDialog = (lead: CrmLead) => {
+    setFollowupLead(lead)
+    setFollowupDialogOpen(true)
+  }
+
+  // "Enviar follow-up": reusa o MESMO SendLeadEmailDialog (que grava no
+  // email_send_log) — o toque é contado de verdade ao enviar.
+  const handleOpenFollowupEmail = (lead: CrmLead) => {
     setEmailTargetLead(lead)
     setEmailDialogOpen(true)
   }
@@ -499,6 +516,35 @@ export function CrmPage() {
                       <span>E-mail</span>
                     </Button>
 
+                    {/* Botão Configurar sequência de follow-up */}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleOpenFollowupDialog(lead)}
+                      className="h-8 w-8 p-0 text-zinc-500 hover:text-[#4d0cff]"
+                      aria-label={`Configurar sequência de follow-up de ${lead.name}`}
+                      title="Configurar sequência de follow-up"
+                    >
+                      <Calendar className="h-3.5 w-3.5" />
+                    </Button>
+
+                    {/* Botão Follow-up */}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleOpenFollowupEmail(lead)}
+                      className="h-8 text-xs font-bold gap-1 text-zinc-800 hover:text-[#4d0cff] hover:border-[#4d0cff]"
+                      aria-label={`Enviar follow-up para ${lead.name}`}
+                      title={
+                        nextFollowupTouchNumber(lead) === null
+                          ? 'Sequência concluída/pausada — configure para reativar'
+                          : `Próximo toque: nº ${nextFollowupTouchNumber(lead)}`
+                      }
+                    >
+                      <RefreshCcw className="h-3.5 w-3.5 text-[#4d0cff]" />
+                      <span>Follow-up</span>
+                    </Button>
+
                     {/* Botão Editar */}
                     <Button
                       variant="ghost"
@@ -536,12 +582,20 @@ export function CrmPage() {
         onSuccess={() => loadData()}
       />
 
-      {/* Modal Enviar E-mail via Gmail Conectado */}
+      {/* Modal Enviar E-mail via Gmail Conectado (usado também pelo follow-up) */}
       <SendLeadEmailDialog
         lead={emailTargetLead}
         open={emailDialogOpen}
         onOpenChange={setEmailDialogOpen}
         onEmailSent={() => loadData()}
+      />
+
+      {/* Modal Configurar Sequência de Follow-up */}
+      <LeadFollowupConfigDialog
+        lead={followupLead}
+        open={followupDialogOpen}
+        onOpenChange={setFollowupDialogOpen}
+        onSuccess={() => loadData()}
       />
     </div>
   )

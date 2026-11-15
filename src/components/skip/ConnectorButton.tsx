@@ -21,7 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
+  /** Chamado após o connect do toolkit terminar com sucesso. */
   onConnected?: () => void
+  /** Chamado após o disconnect do toolkit terminar com sucesso. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -79,6 +81,9 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
+        // Em app não emoldurado o connect navega; se retornar (ou em modo
+        // pop-up tratado pelo próprio connect), a conexão foi bem-sucedida.
+        setStatus('connected')
         onConnected?.()
       }
     } catch (e: unknown) {

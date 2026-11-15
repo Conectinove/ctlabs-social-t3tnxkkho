@@ -1,5 +1,12 @@
 import pb from '@/lib/pocketbase/client'
-import { CrmLead, CrmLeadStatus, CrmLeadSource, CrmTask, CrmTaskStatus } from '@/types'
+import {
+  CrmLead,
+  CrmLeadStatus,
+  CrmLeadSource,
+  CrmLeadFollowupStatus,
+  CrmTask,
+  CrmTaskStatus,
+} from '@/types'
 
 export interface CreateLeadInput {
   name: string
@@ -8,6 +15,9 @@ export interface CreateLeadInput {
   source?: CrmLeadSource
   status?: CrmLeadStatus
   notes?: string
+  followup_interval_days?: number
+  followup_max_touches?: number
+  followup_status?: CrmLeadFollowupStatus
 }
 
 export interface UpdateLeadInput {
@@ -18,6 +28,19 @@ export interface UpdateLeadInput {
   status?: CrmLeadStatus
   notes?: string
   last_contact_date?: string
+  followup_interval_days?: number
+  followup_max_touches?: number
+  followup_status?: CrmLeadFollowupStatus
+  followup_touches_sent?: number
+  followup_last_sent?: string
+}
+
+/** Rótulos da sequência de follow-up (seletor no diálogo do lead) */
+export const CRM_FOLLOWUP_STATUS_LABELS: Record<CrmLeadFollowupStatus, string> = {
+  inativa: 'Inativa',
+  ativa: 'Ativa',
+  pausada: 'Pausada',
+  concluida: 'Concluída',
 }
 
 export interface CreateTaskInput {
@@ -278,6 +301,48 @@ export async function markLeadContacted(leadId: string): Promise<void> {
   } catch (err) {
     console.warn('Erro ao atualizar last_contact_date do lead:', err)
   }
+}
+
+/**
+ * Registra um toque REAL de follow-up: incrementa followup_touches_sent e
+ * atualiza followup_last_sent. Quando os toques enviados chegam ao máximo
+ * configurado, a sequência é marcada como concluída. Toques nunca inventados —
+ * só é chamado depois de um envio de e-mail de verdade (email_send_log).
+ */
+export async function recordFollowupTouch(lead: CrmLead): Promise<CrmLead> {
+  const touchesSent = (lead.followup_touches_sent || 0) + 1
+  const maxTouches = lead.followup_max_touches || 3
+  const finished = touchesSent >= maxTouches
+
+  try {
+    const record = await pb.collection('crm_leads').update(lead.id, {
+      followup_touches_sent: touchesSent,
+      followup_last_sent: new Date().toISOString(),
+      ...(finished ? { followup_status: 'concluida' as CrmLeadFollowupStatus } : {}),
+    })
+    return record as unknown as CrmLead
+  } catch (err) {
+    console.warn('Erro ao registrar toque de follow-up:', err)
+    return lead
+  }
+}
+
+/** Próximo toque pendente da sequência (ou null quando a sequência terminou) */
+export function nextFollowupTouchNumber(lead: CrmLead): number | null {
+  if (lead.followup_status === 'concluida' || lead.followup_status === 'pausada') return null
+  const sent = lead.followup_touches_sent || 0
+  const max = lead.followup_max_touches || 0
+  if (max > 0 && sent >= max) return null
+  return sent + 1
+}
+
+/** Próxima data sugerida de toque, com base no intervalo e no último envio real */
+export function nextFollowupDate(lead: CrmLead): string | null {
+  if (nextFollowupTouchNumber(lead) === null) return null
+  const interval = lead.followup_interval_days || 3
+  const base = lead.followup_last_sent ? new Date(lead.followup_last_sent) : new Date()
+  base.setDate(base.getDate() + interval)
+  return base.toISOString()
 }
 
 /**

@@ -5,17 +5,26 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
+import { useToast } from '@/hooks/use-toast'
 import { Post } from '@/types'
+import {
+  syncScheduledPostsToCalendar,
+  downloadIcsFile,
+  CalendarSyncEventInput,
+  CalendarSyncResponse,
+} from '@/services/calendarSync'
 import {
   AlertTriangle,
   Calendar,
   CalendarClock,
   CalendarDays,
+  CalendarCheck2,
   Clock,
   Download,
   CalendarX2,
   LayoutList,
   FileDown,
+  Loader2,
 } from 'lucide-react'
 import { ScheduleCalendarView } from './ScheduleCalendarView'
 import { ScheduledPrintView } from './ScheduledPrintView'
@@ -54,10 +63,12 @@ interface HourBar {
 
 export function ScheduledReportsTab() {
   const { user } = useAuth()
+  const { toast } = useToast()
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [view, setView] = useState<'lista' | 'calendario'>('lista')
   const [scheduledPosts, setScheduledPosts] = useState<Post[]>([])
+  const [syncing, setSyncing] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -132,6 +143,92 @@ export function ScheduledReportsTab() {
 
     return { upcoming, overdue, next7Days, weekdayBars, hourBars }
   }, [scheduledPosts])
+
+  const buildSyncEvents = (): CalendarSyncEventInput[] =>
+    scheduledPosts
+      .filter((p) => p.scheduled_at)
+      .map((p) => ({
+        post_id: p.id,
+        title: p.title || p.content?.slice(0, 80) || 'Publicação agendada — Ctlabs Social',
+        description: p.content || '',
+        start_datetime: p.scheduled_at!,
+      }))
+
+  // Sincroniza com o Google Calendar da CONTA DE DONO (owner mode). Sem a
+  // conexão do dono, o hook responde not_connected e mantemos o fallback .ics.
+  const handleGoogleCalendarSync = async () => {
+    const events = buildSyncEvents()
+    if (events.length === 0) {
+      toast({
+        title: 'Nada para sincronizar',
+        description: 'Você não tem posts agendados com data e hora.',
+      })
+      return
+    }
+
+    setSyncing(true)
+    try {
+      const res: CalendarSyncResponse = await syncScheduledPostsToCalendar(events)
+
+      if (res.not_connected) {
+        toast({
+          title: 'Google Calendar do dono não conectado',
+          description:
+            'Conecte a conta de dono do Google Calendar no painel de Conectores para criar os eventos automaticamente. Enquanto isso, use o botão .ics abaixo.',
+          variant: 'destructive',
+        })
+        return
+      }
+
+      if (!res.ok && !res.created) {
+        toast({
+          title: 'Falha na sincronização',
+          description: res.error || 'Não foi possível criar os eventos no Calendar.',
+          variant: 'destructive',
+        })
+        return
+      }
+
+      toast({
+        title: 'Sincronização concluída',
+        description: `${res.created ?? 0} evento(s) criado(s) no Google Calendar${
+          res.failed ? `, ${res.failed} falharam` : ''
+        }.`,
+      })
+    } catch (err: any) {
+      toast({
+        title: 'Erro inesperado na sincronização',
+        description: err?.message || 'Tente novamente em instantes.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  // Fallback honesto: arquivo .ics gerado no navegador, importável em
+  // qualquer calendário (Google, Outlook, Apple) — funciona sempre.
+  const handleDownloadIcs = () => {
+    const events = buildSyncEvents()
+    if (events.length === 0) {
+      toast({
+        title: 'Nada para exportar',
+        description: 'Você não tem posts agendados com data e hora.',
+      })
+      return
+    }
+    downloadIcsFile(
+      events.map((e) => ({
+        title: e.title,
+        description: e.description,
+        start_datetime: e.start_datetime,
+      })),
+    )
+    toast({
+      title: 'Arquivo .ics gerado',
+      description: `${events.length} evento(s) no arquivo — importe em qualquer calendário.`,
+    })
+  }
 
   const handleExportCSV = () => {
     const lines: string[] = []
@@ -337,6 +434,29 @@ export function ScheduledReportsTab() {
       )}
 
       <div className="flex justify-end gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleGoogleCalendarSync}
+          disabled={syncing}
+          className="gap-2 text-xs h-8"
+        >
+          {syncing ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <CalendarCheck2 className="w-3.5 h-3.5" />
+          )}
+          Sincronizar com Google Calendar
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleDownloadIcs}
+          className="gap-2 text-xs h-8"
+        >
+          <CalendarClock className="w-3.5 h-3.5" />
+          Baixar .ics (qualquer calendário)
+        </Button>
         <Button
           variant="outline"
           size="sm"

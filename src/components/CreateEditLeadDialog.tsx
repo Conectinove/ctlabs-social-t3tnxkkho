@@ -27,6 +27,7 @@ import {
   CRM_SOURCE_LABELS,
 } from '@/services/crm'
 import { CrmLead, CrmLeadStatus, CrmLeadSource } from '@/types'
+import { FOLLOWUP_STATUS_OPTIONS } from '@/services/crm'
 import { UserPlus, UserCheck, Loader2, Sparkles } from 'lucide-react'
 
 interface CreateEditLeadDialogProps {
@@ -51,6 +52,10 @@ export function CreateEditLeadDialog({
   const [source, setSource] = useState<CrmLeadSource>('instagram')
   const [status, setStatus] = useState<CrmLeadStatus>('novo')
   const [notes, setNotes] = useState<string>('')
+  const [followupEnabled, setFollowupEnabled] = useState<boolean>(false)
+  const [followupIntervalDays, setFollowupIntervalDays] = useState<number>(3)
+  const [followupMaxTouches, setFollowupMaxTouches] = useState<number>(3)
+  const [followupStatus, setFollowupStatus] = useState<string>('active')
   const [saving, setSaving] = useState<boolean>(false)
 
   useEffect(() => {
@@ -62,6 +67,10 @@ export function CreateEditLeadDialog({
         setSource(lead.source || 'instagram')
         setStatus(lead.status || 'novo')
         setNotes(lead.notes || '')
+        setFollowupEnabled(lead.followup_enabled || false)
+        setFollowupIntervalDays(lead.followup_interval_days ?? 3)
+        setFollowupMaxTouches(lead.followup_max_touches ?? 3)
+        setFollowupStatus(lead.followup_status || 'active')
       } else {
         setName('')
         setEmail('')
@@ -69,6 +78,10 @@ export function CreateEditLeadDialog({
         setSource('instagram')
         setStatus('novo')
         setNotes('')
+        setFollowupEnabled(false)
+        setFollowupIntervalDays(3)
+        setFollowupMaxTouches(3)
+        setFollowupStatus('active')
       }
     }
   }, [open, lead])
@@ -98,6 +111,10 @@ export function CreateEditLeadDialog({
             source,
             status,
             notes: notes.trim() || undefined,
+            followup_enabled: followupEnabled,
+            followup_interval_days: followupIntervalDays,
+            followup_max_touches: followupMaxTouches,
+            followup_status: followupEnabled ? followupStatus : 'paused',
           },
           previousStatus,
         )
@@ -119,6 +136,10 @@ export function CreateEditLeadDialog({
           source,
           status,
           notes: notes.trim() || undefined,
+          followup_enabled: followupEnabled,
+          followup_interval_days: followupIntervalDays,
+          followup_max_touches: followupMaxTouches,
+          followup_status: followupEnabled ? followupStatus : 'paused',
         }
         const created = await createLead(payload)
 
@@ -254,6 +275,68 @@ export function CreateEditLeadDialog({
               rows={3}
               className="text-sm"
             />
+          </div>
+
+          {/* Sequência de Follow-up */}
+          <div className="rounded-lg border border-zinc-200 bg-zinc-50/60 p-3 space-y-3">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={followupEnabled}
+                onChange={(e) => setFollowupEnabled(e.target.checked)}
+                className="h-4 w-4 accent-[#4d0cff]"
+              />
+              <span className="text-xs font-bold text-zinc-800">
+                Sequência de follow-up por e-mail
+              </span>
+            </label>
+            {followupEnabled && (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold text-zinc-600">Dias entre toques</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={60}
+                    value={followupIntervalDays}
+                    onChange={(e) =>
+                      setFollowupIntervalDays(Math.max(1, Number(e.target.value) || 1))
+                    }
+                    className="h-9 text-sm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold text-zinc-600">Número de toques</Label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={10}
+                    value={followupMaxTouches}
+                    onChange={(e) =>
+                      setFollowupMaxTouches(Math.max(1, Number(e.target.value) || 1))
+                    }
+                    className="h-9 text-sm"
+                  />
+                </div>
+              </div>
+            )}
+            {followupEnabled && (
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold text-zinc-600">Status da sequência</Label>
+                <Select value={followupStatus} onValueChange={(v: string) => setFollowupStatus(v)}>
+                  <SelectTrigger className="h-9 text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FOLLOWUP_STATUS_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
 
           <div className="rounded-lg bg-violet-50/70 border border-violet-200/80 p-3 text-xs text-violet-900 flex items-start gap-2">
