@@ -131,26 +131,48 @@ routerAdd(
         // TypeError: método indisponível nesta versão → fallback via $app.
       }
 
-      // Fallback: apaga os registros internos do plugin direto via $app,
-      // SEMPRE filtrando por user_id do usuário autenticado (mesmo padrão
-      // das coleções internas usadas por getOrCreateConversation/listConversations).
-      const collections = ['ai_conversations', 'ai_agent_conversations']
+      // Fallback: apaga os registros internos do plugin direto via $app.
+      // Nomes reais das tabelas internas do runtime de agentes do Skip Cloud
+      // (prefixo "_agent_"; confirmados no schema/log — o projeto NÃO tem
+      // coleções "ai_conversations"/"ai_messages"): _agent_conversations,
+      // _agent_messages. Cada conversa é escopada a (agente, usuário).
+      const convNames = ['_agent_conversations']
+      const msgNames = ['_agent_messages']
+      const userFields = ['user_id', 'user']
       let deletedConversations = 0
       let deletedMessages = 0
-      for (const name of collections) {
+      let foundAnyCollection = false
+
+      for (const convName of convNames) {
         let col = null
         try {
-          col = $app.findCollectionByNameOrId(name)
+          col = $app.findCollectionByNameOrId(convName)
         } catch (errConv) {
           if (errConv instanceof NotFoundError) continue
           throw errConv
         }
-        const convs = $app.findRecordsByFilter(col, 'user_id = {:uid}', '-created', 0, 0, {
-          uid: auth.id,
-        })
+        foundAnyCollection = true
+        console.log(
+          '[assistant] fallback limpeza: coleção de conversas interna encontrada:',
+          convName,
+        )
+
+        // O campo de dono varia por versão ('user_id' ou 'user').
+        let convs = null
+        for (const uf of userFields) {
+          try {
+            convs = $app.findRecordsByFilter(col, uf + ' = {:uid}', '-created', 0, 0, {
+              uid: auth.id,
+            })
+            break
+          } catch (errField) {
+            // campo inexistente nesta versão → tenta o próximo
+          }
+        }
+        if (!convs) continue
+
         for (const c of convs) {
-          // Mensagens da conversa (coleção de mensagens correspondente).
-          for (const msgName of ['ai_messages', 'ai_agent_messages']) {
+          for (const msgName of msgNames) {
             let msgCol = null
             try {
               msgCol = $app.findCollectionByNameOrId(msgName)
@@ -158,56 +180,29 @@ routerAdd(
               if (errMsg instanceof NotFoundError) continue
               throw errMsg
             }
-            // O campo de ligação à conversa varia por versão do plugin;
-            // tenta 'conversation' e cai para 'conversation_id' em erro.
+            console.log(
+              '[assistant] fallback limpeza: coleção de mensagens interna encontrada:',
+              msgName,
+            )
+            // A conversa já foi filtrada pelo dono autenticado, então apagar
+            // as mensagens dela é seguro; o campo de ligação varia por versão.
             let msgs = null
-            try {
-              msgs = $app.findRecordsByFilter(
-                msgCol,
-                'conversation = {:cid} && user_id = {:uid}',
-                '-created',
-                0,
-                0,
-                { cid: c.id, uid: auth.id },
-              )
-            } catch (errField) {
+            for (const filter of [
+              'conversation = {:cid} && ' + 'user_id = {:uid}',
+              'conversation = {:cid}',
+              'conversation_id = {:cid}',
+            ]) {
               try {
-                msgs = $app.findRecordsByFilter(
-                  msgCol,
-                  'conversation_id = {:cid} && user_id = {:uid}',
-                  '-created',
-                  0,
-                  0,
-                  { cid: c.id, uid: auth.id },
-                )
-              } catch (errField2) {
-                try {
-                  // A conversa já pertence ao usuário autenticado (busca acima
-                  // filtrou por user_id), então apagar as mensagens dela é seguro.
-                  msgs = $app.findRecordsByFilter(
-                    msgCol,
-                    'conversation = {:cid}',
-                    '-created',
-                    0,
-                    0,
-                    { cid: c.id },
-                  )
-                } catch (errField3) {
-                  try {
-                    msgs = $app.findRecordsByFilter(
-                      msgCol,
-                      'conversation_id = {:cid}',
-                      '-created',
-                      0,
-                      0,
-                      { cid: c.id },
-                    )
-                  } catch (errField4) {
-                    continue
-                  }
-                }
+                msgs = $app.findRecordsByFilter(msgCol, filter, '-created', 0, 0, {
+                  cid: c.id,
+                  uid: auth.id,
+                })
+                break
+              } catch (errFilter) {
+                // filtro incompatível nesta versão → tenta o próximo
               }
             }
+            if (!msgs) continue
             for (const m of msgs) {
               $app.delete(m)
               deletedMessages++
@@ -217,6 +212,23 @@ routerAdd(
           deletedConversations++
         }
       }
+
+      if (!foundAnyCollection) {
+        // Nada foi apagado: sem API pública e sem acesso às tabelas internas
+        // nesta versão do plugin. Erro HONESTO — nunca sucesso fingido.
+        return e.json(501, {
+          error:
+            'A limpeza de memória não está disponível nesta versão do plugin de IA. Nada foi apagado.',
+        })
+      }
+      console.log(
+        '[assistant] memória limpa:',
+        deletedConversations,
+        'conversas,',
+        deletedMessages,
+        'mensagens do usuário',
+        auth.id,
+      )
       return e.json(200, {
         ok: true,
         deletedConversations: deletedConversations,
