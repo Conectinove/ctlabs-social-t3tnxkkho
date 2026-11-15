@@ -510,6 +510,7 @@ export function CrmPage() {
             initialContext={assistantContext}
             onContextConsumed={() => setAssistantContext(null)}
             showMemoryPanel={false}
+            extraSuggestions={['Resumo do meu pipeline']}
           />
         </div>
       ) : activeTab === 'tarefas' ? (

@@ -825,22 +825,22 @@ export default function CreatePostDialog({
               <Calendar className="h-3.5 w-3.5" aria-hidden />
               Planejar com IA
             </Button>
-           <Button
-             type="button"
-             variant="outline"
-             size="sm"
-             onClick={() => setSuggestionsOpen((v) => !v)}
-             className="h-8 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
-             aria-label="Ver sugestões de posts e horários para agendar"
-           >
-             <Lightbulb className="h-3.5 w-3.5" aria-hidden />
-             Sugestões para agendar
-           </Button>
-           <Button
-             type="button"
-             variant="outline"
-             size="sm"
-             onClick={() => setAiHelpOpen(true)}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSuggestionsOpen((v) => !v)}
+              className="h-8 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
+              aria-label="Ver sugestões de posts e horários para agendar"
+            >
+              <Lightbulb className="h-3.5 w-3.5" aria-hidden />
+              Sugestões para agendar
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAiHelpOpen(true)}
               className="h-8 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
               aria-label="Pedir ajuda à IA para escrever o post"
             >
@@ -848,14 +848,10 @@ export default function CreatePostDialog({
               Pedir ajuda à IA
             </Button>
           </div>
-        {suggestionsOpen && (
-          <ScheduleSuggestionsPanel
-            userId={user?.id}
-            onUse={applySuggestion}
-          />
-        )}
+        </div>
+        {suggestionsOpen && <ScheduleSuggestionsPanel userId={user?.id} onUse={applySuggestion} />}
 
-       {type === 'image' && preview && (
+        {type === 'image' && preview && (
           <div className="relative overflow-hidden rounded-2xl border">
             <img
               src={preview}

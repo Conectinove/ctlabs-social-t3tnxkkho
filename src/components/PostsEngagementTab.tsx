@@ -29,8 +29,18 @@ import {
   Percent,
   Share2,
   Loader2,
+  Zap,
 } from 'lucide-react'
-import { CreatorPostPerformanceItem, exportPostsEngagementToCSV } from '@/services/salesReports'
+import {
+  CreatorPostPerformanceItem,
+  exportPostsEngagementToCSV,
+  postEngagementScoreOf,
+} from '@/services/salesReports'
+import {
+  DEFAULT_WINDOW_DAYS,
+  buildPeriodPerformanceSummary,
+  formatVariationPercent,
+} from '@/lib/performanceComparison'
 import {
   listShareEvents,
   countSharesByChannel,
@@ -251,6 +261,34 @@ export function PostsEngagementTab({
   // não recriar o array a cada render)
   const TOP_MEDALS = ['🥇', '🥈', '🥉', '🥉', '🥉']
 
+  // Comparativo de período: destaca a TAXA DE ENGAJAMENTO (key 'engagement' de
+  // performanceComparison — mesma fórmula do painel consolidado da aba de desempenho).
+  const engagementVariation = useMemo(() => {
+    const summary = buildPeriodPerformanceSummary(filteredPosts, DEFAULT_WINDOW_DAYS)
+    return summary.variations.find((v) => v.key === 'engagement') ?? null
+  }, [filteredPosts])
+
+  // Distribuição de score de engajamento (curtidas + comentários×2 + reposts×3 +
+  // salvamentos×2) em tercis dos posts do usuário: baixo / médio / alto.
+  // Menos de 3 posts não tem tercil — estado honesto "—".
+  const scoreDistribution = useMemo(() => {
+    const withScores = filteredPosts.map((p) => ({ post: p, score: postEngagementScoreOf(p) }))
+    if (withScores.length < 3) return null
+    const sorted = [...withScores].sort((a, b) => a.score - b.score)
+    const cut = (t: number) =>
+      sorted[Math.min(sorted.length - 1, Math.floor(t * sorted.length))].score
+    const t1 = cut(1 / 3)
+    const t2 = cut(2 / 3)
+    return {
+      total: withScores.length,
+      t1,
+      t2,
+      baixo: withScores.filter((x) => x.score <= t1),
+      medio: withScores.filter((x) => x.score > t1 && x.score <= t2),
+      alto: withScores.filter((x) => x.score > t2),
+    }
+  }, [filteredPosts])
+
   const handleExportCSV = () => {
     exportPostsEngagementToCSV({
       posts: sortedPosts,
@@ -345,6 +383,140 @@ export function PostsEngagementTab({
           <div className="text-[10px] text-zinc-500 mt-0.5">Soma de engajamento</div>
         </Card>
       </div>
+
+      {/* ===== Taxa de engajamento destacada (comparativo de período) ===== */}
+      {engagementVariation && (
+        <Card className="border-emerald-200 bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent shadow-xs">
+          <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500 text-white shadow-2xs">
+                <TrendingUp className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-emerald-900">
+                  Taxa de engajamento ({engagementVariation.current ?? '—'}%)
+                </p>
+                <p className="text-[11px] text-zinc-500">
+                  Últimos {DEFAULT_WINDOW_DAYS} dias vs. {DEFAULT_WINDOW_DAYS} dias anteriores
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-black ${
+                  engagementVariation.variationPercent === null
+                    ? 'bg-zinc-100 text-zinc-500'
+                    : engagementVariation.variationPercent > 0
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : engagementVariation.variationPercent < 0
+                        ? 'bg-red-100 text-red-700'
+                        : 'bg-zinc-100 text-zinc-500'
+                }`}
+              >
+                {formatVariationPercent(engagementVariation.variationPercent)}
+              </span>
+              <span className="text-[10px] text-zinc-400">vs. período anterior</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* ===== Distribuição de score de engajamento (tercis) ===== */}
+      <Card className="shadow-xs">
+        <CardHeader className="p-4 pb-2">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-sm font-bold text-zinc-900 flex items-center gap-2">
+                <Zap className="w-4 h-4 text-violet-600" />
+                Distribuição de score de engajamento
+              </CardTitle>
+              <CardDescription className="text-xs text-zinc-500">
+                Score = curtidas + comentários×2 + reposts×3 + salvamentos×2, dividido em tercis dos
+                seus posts
+              </CardDescription>
+            </div>
+            <Badge variant="outline" className="text-[11px] shrink-0">
+              {scoreDistribution ? `${scoreDistribution.total} posts` : '—'}
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4 pt-2">
+          {!scoreDistribution ? (
+            <p className="text-xs text-zinc-500 py-6 text-center">
+              Posts insuficientes para calcular a distribuição (mínimo de 3).
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-zinc-100">
+                <div
+                  className="h-full bg-zinc-400"
+                  style={{
+                    width: `${(scoreDistribution.baixo.length / scoreDistribution.total) * 100}%`,
+                  }}
+                />
+                <div
+                  className="h-full bg-amber-400"
+                  style={{
+                    width: `${(scoreDistribution.medio.length / scoreDistribution.total) * 100}%`,
+                  }}
+                />
+                <div
+                  className="h-full bg-emerald-500"
+                  style={{
+                    width: `${(scoreDistribution.alto.length / scoreDistribution.total) * 100}%`,
+                  }}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  {
+                    key: 'baixo',
+                    label: 'Baixo',
+                    list: scoreDistribution.baixo,
+                    color: 'text-zinc-700',
+                    bar: 'bg-zinc-400',
+                  },
+                  {
+                    key: 'medio',
+                    label: 'Médio',
+                    list: scoreDistribution.medio,
+                    color: 'text-amber-700',
+                    bar: 'bg-amber-400',
+                  },
+                  {
+                    key: 'alto',
+                    label: 'Alto',
+                    list: scoreDistribution.alto,
+                    color: 'text-emerald-700',
+                    bar: 'bg-emerald-500',
+                  },
+                ].map((bucket) => (
+                  <div
+                    key={bucket.key}
+                    className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className={`text-xs font-bold ${bucket.color}`}>{bucket.label}</span>
+                      <span className="text-[10px] text-zinc-400">
+                        {bucket.list.length} post{bucket.list.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-zinc-500">
+                      {bucket.list.length === 0
+                        ? '—'
+                        : `Score ${Math.min(...bucket.list.map((x) => x.score))}–${Math.max(...bucket.list.map((x) => x.score))}`}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[10px] text-zinc-400">
+                Cortes por tercil: baixo ≤ {scoreDistribution.t1} · médio ≤ {scoreDistribution.t2} ·
+                acima disso, alto
+              </p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Destaque para os posts com maior engajamento */}
       {topPosts.length > 0 && (
