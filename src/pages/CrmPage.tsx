@@ -31,6 +31,7 @@ import { SendLeadEmailDialog } from '@/components/SendLeadEmailDialog'
 import { BulkWhatsAppDialog } from '@/components/crm/BulkWhatsAppDialog'
 import { MessageCircle, CheckSquare, Square } from 'lucide-react'
 import { LeadFollowupConfigDialog } from '@/components/crm/LeadFollowupConfigDialog'
+import LeadAiAnalysisDialog from '@/components/crm/LeadAiAnalysisDialog'
 import CrmIntegrationsSection from '@/components/crm/CrmIntegrationsSection'
 import { LabsAssistantTab, type AssistantInitialContext } from '@/components/labs/LabsAssistantTab'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
@@ -87,6 +88,14 @@ export function CrmPage() {
   // Aba Assistente: lead cujo contexto é enviado na 1ª mensagem do chat
   const [assistantLead, setAssistantLead] = useState<CrmLead | null>(null)
   const [assistantContext, setAssistantContext] = useState<AssistantInitialContext | null>(null)
+
+  // Diálogo dedicado "Analisar lead com IA" (score / atenções / próximo passo)
+  const [aiAnalysisOpen, setAiAnalysisOpen] = useState<boolean>(false)
+  const [aiAnalysisLead, setAiAnalysisLead] = useState<CrmLead | null>(null)
+  const handleOpenAiAnalysis = (lead: CrmLead) => {
+    setAiAnalysisLead(lead)
+    setAiAnalysisOpen(true)
+  }
 
   const handleOpenAssistantForLead = (lead: CrmLead) => {
     const statusLabel = CRM_STATUS_LABELS[lead.status]?.label || lead.status
@@ -702,14 +711,14 @@ export function CrmPage() {
                       <span>Follow-up</span>
                     </Button>
 
-                    {/* Botão IA: abre o Assistente com o contexto deste lead */}
+                    {/* Botão IA: abre a análise dedicada deste lead */}
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleOpenAssistantForLead(lead)}
+                      onClick={() => handleOpenAiAnalysis(lead)}
                       className="h-8 w-8 p-0 text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950"
-                      aria-label={`Falar com a IA sobre ${lead.name}`}
-                      title="Perguntar à IA sobre este lead"
+                      aria-label={`Analisar ${lead.name} com IA`}
+                      title="Analisar este lead com IA (score, atenções e próximo passo)"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                     </Button>
@@ -776,6 +785,13 @@ export function CrmPage() {
           if (!open) exitSelectionMode()
         }}
         onSent={() => loadData()}
+      />
+
+      {/* Diálogo "Analisar lead com IA" (score, atenções e próximo passo) */}
+      <LeadAiAnalysisDialog
+        lead={aiAnalysisLead}
+        open={aiAnalysisOpen}
+        onOpenChange={setAiAnalysisOpen}
       />
     </div>
   )

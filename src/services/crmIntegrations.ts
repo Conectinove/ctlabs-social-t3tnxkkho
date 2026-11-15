@@ -91,7 +91,11 @@ export function buildLeadsCsv(leads: CrmLead[]): string {
   return BOM + lines.join('\r\n')
 }
 
-/** Registra a exportação na coleção crm_sync_log */
+/** Registra a exportação na coleção crm_sync_log.
+ * Campos REAIS da coleção (0061): owner, platform, status, leads_total,
+ * leads_exported, leads_failed, detail — "creator"/"error_message" não
+ * existem e faziam TODA gravação de log falhar em silêncio.
+ */
 export async function logCrmSync(entry: {
   platform: CrmLogPlatformId
   status: 'sucesso' | 'erro'
@@ -102,12 +106,12 @@ export async function logCrmSync(entry: {
   const currentUserId = pb.authStore.model?.id
   if (!currentUserId) throw new Error('Usuário não autenticado')
   await pb.collection('crm_sync_log').create({
-    creator: currentUserId,
+    owner: currentUserId,
     platform: entry.platform,
     status: entry.status,
     leads_exported: entry.leads_exported,
     leads_total: entry.leads_total,
-    error_message: entry.error_message?.slice(0, 500) || '',
+    detail: entry.error_message?.slice(0, 500) || '',
   })
 }
 
@@ -119,7 +123,7 @@ export async function listCrmSyncLog(): Promise<
     status: string
     leads_exported: number
     leads_total: number
-    error_message: string
+    detail: string
     created: string
   }>
 > {
@@ -134,7 +138,7 @@ export async function listCrmSyncLog(): Promise<
       status: string
       leads_exported: number
       leads_total: number
-      error_message: string
+      detail: string
       created: string
     }>
   } catch {
