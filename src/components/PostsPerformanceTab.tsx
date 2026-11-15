@@ -17,10 +17,16 @@ import {
   MousePointerClick,
   Percent,
   Reply,
+  Zap,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
-import { CreatorPostPerformanceItem, exportPostsPerformanceToCSV } from '@/services/salesReports'
+import {
+  CreatorPostPerformanceItem,
+  exportPostsPerformanceToCSV,
+  postEngagementScoreOf,
+} from '@/services/salesReports'
 import PerformanceSummaryPanel from '@/components/reports/PerformanceSummaryPanel'
+import EngagementHeatmap from '@/components/reports/EngagementHeatmap'
 
 interface PostsPerformanceTabProps {
   posts: CreatorPostPerformanceItem[]
@@ -40,6 +46,7 @@ type SortField =
   | 'ctr'
   | 'commentRate'
   | 'replyRate'
+  | 'score'
 
 export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   posts,
@@ -97,6 +104,10 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
         case 'replyRate':
           valA = a.realReplyRatePercent ?? -1
           valB = b.realReplyRatePercent ?? -1
+          break
+        case 'score':
+          valA = postEngagementScoreOf(a)
+          valB = postEngagementScoreOf(b)
           break
         case 'ctr':
           // CTR não é computável (sem impressões na coleção posts) — sempre 0.
@@ -163,6 +174,9 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
     <div className="space-y-6">
       {/* Resumo consolidado: comparativo de período + melhores/piores + CSV */}
       <PerformanceSummaryPanel posts={posts} />
+
+      {/* Mapa de calor dia × hora do engajamento */}
+      <EngagementHeatmap posts={posts} />
 
       {/* Top 3 Destaques */}
       {top3Posts.length > 0 && (
@@ -310,6 +324,16 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
               Salvamentos {sortField === 'bookmarks' && (sortAsc ? '↑' : '↓')}
             </Button>
             <Button
+              variant={sortField === 'score' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('score')}
+              title="Score = curtidas + comentários×2 + reposts×3 + salvamentos×2"
+            >
+              <Zap className="w-3 h-3 mr-0.5 inline" />
+              Score {sortField === 'score' && (sortAsc ? '↑' : '↓')}
+            </Button>
+            <Button
               variant={sortField === 'ctr' ? 'default' : 'outline'}
               size="sm"
               className="h-7 text-xs"
@@ -436,6 +460,13 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
                         title="CTR (sem dado de impressões)"
                       >
                         <MousePointerClick className="w-3.5 h-3.5 text-muted-foreground" />—
+                      </span>
+                      <span
+                        className="flex items-center gap-1 font-semibold text-violet-600 dark:text-violet-400"
+                        title="Score de engajamento = curtidas + comentários×2 + reposts×3 + salvamentos×2"
+                      >
+                        <Zap className="w-3.5 h-3.5" />
+                        {postEngagementScoreOf(post)}
                       </span>
                     </div>
 

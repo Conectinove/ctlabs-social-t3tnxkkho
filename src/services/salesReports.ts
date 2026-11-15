@@ -1,5 +1,24 @@
 import { pb } from '@/lib/pocketbase/client'
 
+/**
+ * Score de engajamento do post — fórmula absoluta, consistente em toda a app
+ * (tabela, ordenação, mapa de calor e CSVs):
+ * curtidas + comentários×2 + reposts×3 + salvamentos×2
+ */
+export function computePostEngagementScore(item: {
+  likes: number
+  comments: number
+  reposts?: number
+  bookmarks?: number
+}): number {
+  return (
+    (item.likes || 0) +
+    (item.comments || 0) * 2 +
+    (item.reposts || 0) * 3 +
+    (item.bookmarks || 0) * 2
+  )
+}
+
 export type SalesSourceKey =
   | 'subscriptions'
   | 'post_purchases'
@@ -485,7 +504,18 @@ export interface CreatorPostPerformanceItem {
    * o post não tem comentários — exibe "—", nunca número inventado.
    */
   realReplyRatePercent: number | null
+  /**
+   * Score de engajamento absoluto do post (computePostEngagementScore):
+   * curtidas + comentários×2 + reposts×3 + salvamentos×2. Opcional nos dados
+   * legados; computePostEngagementScoreFallback cobre itens sem o campo.
+   */
+  engagementScore?: number
   sharedToInstagram: boolean
+}
+
+/** Score de engajamento tolerante a dados legados sem engagementScore. */
+export function postEngagementScoreOf(post: CreatorPostPerformanceItem): number {
+  return post.engagementScore ?? computePostEngagementScore(post)
 }
 
 /**
@@ -784,6 +814,12 @@ export async function getCreatorPostsPerformance(
         realReplyRatePercent: realReplyRate,
         engagementRatePercent: p.engagementRatePercent || 0,
         sharedToInstagram: Boolean(p.sharedToInstagram),
+        engagementScore: computePostEngagementScore({
+          likes: p.likes || 0,
+          comments: p.comments || 0,
+          reposts: p.reposts || 0,
+          bookmarks: p.bookmarks || 0,
+        }),
       }
     })
   } catch (err) {
@@ -856,7 +892,7 @@ export function exportPostsPerformanceToCSV(options: {
   // Alcance/impressões e cliques no link NÃO existem na coleção `posts`:
   // as colunas entram com "—" (dado indisponível), nunca número inventado.
   lines.push(
-    '"POSICAO","TITULO / PREVIA","DATA","PAGO","PRECO (R$)","RECEITA TOTAL (R$)","VENDAS","GORJETAS (R$)","VIEWS","LIKES","COMENTARIOS","REPOSTS","SALVAMENTOS","VOTOS ENQUETE","ALCANCE/IMPRESSOES","CLIQUES NO LINK","CTR","ENG %","INSTAGRAM"',
+    '"POSICAO","TITULO / PREVIA","DATA","PAGO","PRECO (R$)","RECEITA TOTAL (R$)","VENDAS","GORJETAS (R$)","VIEWS","LIKES","COMENTARIOS","REPOSTS","SALVAMENTOS","VOTOS ENQUETE","ALCANCE/IMPRESSOES","CLIQUES NO LINK","CTR","ENG %","SCORE ENGAJAMENTO","INSTAGRAM"',
   )
 
   posts.forEach((p, idx) => {
@@ -866,7 +902,7 @@ export function exportPostsPerformanceToCSV(options: {
     const safeTitle = (p.title || 'Post sem título').replace(/"/g, '""')
     const dateFormatted = p.created ? p.created.slice(0, 10) : ''
     lines.push(
-      `${idx + 1},"${safeTitle}","${dateFormatted}","${p.isPaid ? 'Sim' : 'Nao'}","${priceReais}","${revReais}",${p.purchasesCount},"${tipsReais}",${p.views},${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},"—","—","—","${p.engagementRatePercent}%","${p.sharedToInstagram ? 'Sim' : 'Nao'}"`,
+      `${idx + 1},"${safeTitle}","${dateFormatted}","${p.isPaid ? 'Sim' : 'Nao'}","${priceReais}","${revReais}",${p.purchasesCount},"${tipsReais}",${p.views},${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},"—","—","—","${p.engagementRatePercent}%",${postEngagementScoreOf(p)},"${p.sharedToInstagram ? 'Sim' : 'Nao'}"`,
     )
   })
 
@@ -901,7 +937,7 @@ export function exportPostsEngagementToCSV(options: {
   )
   lines.push('')
   lines.push(
-    '"POSICAO","TITULO / PREVIA","DATA","CURTIDAS","COMENTARIOS","REPOSTS","SALVAMENTOS","VOTOS ENQUETE","TOTAL INTERACOES","TX RESPOSTA (%)","TX COMENTARIOS (%)","TAXA ENGAJAMENTO (%)","VISUALIZACOES"',
+    '"POSICAO","TITULO / PREVIA","DATA","CURTIDAS","COMENTARIOS","REPOSTS","SALVAMENTOS","VOTOS ENQUETE","TOTAL INTERACOES","TX RESPOSTA (%)","TX COMENTARIOS (%)","TAXA ENGAJAMENTO (%)","SCORE ENGAJAMENTO","VISUALIZACOES"',
   )
 
   posts.forEach((p, idx) => {
@@ -914,7 +950,7 @@ export function exportPostsEngagementToCSV(options: {
     const replyRate = p.realReplyRatePercent != null ? `${p.realReplyRatePercent}%` : '—'
     const commentRate = p.commentRatePercent != null ? `${p.commentRatePercent}%` : '—'
     lines.push(
-      `${idx + 1},"${safeTitle}","${dateFormatted}",${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},${totalInteractions},"${replyRate}","${commentRate}","${p.engagementRatePercent}%",${p.views}`,
+      `${idx + 1},"${safeTitle}","${dateFormatted}",${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},${totalInteractions},"${replyRate}","${commentRate}","${p.engagementRatePercent}%",${postEngagementScoreOf(p)},${p.views}`,
     )
   })
 

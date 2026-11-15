@@ -35,8 +35,9 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { createPost } from '@/services/posts'
+import { getLabsTemplates } from '@/services/labs'
 import { formatBRL, SPONSORED_POST_FEE_CENTS } from '@/lib/monetization'
-import { Post, PostType } from '@/types'
+import { LabsTemplate, Post, PostType } from '@/types'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import AudioPlayer from '@/components/AudioPlayer'
 import CreateBundleDialog from '@/components/CreateBundleDialog'
@@ -128,6 +129,12 @@ export default function CreatePostDialog({
   const [isScheduled, setIsScheduled] = useState(false)
   // Agendamento em massa: várias datas/horas — um post agendado para cada
   const [scheduledDates, setScheduledDates] = useState<string[]>([''])
+  // Agendamento em massa a partir de template da galeria Labs
+  const [bulkTemplateMode, setBulkTemplateMode] = useState(false)
+  const [bulkTemplates, setBulkTemplates] = useState<LabsTemplate[]>([])
+  const [loadingTemplates, setLoadingTemplates] = useState(false)
+  const [bulkTemplateId, setBulkTemplateId] = useState('')
+  const [bulkCount, setBulkCount] = useState(3)
   const [loading, setLoading] = useState(false)
   const [createBundleOpen, setCreateBundleOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -335,6 +342,100 @@ export default function CreatePostDialog({
     setPollOptions((prev) => prev.filter((_, i) => i !== index))
     setPollOptionImages((prev) => prev.filter((_, i) => i !== index))
     setPollOptionPreviews((prev) => prev.filter((_, i) => i !== index))
+  }
+
+  const toggleBulkTemplateMode = async () => {
+    const next = !bulkTemplateMode
+    setBulkTemplateMode(next)
+    if (next && bulkTemplates.length === 0) {
+      setLoadingTemplates(true)
+      try {
+        setBulkTemplates(await getLabsTemplates({ limit: 20 }))
+      } catch {
+        setBulkTemplates([])
+      } finally {
+        setLoadingTemplates(false)
+      }
+    }
+  }
+
+  const applyBulkTemplate = (templateId: string) => {
+    setBulkTemplateId(templateId)
+    const template = bulkTemplates.find((t) => t.id === templateId)
+    if (!template) return
+    const text = (
+      template.prompt_template?.trim() ||
+      template.description?.trim() ||
+      template.title ||
+      ''
+    ).trim()
+    if (!text) return
+    if (type === 'article') {
+      if (!title.trim()) setTitle(template.title || '')
+      setContent(text)
+    } else {
+      setType('text')
+      setContent(text)
+    }
+  }
+
+  /** Converte Date para o formato de input datetime-local (local). */
+  const toLocalInput = (date: Date): string =>
+    new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+
+  /** Próxima ocorrência futura de um dia da semana + hora. */
+  const nextOccurrenceOf = (dayOfWeek: number, hour: number, from: Date): Date => {
+    const d = new Date(from)
+    d.setHours(hour, 0, 0, 0)
+    let diff = (dayOfWeek - d.getDay() + 7) % 7
+    if (diff === 0 && d.getTime() <= Date.now()) diff = 7
+    d.setDate(d.getDate() + diff)
+    return d
+  }
+
+  /**
+   * Preenche scheduledDates com N datas: quando o histórico é suficiente,
+   * distribui nos melhores horários reais (slots de useBestTimes); caso
+   * contrário (aviso honesto, sem número inventado), distribui em dias
+   * consecutivos no mesmo horário já escolhido.
+   */
+  const distributeBulkBestTimes = () => {
+    const count = Math.max(1, Math.min(30, Math.floor(bulkCount) || 1))
+    setIsScheduled(true)
+    const baseStr = scheduledDates.find((d) => d && !Number.isNaN(new Date(d).getTime()))
+
+    const slots: { dayOfWeek: number; hour: number }[] = []
+    if (bestTimes && bestTimes.hasEnoughHistory) {
+      slots.push(...bestTimes.bestSlots.map((s) => ({ dayOfWeek: s.dayOfWeek, hour: s.hour })))
+      if (bestTimes.bestDay && bestTimes.bestHour) {
+        slots.push({
+          dayOfWeek: bestTimes.bestDay.dayOfWeek,
+          hour: bestTimes.bestHour.hour,
+        })
+      }
+    }
+
+    if (slots.length > 0) {
+      const anchor = baseStr ? new Date(baseStr) : new Date()
+      const dates: string[] = []
+      for (let i = 0; i < count; i++) {
+        const slot = slots[i % slots.length]
+        const searchFrom = new Date(anchor.getTime() + i * 60 * 60 * 1000)
+        dates.push(toLocalInput(nextOccurrenceOf(slot.dayOfWeek, slot.hour, searchFrom)))
+      }
+      setScheduledDates(dates)
+      return
+    }
+
+    // Sem sugestão disponível: dias consecutivos no mesmo horário escolhido.
+    const base = baseStr ? new Date(baseStr) : new Date(Date.now() + 60 * 60 * 1000)
+    const dates: string[] = []
+    for (let i = 0; i < count; i++) {
+      const d = new Date(base)
+      d.setDate(d.getDate() + i)
+      dates.push(toLocalInput(d))
+    }
+    setScheduledDates(dates)
   }
 
   const canPublish = () => {
@@ -1081,6 +1182,84 @@ export default function CreatePostDialog({
                 post ficará visível apenas para você com o selo{' '}
                 <span className="font-bold">🕒 Agendado</span>.
               </p>
+
+              {/* Agendamento em massa a partir de template da galeria Labs */}
+              <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-2.5 space-y-2">
+                <button
+                  type="button"
+                  onClick={toggleBulkTemplateMode}
+                  className="flex items-center gap-1.5 text-[11px] font-bold text-violet-800 hover:underline"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {bulkTemplateMode
+                    ? 'Ocultar agendamento em massa por template'
+                    : 'Agendar em massa a partir de um template'}
+                </button>
+
+                {bulkTemplateMode && (
+                  <div className="space-y-2">
+                    {loadingTemplates ? (
+                      <p className="flex items-center gap-1.5 text-[11px] text-violet-600">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Carregando templates da galeria…
+                      </p>
+                    ) : bulkTemplates.length === 0 ? (
+                      <p className="text-[11px] text-violet-700">
+                        Nenhum template da galeria Labs disponível no momento.
+                      </p>
+                    ) : (
+                      <>
+                        <select
+                          value={bulkTemplateId}
+                          onChange={(e) => applyBulkTemplate(e.target.value)}
+                          className="w-full rounded-lg border border-violet-200 bg-white px-2 py-1.5 text-xs font-medium text-zinc-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                        >
+                          <option value="">Escolha um template da galeria…</option>
+                          {bulkTemplates.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.title}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="flex items-center gap-2">
+                          <label className="text-[11px] font-bold text-violet-800">
+                            Nº de posts:
+                          </label>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={30}
+                            value={bulkCount}
+                            onChange={(e) => setBulkCount(Number(e.target.value))}
+                            className="h-7 w-20 text-xs bg-white"
+                          />
+                        </div>
+                        {bestTimes && !bestTimes.hasEnoughHistory && (
+                          <p className="text-[10px] font-medium text-amber-700">
+                            📊 Histórico insuficiente para prever os melhores horários — os posts
+                            serão distribuídos em dias consecutivos, no mesmo horário escolhido.
+                          </p>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={!bulkTemplateId || loading}
+                          onClick={distributeBulkBestTimes}
+                          className="gap-1.5 h-7 text-xs bg-violet-600 hover:bg-violet-700 text-white"
+                        >
+                          <Clock3 className="h-3.5 w-3.5" />
+                          Distribuir nos melhores horários
+                        </Button>
+                        <p className="text-[10px] text-violet-700">
+                          Preenche as datas acima com{' '}
+                          {Math.max(1, Math.min(30, Math.floor(bulkCount) || 1))} agendamentos — um
+                          post agendado será criado para cada data ao publicar.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Previsão de melhores horários — baseada no histórico real */}
               {loadingBestTimes ? (

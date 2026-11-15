@@ -59,6 +59,7 @@ import { SubscribersReportTab } from '@/components/SubscribersReportTab'
 import { ScheduledReportsTab } from '@/components/reports/ScheduledReportsTab'
 import { ClicksEmailsTab } from '@/components/reports/ClicksEmailsTab'
 import AbPostsTab from '@/components/reports/AbPostsTab'
+import LeadsTab from '@/components/reports/LeadsTab'
 import CreatePostDialog from '@/components/CreatePostDialog'
 import { Subscription } from '@/types'
 import pb from '@/lib/pocketbase/client'
@@ -84,6 +85,7 @@ export function SalesReportsPage() {
     | 'ab-posts'
     | 'schedules'
     | 'cliques-emails'
+    | 'leads'
   >('daily')
 
   // Controle do modal de criação de post focado em vídeo
@@ -577,7 +579,8 @@ export function SalesReportsPage() {
               | 'ab'
               | 'ab-posts'
               | 'schedules'
-              | 'cliques-emails',
+              | 'cliques-emails'
+              | 'leads',
           )
         }
         className="space-y-6"
@@ -667,6 +670,13 @@ export function SalesReportsPage() {
             >
               <FlaskConical className="w-4 h-4 shrink-0" />
               <span>A/B Posts</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="leads"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-[#4d0cff] data-[state=active]:text-[#4d0cff]"
+            >
+              <Users className="w-4 h-4 shrink-0" />
+              <span>Leads</span>
             </TabsTrigger>
             <TabsTrigger
               value="schedules"
@@ -1522,6 +1532,11 @@ export function SalesReportsPage() {
         {/* ===================== CONTEÚDO: TESTE A/B DE POSTS ===================== */}
         <TabsContent value="ab-posts" className="space-y-6 mt-0">
           <AbPostsTab />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: PERFORMANCE DE LEADS ===================== */}
+        <TabsContent value="leads" className="space-y-6 mt-0">
+          <LeadsTab />
         </TabsContent>
 
         {/* ===================== CONTEÚDO: AGENDAMENTOS ===================== */}
