@@ -59,12 +59,15 @@ export interface AssistantInitialContext {
   chip?: string
 }
 
+interface LabsAssistantTabTabPropsUnused {}
 interface LabsAssistantTabProps {
   initialContext?: AssistantInitialContext | null
   /** Chamado após o contexto inicial ser consumido (limpa o estado no pai). */
   onContextConsumed?: () => void
   /** Quando false, omite o painel de Memória (ex.: CRM usa chat puro). */
   showMemoryPanel?: boolean
+  /** Chips extras antes das sugestões padrão (ex.: CRM: "Resumo do meu pipeline"). */
+  extraSuggestions?: string[]
 }
 
 /**
@@ -76,6 +79,7 @@ export function LabsAssistantTab({
   initialContext,
   onContextConsumed,
   showMemoryPanel = true,
+  extraSuggestions = [],
 }: LabsAssistantTabProps) {
   const { toast } = useToast()
   const [phase, setPhase] = useState<Phase>('idle')
@@ -415,7 +419,7 @@ export function LabsAssistantTab({
         {/* sugestões (chips clicáveis) */}
         {messages.length <= 2 && phase === 'idle' && !onlyWelcome && (
           <div className="flex flex-wrap gap-1.5 px-4 pb-2">
-            {SUGGESTIONS.map((s) => (
+            {[...new Set([...extraSuggestions, ...SUGGESTIONS])].map((s) => (
               <button
                 key={s}
                 type="button"
@@ -432,7 +436,7 @@ export function LabsAssistantTab({
         {/* sugestões no estado vazio (sem conversa): mesmas chips, acima do convite */}
         {onlyWelcome && phase === 'idle' && (
           <div className="flex flex-wrap gap-1.5 px-4 pb-2">
-            {SUGGESTIONS.map((s) => (
+            {[...new Set([...extraSuggestions, ...SUGGESTIONS])].map((s) => (
               <button
                 key={s}
                 type="button"

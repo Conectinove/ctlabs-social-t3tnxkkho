@@ -53,6 +53,7 @@ import { RichTextToolbar } from '@/components/RichTextToolbar'
 import { PencilLine } from 'lucide-react'
 import { fileUrl } from '@/lib/media'
 import { PostAiHelpDialog } from '@/components/posts/PostAiHelpDialog'
+import ScheduleSuggestionsPanel from '@/components/posts/ScheduleSuggestionsPanel'
 import AiPostPlannerDialog, {
   type AiPostPlan,
   fallbackDailySchedule,
@@ -154,6 +155,7 @@ export default function CreatePostDialog({
   const [editingPost, setEditingPost] = useState<Post | null>(null)
   const [aiHelpOpen, setAiHelpOpen] = useState(false)
   const [aiPlannerOpen, setAiPlannerOpen] = useState(false)
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false)
   const contentRef = useRef<HTMLTextAreaElement>(null)
   // Arquivos de mídia existentes que devem ser removidos ao salvar a edição
   const [existingImage, setExistingImage] = useState<string>('')
@@ -415,6 +417,40 @@ export default function CreatePostDialog({
       } finally {
         setLoadingTemplates(false)
       }
+    }
+  }
+
+  /**
+   * Aplica uma sugestão do painel "Sugestões para agendar": preenche o texto
+   * com o conteúdo do template e, quando há horário real do histórico, ativa
+   * o agendamento na próxima ocorrência daquele dia/hora.
+   */
+  const applySuggestion = (template: LabsTemplate, dateLocalInput: string | null) => {
+    const text = (
+      template.prompt_template?.trim() ||
+      template.description?.trim() ||
+      template.title ||
+      ''
+    ).trim()
+    if (type === 'article') {
+      if (!title.trim()) setTitle(template.title || '')
+      setContent(text)
+    } else {
+      setType('text')
+      setContent(text)
+    }
+    if (dateLocalInput) {
+      setIsScheduled(true)
+      setScheduledDates([dateLocalInput])
+      toast({
+        title: 'Sugestão aplicada',
+        description: `Texto do template preenchido e agendamento marcado (${dateLocalInput.replace('T', ' às ')}). Revise antes de publicar.`,
+      })
+    } else {
+      toast({
+        title: 'Template aplicado',
+        description: 'Texto preenchido. Sem histórico suficiente, o horário fica a seu critério.',
+      })
     }
   }
 
@@ -789,11 +825,22 @@ export default function CreatePostDialog({
               <Calendar className="h-3.5 w-3.5" aria-hidden />
               Planejar com IA
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setAiHelpOpen(true)}
+           <Button
+             type="button"
+             variant="outline"
+             size="sm"
+             onClick={() => setSuggestionsOpen((v) => !v)}
+             className="h-8 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
+             aria-label="Ver sugestões de posts e horários para agendar"
+           >
+             <Lightbulb className="h-3.5 w-3.5" aria-hidden />
+             Sugestões para agendar
+           </Button>
+           <Button
+             type="button"
+             variant="outline"
+             size="sm"
+             onClick={() => setAiHelpOpen(true)}
               className="h-8 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
               aria-label="Pedir ajuda à IA para escrever o post"
             >
@@ -801,9 +848,14 @@ export default function CreatePostDialog({
               Pedir ajuda à IA
             </Button>
           </div>
-        </div>
+        {suggestionsOpen && (
+          <ScheduleSuggestionsPanel
+            userId={user?.id}
+            onUse={applySuggestion}
+          />
+        )}
 
-        {type === 'image' && preview && (
+       {type === 'image' && preview && (
           <div className="relative overflow-hidden rounded-2xl border">
             <img
               src={preview}

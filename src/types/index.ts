@@ -591,6 +591,7 @@ export type NotificationType =
   | 'bundle_purchase'
   | 'scheduled_published'
   | 'new_lead'
+  | 'post_due'
 
 export interface NotificationItem {
   id: string

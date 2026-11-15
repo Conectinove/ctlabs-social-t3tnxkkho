@@ -16,6 +16,7 @@ import {
   Layers,
   Coins,
   Contact,
+  CalendarClock,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
@@ -118,6 +119,10 @@ export default function NotificationsPage() {
     }
     if (item.type === 'new_lead') {
       navigate('/crm')
+    } else if (item.type === 'post_due') {
+      // Post agendado chegou à hora: leva ao post (o scheduled também tem
+      // página) — post é o vínculo real gravado pelo hook.
+      navigate(item.post ? `/post/${item.post}` : '/')
     } else if (item.post) {
       navigate(`/post/${item.post}`)
     } else if (item.community && item.expand?.community?.slug) {
@@ -202,6 +207,8 @@ export default function NotificationsPage() {
         return 'seu post agendado foi publicado automaticamente e já está disponível no feed!'
       case 'new_lead':
         return 'você tem um novo lead no seu CRM — abra o CRM para acompanhar'
+      case 'post_due':
+        return 'seu post agendado chegou à hora de publicar — confira a agenda'
       default:
         return 'interagiu com você'
     }
@@ -234,6 +241,8 @@ export default function NotificationsPage() {
         return <Clock className="h-4 w-4 text-amber-600" />
       case 'new_lead':
         return <Contact className="h-4 w-4 text-emerald-600" />
+      case 'post_due':
+        return <CalendarClock className="h-4 w-4 text-amber-600" />
       case 'follow':
       default:
         return <UserPlus className="h-4 w-4 text-emerald-500" />
