@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
+import LeadsWeeklyChart from '@/components/reports/LeadsWeeklyChart'
+import LeadChannelResponseCard from '@/components/reports/LeadChannelResponseCard'
 import {
   Select,
   SelectContent,
@@ -515,6 +517,11 @@ export default function LeadsTab() {
               </CardContent>
             </Card>
           </div>
+          {/* Recurso: gráfico de leads por semana (respeita os filtros da aba) */}
+          <LeadsWeeklyChart leads={filtered} />
+
+          {/* Recurso: contato por canal — envios reais do log; taxa em "—" */}
+          <LeadChannelResponseCard />
         </>
       )}
     </div>

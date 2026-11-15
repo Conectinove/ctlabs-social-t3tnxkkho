@@ -53,6 +53,10 @@ import { RichTextToolbar } from '@/components/RichTextToolbar'
 import { PencilLine } from 'lucide-react'
 import { fileUrl } from '@/lib/media'
 import { PostAiHelpDialog } from '@/components/posts/PostAiHelpDialog'
+import AiPostPlannerDialog, {
+  type AiPostPlan,
+  fallbackDailySchedule,
+} from '@/components/posts/AiPostPlannerDialog'
 
 const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'text', label: 'Texto', icon: Send },
@@ -105,7 +109,11 @@ export default function CreatePostDialog({
   initialData?: CreatePostInitialData | null
 }) {
   const { user } = useAuth()
-  const { analysis: bestTimes, loading: loadingBestTimes } = useBestTimes(user?.id)
+  const {
+    analysis: bestTimes,
+    loading: loadingBestTimes,
+    posts: bestTimesPosts,
+  } = useBestTimes(user?.id)
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
   const [type, setType] = useState<PostType>('text')
@@ -145,6 +153,7 @@ export default function CreatePostDialog({
   const [createBundleOpen, setCreateBundleOpen] = useState(false)
   const [editingPost, setEditingPost] = useState<Post | null>(null)
   const [aiHelpOpen, setAiHelpOpen] = useState(false)
+  const [aiPlannerOpen, setAiPlannerOpen] = useState(false)
   const contentRef = useRef<HTMLTextAreaElement>(null)
   // Arquivos de mídia existentes que devem ser removidos ao salvar a edição
   const [existingImage, setExistingImage] = useState<string>('')
@@ -488,6 +497,30 @@ export default function CreatePostDialog({
     setScheduledDates(dates)
   }
 
+  /**
+   * Recurso "Planejar com IA": aplica o plano da IA no agendamento em massa.
+   * Preenche scheduledDates (um post por data/hora do plano) e ativa o modo
+   * agendado. Os textos ficam no próprio diálogo (prévia); aqui só as datas.
+   */
+  const applyAiPlan = (plan: AiPostPlan) => {
+    setIsScheduled(true)
+    const dates = plan.posts.map((p) => `${p.date}T${p.time}`)
+    // Histórico insuficiente: fallback honesto em dias consecutivos, mantendo
+    // as horas do plano (sem número inventado de "melhor horário").
+    const withTimes =
+      bestTimes?.hasEnoughHistory || dates.every((d) => !Number.isNaN(new Date(d).getTime()))
+        ? dates
+        : fallbackDailySchedule(plan.posts.length).map(
+            (s, i) => `${s.date}T${plan.posts[i]?.time || s.time}`,
+          )
+    setScheduledDates(withTimes)
+    setBulkCount(Math.max(1, plan.posts.length))
+    toast({
+      title: 'Plano da IA aplicado',
+      description: `${plan.posts.length} ${plan.posts.length === 1 ? 'data adicionada' : 'datas adicionadas'} ao agendamento em massa. Revise e publique.`,
+    })
+  }
+
   const canPublish = () => {
     if (type === 'article') return Boolean(title.trim() && content.trim())
     if (type === 'image') return Boolean(content.trim() || image)
@@ -744,17 +777,30 @@ export default function CreatePostDialog({
         </div>
         <div className="flex items-center justify-between gap-2">
           <RichTextToolbar value={content} onChange={setContent} textareaRef={contentRef} />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setAiHelpOpen(true)}
-            className="h-8 shrink-0 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
-            aria-label="Pedir ajuda à IA para escrever o post"
-          >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden />
-            Pedir ajuda à IA
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAiPlannerOpen(true)}
+              className="h-8 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
+              aria-label="Planejar série de posts com IA"
+            >
+              <Calendar className="h-3.5 w-3.5" aria-hidden />
+              Planejar com IA
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAiHelpOpen(true)}
+              className="h-8 gap-1.5 rounded-full text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
+              aria-label="Pedir ajuda à IA para escrever o post"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              Pedir ajuda à IA
+            </Button>
+          </div>
         </div>
 
         {type === 'image' && preview && (
@@ -1551,6 +1597,12 @@ export default function CreatePostDialog({
           setContent(text)
           setTimeout(() => contentRef.current?.focus(), 50)
         }}
+      />
+      <AiPostPlannerDialog
+        open={aiPlannerOpen}
+        onOpenChange={setAiPlannerOpen}
+        historyPosts={bestTimesPosts}
+        onApplyPlan={applyAiPlan}
       />
     </Dialog>
   )
