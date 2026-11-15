@@ -65,6 +65,7 @@ import { LabsOneDriveDialog } from '@/components/labs/LabsOneDriveDialog'
 import { LabsFirecrawlDialog } from '@/components/labs/LabsFirecrawlDialog'
 import { LabsSkillsDialog, LabsStylesDialog } from '@/components/labs/LabsLibraryDialogs'
 import { LabsHelpDialog } from '@/components/labs/LabsHelpDialog'
+import { LabsTemplateGalleryDialog } from '@/components/labs/LabsTemplateGalleryDialog'
 import { LabsCreativesMode } from '@/components/labs/LabsCreativesMode'
 
 // Modelos fixos dos cards de 2 colunas abaixo do hero com textos verbatim solicitados
@@ -294,6 +295,11 @@ export default function LabsPage() {
   const [skillsDialogOpen, setSkillsDialogOpen] = useState(false)
   const [stylesDialogOpen, setStylesDialogOpen] = useState(false)
   const [helpDialogOpen, setHelpDialogOpen] = useState(false)
+  const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false)
+  const [templateGalleryInitialCategory, setTemplateGalleryInitialCategory] = useState<
+    'destaque' | 'inspire_se' | 'ferramenta' | 'anuncios' | undefined
+  >(undefined)
+  const [templateGalleryKey, setTemplateGalleryKey] = useState(0)
 
   // Integração Google Drive
   const [gdriveDialogOpen, setGdriveDialogOpen] = useState(false)

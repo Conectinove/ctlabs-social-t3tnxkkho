@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T04:05:16.160Z",
+  "generatedAt": "2026-11-15T04:26:32.142Z",
   "collections": [
     {
       "name": "users",
@@ -3524,6 +3524,85 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "labs_creatives_results",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": "@request.auth.id != '' && user = @request.auth.id",
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "briefing",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "tone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "goal",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "variations",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "variations_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "variations_used",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "last_used_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_labs_creatives_results_user_created ON labs_creatives_results (user, created)"
+      ]
     }
   ]
 }
