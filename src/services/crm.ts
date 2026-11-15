@@ -53,6 +53,16 @@ export const CRM_STATUS_LABELS: Record<
     color: '#f59e0b',
     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
   },
+  proposta_enviada: {
+    label: 'Proposta Enviada',
+    color: '#f59e0b',
+    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
+  },
+  negociacao: {
+    label: 'Negociação',
+    color: '#a855f7',
+    badgeClass: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200',
+  },
   ganho: {
     label: 'Ganho (Fechado)',
     color: '#10b981',
@@ -85,6 +95,8 @@ export const CRM_TASK_TYPE_LABELS: Record<string, { label: string; icon: string 
   contato_feito: { label: 'Contato Realizado', icon: 'Send' },
   qualificado: { label: 'Qualificação', icon: 'Target' },
   proposta: { label: 'Acompanhar Proposta', icon: 'Clock' },
+  proposta_enviada: { label: 'Acompanhar Proposta', icon: 'Clock' },
+  negociacao: { label: 'Negociação Final', icon: 'Handshake' },
   ganho: { label: 'Boas-vindas', icon: 'Award' },
   perdido: { label: 'Nutrição Futura', icon: 'HelpCircle' },
 }
@@ -117,10 +129,17 @@ export function getAutoTaskSuggestionForStatus(
         daysOffset: 3,
       }
     case 'proposta':
+    case 'proposta_enviada':
       return {
         title: `Cobrar feedback sobre a proposta com ${leadName}`,
         description: `Verificar se restou alguma dúvida contratual, prazo ou forma de pagamento.`,
         daysOffset: 4,
+      }
+    case 'negociacao':
+      return {
+        title: `Negociação final com ${leadName}`,
+        description: `Alinhar condições finais (valores, prazos e forma de pagamento) e preparar o fechamento.`,
+        daysOffset: 2,
       }
     case 'ganho':
       return {

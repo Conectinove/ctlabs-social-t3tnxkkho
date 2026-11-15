@@ -106,7 +106,7 @@ export function CreateEditLeadDialog({
           title: 'Lead atualizado',
           description:
             status !== previousStatus
-              ? `Status alterado para "${CRM_STATUS_LABELS[status].label}". Tarefa de acompanhamento adicionada em Datas Próximas!`
+              ? `Status alterado para "${CRM_STATUS_LABELS[status]?.label ?? status}". Tarefa de acompanhamento adicionada em Datas Próximas!`
               : `Dados de ${updated.name} atualizados com sucesso.`,
         })
 

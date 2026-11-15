@@ -786,6 +786,8 @@ export type CrmLeadStatus =
   | 'contato_feito'
   | 'qualificado'
   | 'proposta'
+  | 'proposta_enviada'
+  | 'negociacao'
   | 'ganho'
   | 'perdido'
 
@@ -836,6 +838,7 @@ export interface CrmTask {
 
 export type AdCampaignPlatform =
   | 'google_ads'
+  | 'meta_ads'
   | 'instagram'
   | 'facebook'
   | 'tiktok'
@@ -843,6 +846,30 @@ export type AdCampaignPlatform =
   | 'outro'
 
 export type AdCampaignStatus = 'ativo' | 'pausado' | 'concluido' | 'rascunho'
+
+export interface AdCampaignReportMetricSelection {
+  spend: boolean
+  impressions: boolean
+  clicks: boolean
+  ctr: boolean
+  conversions: boolean
+}
+
+export type AdReportSocialNetwork = 'facebook' | 'instagram' | 'linkedin'
+
+export interface AdCampaignReport {
+  id: string
+  creator: string
+  name: string
+  date_from?: string
+  date_to?: string
+  /** Lista de chaves de métrica incluídas, ex.: ["spend","clicks"] */
+  metrics?: string[]
+  /** Ids de ad_campaigns incluídos no relatório */
+  campaign_ids?: string[]
+  created: string
+  updated: string
+}
 
 export interface AdCampaign {
   id: string

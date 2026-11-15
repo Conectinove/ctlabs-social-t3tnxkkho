@@ -60,8 +60,24 @@ export function CrmFunnelDashboard({
       endColor: '#fbbf24',
     },
     {
+      status: 'proposta_enviada',
+      label: '5. Proposta Enviada',
+      color: '#f97316',
+      gradId: 'crmFunnel6',
+      startColor: '#f97316',
+      endColor: '#fb923c',
+    },
+    {
+      status: 'negociacao',
+      label: '6. Negociação',
+      color: '#a855f7',
+      gradId: 'crmFunnel7',
+      startColor: '#a855f7',
+      endColor: '#c084fc',
+    },
+    {
       status: 'ganho',
-      label: '5. Ganhos / Fechados',
+      label: '7. Ganhos / Fechados',
       color: '#10b981',
       gradId: 'crmFunnel5',
       startColor: '#10b981',
@@ -75,11 +91,6 @@ export function CrmFunnelDashboard({
     countsByStatus[l.status] = (countsByStatus[l.status] || 0) + 1
   })
 
-  // Leads que avançaram além de novo (contato, qualificado, proposta, ganho)
-  const contactedOrMore = leads.filter((l) => l.status !== 'novo' && l.status !== 'perdido').length
-  const qualifiedOrMore = leads.filter((l) =>
-    ['qualificado', 'proposta', 'ganho'].includes(l.status),
-  ).length
   const wonCount = countsByStatus['ganho'] || 0
   const lostCount = countsByStatus['perdido'] || 0
 
@@ -168,7 +179,7 @@ export function CrmFunnelDashboard({
         <CardContent className="p-4 sm:p-6 space-y-6">
           <div className="relative w-full max-w-xl mx-auto py-2">
             <svg
-              viewBox="0 0 500 250"
+              viewBox="0 0 500 310"
               className="w-full h-auto drop-shadow-xs overflow-visible"
               preserveAspectRatio="xMidYMid meet"
             >
@@ -188,6 +199,14 @@ export function CrmFunnelDashboard({
                 <linearGradient id="leadGrad4" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#f59e0b" />
                   <stop offset="100%" stopColor="#fbbf24" />
+                </linearGradient>
+                <linearGradient id="leadGrad6" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#f97316" />
+                  <stop offset="100%" stopColor="#fb923c" />
+                </linearGradient>
+                <linearGradient id="leadGrad7" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#a855f7" />
+                  <stop offset="100%" stopColor="#c084fc" />
                 </linearGradient>
                 <linearGradient id="leadGrad5" x1="0%" y1="0%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#10b981" />
@@ -267,20 +286,56 @@ export function CrmFunnelDashboard({
                 4. Proposta ({countsByStatus['proposta'] || 0})
               </text>
 
-              {/* Etapa 5: Ganhos */}
+              {/* Etapa 5: Proposta Enviada */}
               <polygon
-                points="230,204 270,204 258,240 242,240"
+                points="205,204 295,204 268,238 232,238"
+                fill="url(#leadGrad6)"
+                className="cursor-pointer transition hover:opacity-90"
+                onClick={() => onFilterStatus?.('proposta_enviada')}
+              />
+              <text
+                x="250"
+                y="224"
+                textAnchor="middle"
+                fill="#ffffff"
+                fontWeight="bold"
+                fontSize="10"
+              >
+                5. Prop. Enviada ({countsByStatus['proposta_enviada'] || 0})
+              </text>
+
+              {/* Etapa 6: Negociação */}
+              <polygon
+                points="215,243 285,243 272,270 228,270"
+                fill="url(#leadGrad7)"
+                className="cursor-pointer transition hover:opacity-90"
+                onClick={() => onFilterStatus?.('negociacao')}
+              />
+              <text
+                x="250"
+                y="260"
+                textAnchor="middle"
+                fill="#ffffff"
+                fontWeight="bold"
+                fontSize="9"
+              >
+                6. Negociação ({countsByStatus['negociacao'] || 0})
+              </text>
+
+              {/* Etapa 7: Ganhos */}
+              <polygon
+                points="222,275 278,275 270,296 230,296"
                 fill="url(#leadGrad5)"
                 className="cursor-pointer transition hover:opacity-90"
                 onClick={() => onFilterStatus?.('ganho')}
               />
               <text
                 x="250"
-                y="225"
+                y="289"
                 textAnchor="middle"
                 fill="#ffffff"
                 fontWeight="bold"
-                fontSize="11"
+                fontSize="9"
               >
                 Ganhos ({wonCount})
               </text>
