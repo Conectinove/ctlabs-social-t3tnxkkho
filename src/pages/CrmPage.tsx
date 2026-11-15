@@ -28,6 +28,8 @@ import { CrmTasksUpcoming } from '@/components/CrmTasksUpcoming'
 import { CrmKanban } from '@/components/CrmKanban'
 import { CreateEditLeadDialog } from '@/components/CreateEditLeadDialog'
 import { SendLeadEmailDialog } from '@/components/SendLeadEmailDialog'
+import { BulkWhatsAppDialog } from '@/components/crm/BulkWhatsAppDialog'
+import { MessageCircle, CheckSquare, Square } from 'lucide-react'
 import { LeadFollowupConfigDialog } from '@/components/crm/LeadFollowupConfigDialog'
 import CrmIntegrationsSection from '@/components/crm/CrmIntegrationsSection'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
@@ -53,6 +55,7 @@ import {
   List,
   Columns,
   RefreshCcw,
+  X,
 } from 'lucide-react'
 
 export function CrmPage() {
@@ -76,6 +79,28 @@ export function CrmPage() {
   const [emailTargetLead, setEmailTargetLead] = useState<CrmLead | null>(null)
   const [followupDialogOpen, setFollowupDialogOpen] = useState<boolean>(false)
   const [followupLead, setFollowupLead] = useState<CrmLead | null>(null)
+  const [bulkWhatsAppOpen, setBulkWhatsAppOpen] = useState<boolean>(false)
+  const [selectedLeadIds, setSelectedLeadIds] = useState<Set<string>>(new Set())
+  const [selectionMode, setSelectionMode] = useState<boolean>(false)
+
+  const toggleLeadSelection = (id: string) => {
+    setSelectedLeadIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const exitSelectionMode = () => {
+    setSelectionMode(false)
+    setSelectedLeadIds(new Set())
+  }
+
+  const handleOpenBulkWhatsApp = () => {
+    if (selectedLeadIds.size === 0) return
+    setBulkWhatsAppOpen(true)
+  }
 
   const loadData = async () => {
     setLoading(true)
@@ -362,9 +387,61 @@ export function CrmPage() {
                 ))}
               </SelectContent>
             </Select>
+
+            {activeTab === 'lista' &&
+              viewMode === 'lista' &&
+              !loading &&
+              filteredLeads.length > 0 && (
+                <Button
+                  variant={selectionMode ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => (selectionMode ? exitSelectionMode() : setSelectionMode(true))}
+                  className="h-9 text-xs font-bold gap-1.5 shrink-0"
+                >
+                  {selectionMode ? (
+                    <X className="h-3.5 w-3.5" />
+                  ) : (
+                    <CheckSquare className="h-3.5 w-3.5" />
+                  )}
+                  {selectionMode ? 'Sair da seleção' : 'Selecionar'}
+                </Button>
+              )}
           </div>
         )}
       </div>
+
+      {/* Barra de ações de seleção em massa */}
+      {selectionMode && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#4d0cff]/30 bg-[#4d0cff]/5 px-3 py-2">
+          <div className="flex items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setSelectedLeadIds(new Set(filteredLeads.map((l) => l.id)))}
+              className="font-bold text-[#4d0cff] hover:underline"
+            >
+              Selecionar todos
+            </button>
+            <span className="text-zinc-300">|</span>
+            <button
+              type="button"
+              onClick={() => setSelectedLeadIds(new Set())}
+              className="font-bold text-zinc-600 hover:underline"
+            >
+              Limpar
+            </button>
+            <span className="text-zinc-500">{selectedLeadIds.size} lead(s) selecionado(s)</span>
+          </div>
+          <Button
+            size="sm"
+            onClick={handleOpenBulkWhatsApp}
+            disabled={selectedLeadIds.size === 0}
+            className="h-8 text-xs font-bold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            WhatsApp em massa
+          </Button>
+        </div>
+      )}
 
       {/* Conteúdo da Aba Ativa */}
       {activeTab === 'tarefas' ? (
@@ -431,6 +508,23 @@ export function CrmPage() {
                 className="border-zinc-200 shadow-2xs hover:border-zinc-300 transition"
               >
                 <CardContent className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  {/* Checkbox de seleção em massa */}
+                  {selectionMode && (
+                    <button
+                      type="button"
+                      role="checkbox"
+                      aria-checked={selectedLeadIds.has(lead.id)}
+                      onClick={() => toggleLeadSelection(lead.id)}
+                      className="shrink-0 self-start lg:self-center text-[#4d0cff] hover:text-[#3d00e0]"
+                      aria-label={`Selecionar ${lead.name}`}
+                    >
+                      {selectedLeadIds.has(lead.id) ? (
+                        <CheckSquare className="h-5 w-5" />
+                      ) : (
+                        <Square className="h-5 w-5 text-zinc-300" />
+                      )}
+                    </button>
+                  )}
                   {/* Informações do Lead */}
                   <div className="space-y-1.5 flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
@@ -600,6 +694,17 @@ export function CrmPage() {
         open={followupDialogOpen}
         onOpenChange={setFollowupDialogOpen}
         onSuccess={() => loadData()}
+      />
+
+      {/* Modal de Disparo/Agendamento em Massa via WhatsApp (conector real) */}
+      <BulkWhatsAppDialog
+        leads={leads.filter((l) => selectedLeadIds.has(l.id))}
+        open={bulkWhatsAppOpen}
+        onOpenChange={(open) => {
+          setBulkWhatsAppOpen(open)
+          if (!open) exitSelectionMode()
+        }}
+        onSent={() => loadData()}
       />
     </div>
   )

@@ -3,20 +3,34 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Download, Wallet, Users, TrendingUp, AlertCircle } from 'lucide-react'
+import {
+  Download,
+  Wallet,
+  Users,
+  TrendingUp,
+  TrendingDown,
+  AlertCircle,
+  FileDown,
+  Filter,
+} from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { formatBRL } from '@/lib/monetization'
 import type { CrmLeadStatus } from '@/types'
 import { CRM_STATUS_LABELS } from '@/services/crm'
-
-const statusLabelOf = (status: string): string =>
-  (CRM_STATUS_LABELS as Record<string, { label: string }>)[status]?.label || status
+import { LeadRevenuePrintView } from './LeadRevenuePrintView'
+import { SourceRevenueFunnel } from './SourceRevenueFunnel'
 import {
   LeadRevenueRow,
   LeadRevenueSummary,
+  RevenuePeriodComparison,
+  LeadSourceRevenueRow,
   exportLeadRevenueToCSV,
+  exportSourceRevenueToCSV,
   getLeadRevenueSummary,
 } from '@/services/leadRevenue'
+
+const statusLabelOf = (status: string): string =>
+  (CRM_STATUS_LABELS as Record<string, { label: string }>)[status]?.label || status
 
 function moneyOrDash(cents: number | null): string {
   return cents === null ? '—' : formatBRL(cents / 100)
@@ -59,6 +73,22 @@ export function LeadRevenueTab() {
     toast({ title: 'CSV exportado', description: 'Arquivo gerado com BOM UTF-8.' })
   }
 
+  const handleExportSourceCSV = () => {
+    if (!summary) return
+    exportSourceRevenueToCSV({ summary })
+    toast({
+      title: 'CSV do funil por origem exportado',
+      description: 'Arquivo gerado com BOM UTF-8.',
+    })
+  }
+
+  const handleExportPDF = () => {
+    if (!summary) return
+    // Padrão do calendário de agendamentos: a visão dedicada de impressão
+    // (LeadRevenuePrintView) entra no lugar do app via @media print.
+    window.print()
+  }
+
   return (
     <div className="space-y-6">
       {/* Cabeçalho + aviso honesto */}
@@ -71,16 +101,28 @@ export function LeadRevenueTab() {
             entre leads convertidos, sem vínculo real venda↔lead.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleExport}
-          disabled={loading || !summary || summary.rows.length === 0}
-          className="gap-2 shrink-0"
-        >
-          <Download className="h-4 w-4" />
-          Exportar CSV
-        </Button>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            disabled={loading || !summary || summary.rows.length === 0}
+            className="gap-2"
+          >
+            <Download className="h-4 w-4" />
+            Exportar CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportPDF}
+            disabled={loading || !summary || summary.rows.length === 0}
+            className="gap-2"
+          >
+            <FileDown className="h-4 w-4" />
+            Exportar PDF
+          </Button>
+        </div>
       </div>
 
       {/* Cards de totais */}
@@ -158,6 +200,13 @@ export function LeadRevenueTab() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Comparativo: últimos 30 dias vs. 30 anteriores (vendas reais) */}
+      {loading ? (
+        <Skeleton className="h-16 w-full" />
+      ) : (
+        <PeriodComparisonCards comparison={summary?.periodComparison ?? null} />
+      )}
 
       {loading ? (
         <div className="space-y-3">
@@ -257,6 +306,98 @@ export function LeadRevenueTab() {
           </Card>
         </div>
       )}
+
+      {/* Funil de receita por origem do lead (SVG + tabela + CSV) */}
+      {!loading && summary && summary.revenueBySource.length > 0 && (
+        <SourceRevenueFunnel rows={summary.revenueBySource} onExportCSV={handleExportSourceCSV} />
+      )}
+
+      {/* Versão dedicada de impressão (Exportar PDF) — visível apenas no print */}
+      {!loading && summary && summary.rows.length > 0 && <LeadRevenuePrintView summary={summary} />}
+    </div>
+  )
+}
+
+function pctOfDelta(current: number, previous: number): number | null {
+  if (previous <= 0) return null
+  return Math.round(((current - previous) / previous) * 100)
+}
+
+function PeriodComparisonCards({ comparison }: { comparison: RevenuePeriodComparison | null }) {
+  const current = comparison?.current ?? { revenueCents: 0, salesCount: 0 }
+  const previous = comparison?.previous ?? null
+
+  // Período "Tudo" na prática: o resumo é sempre de todos os períodos, e o
+  // comparativo é apenas informativo — sem base anterior, "— sem base".
+  const pct = previous ? pctOfDelta(current.revenueCents, previous.revenueCents) : null
+  const up = pct !== null && pct > 0
+  const down = pct !== null && pct < 0
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+            <TrendingUp className="h-3.5 w-3.5 text-emerald-600" />
+            Receita nos últimos 30 dias (simulada)
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xl font-bold text-zinc-900">
+            {current.revenueCents > 0 ? formatBRL(current.revenueCents / 100) : '—'}
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-1">
+            {current.salesCount} {current.salesCount === 1 ? 'venda' : 'vendas'} no período
+          </p>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+            {down ? (
+              <TrendingDown className="h-3.5 w-3.5 text-rose-600" />
+            ) : (
+              <TrendingUp className="h-3.5 w-3.5 text-zinc-400" />
+            )}
+            Receita nos 30 dias anteriores
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-xl font-bold text-zinc-900">
+            {!previous ? (
+              <span className="text-zinc-400">— sem base no período anterior</span>
+            ) : previous.revenueCents > 0 ? (
+              formatBRL(previous.revenueCents / 100)
+            ) : (
+              '—'
+            )}
+          </p>
+          <p className="text-[11px] text-zinc-500 mt-1">
+            {!previous ? (
+              'Nenhuma venda nos 30 dias anteriores'
+            ) : (
+              <>
+                {previous.salesCount} {previous.salesCount === 1 ? 'venda' : 'vendas'} ·{' '}
+                {pct === null ? (
+                  'sem variação calculável'
+                ) : (
+                  <span
+                    className={
+                      up
+                        ? 'text-emerald-600 font-semibold'
+                        : down
+                          ? 'text-rose-600 font-semibold'
+                          : ''
+                    }
+                  >
+                    {up ? '▲' : down ? '▼' : '→'} {Math.abs(pct)}% vs. anteriores
+                  </span>
+                )}
+              </>
+            )}
+          </p>
+        </CardContent>
+      </Card>
     </div>
   )
 }

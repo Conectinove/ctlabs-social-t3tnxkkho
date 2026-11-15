@@ -330,6 +330,52 @@ export async function getLeadRevenueSummary(options?: {
   }
 }
 
+/** CSV com BOM UTF-8 do funil de receita por origem (padrão do portal). */
+export function exportSourceRevenueToCSV(options: {
+  filename?: string
+  summary: LeadRevenueSummary
+}): void {
+  const { filename = 'receita-por-origem-ctlabs', summary } = options
+  const lines: string[] = []
+
+  lines.push('"FUNIL DE RECEITA POR ORIGEM - CTLABS SOCIAL (RECEITA SIMULADA)"')
+  lines.push(`"Gerado em: ${new Date().toISOString()}"`)
+  lines.push(
+    '"Aviso: Receita SIMULADA por distribuicao deterministica entre leads convertidos - nao ha vinculo real venda/lead"',
+  )
+  lines.push('')
+  lines.push('"ORIGEM","LEADS","CONVERTIDOS","CONVERSAO (%)","RECEITA (R$ SIMULADO)"')
+
+  for (const row of summary.revenueBySource) {
+    const convPct =
+      row.leadsCount > 0 ? Math.round((row.convertedCount / row.leadsCount) * 100) : null
+    const reais =
+      row.revenueCents === null ? '—' : (row.revenueCents / 100).toFixed(2).replace('.', ',')
+    lines.push(
+      `"${(row.label || row.source || '—').replace(/"/g, '""')}",${row.leadsCount},${row.convertedCount},"${convPct === null ? '—' : convPct + '%'}","${reais}"`,
+    )
+  }
+
+  const totalRevenue = summary.revenueBySource.reduce((s, r) => s + (r.revenueCents || 0), 0)
+  const totalLeads = summary.revenueBySource.reduce((s, r) => s + r.leadsCount, 0)
+  const totalConverted = summary.revenueBySource.reduce((s, r) => s + r.convertedCount, 0)
+  lines.push('')
+  lines.push(
+    `"TOTAL",${totalLeads},${totalConverted},"","${(totalRevenue / 100).toFixed(2).replace('.', ',')}"`,
+  )
+
+  const csvContent = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.setAttribute('href', url)
+  link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
 /** CSV com BOM UTF-8, seguindo o padrão dos demais relatórios do portal. */
 export function exportLeadRevenueToCSV(options: {
   filename?: string
