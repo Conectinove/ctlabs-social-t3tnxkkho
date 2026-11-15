@@ -28,6 +28,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible'
+import {
+  LayoutTemplate,
+  Zap,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react'
+import { LabsTemplateGalleryDialog } from '@/components/labs/LabsTemplateGalleryDialog'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
@@ -160,6 +172,10 @@ export default function CreatePostDialog({
   // Arquivos de mídia existentes que devem ser removidos ao salvar a edição
   const [existingImage, setExistingImage] = useState<string>('')
   const [existingVideo, setExistingVideo] = useState<string>('')
+  // Modo rápido "publicar em 2 passos": avançadas recolhidas por padrão.
+  const [quickMode, setQuickMode] = useState(true)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
   const audioRef = useRef<HTMLInputElement>(null)
@@ -202,6 +218,14 @@ export default function CreatePostDialog({
       if (initialData.isScheduled) {
         setIsScheduled(true)
         if (initialData.scheduledDateTime) setScheduledDates([initialData.scheduledDateTime])
+      }
+      if (initialData.editPost) {
+        // Editando um post existente: abre com as opções avançadas expandidas.
+        setQuickMode(false)
+        setAdvancedOpen(true)
+      } else {
+        setQuickMode(true)
+        setAdvancedOpen(false)
       }
       if (initialData.editPost) {
         const post = initialData.editPost
@@ -273,6 +297,10 @@ export default function CreatePostDialog({
     setEditingPost(null)
     setExistingImage('')
     setExistingVideo('')
+    // Volta ao modo rápido "publicar em 2 passos" para a próxima criação.
+    setQuickMode(true)
+    setAdvancedOpen(false)
+    setTemplateGalleryOpen(false)
   }
 
   const selectImage = (file?: File) => {
@@ -744,6 +772,49 @@ export default function CreatePostDialog({
               : 'Compartilhe algo com toda a comunidade Ctlabs.'}
           </DialogDescription>
         </DialogHeader>
+
+        {/* Atalhos visuais no topo: template da galeria + planejador IA (acessíveis sem rolagem) */}
+        {!editingPost && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 px-3 py-2">
+            <span className="flex items-center gap-1 text-[11px] font-bold text-violet-800">
+              <Zap className="h-3.5 w-3.5" />
+              Modo rápido · 2 passos
+           span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setTemplateGalleryOpen(true)}
+              className="h-7 gap-1.5 rounded-full border-violet-200 bg-white text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
+              aria-label="Escolher template da galeria Labs"
+            >
+              <LayoutTemplate className="h-3.5 w-3.5" aria-hidden />
+              Usar template
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAiPlannerOpen(true)}
+              className="h-7 gap-1.5 rounded-full border-violet-200 bg-white text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
+              aria-label="Planejar série de posts com IA"
+            >
+              <Calendar className="h-3.5 w-3.5" aria-hidden />
+              Planejar com IA
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setQuickMode(false)}
+              className="h-7 gap-1.5 rounded-full text-xs font-bold text-violet-600 hover:bg-violet-100"
+              aria-label="Mostrar todas as opções (modo completo)"
+            >
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+              Todas as opções
+            </Button>
+          </div>
+        )}
 
         <div className="flex gap-2 overflow-x-auto pb-1 pt-1 scrollbar-none">
           {POST_TYPES.map((item) => (

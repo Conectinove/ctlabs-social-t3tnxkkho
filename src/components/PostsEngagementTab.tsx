@@ -46,6 +46,7 @@ import {
   countSharesByChannel,
   ShareChannelCount,
 } from '@/services/engagementTracking'
+import EngagementEvolutionChart from '@/components/reports/EngagementEvolutionChart'
 
 interface PostsEngagementTabProps {
   posts: CreatorPostPerformanceItem[]
@@ -383,6 +384,9 @@ export function PostsEngagementTab({
           <div className="text-[10px] text-zinc-500 mt-0.5">Soma de engajamento</div>
         </Card>
       </div>
+
+      {/* ===== Evolução semanal + comparação por tipo de post (SVG, dado real) ===== */}
+      <EngagementEvolutionChart posts={filteredPosts} />
 
       {/* ===== Taxa de engajamento destacada (comparativo de período) ===== */}
       {engagementVariation && (

@@ -25,8 +25,11 @@ import {
   exportPostsPerformanceToCSV,
   postEngagementScoreOf,
 } from '@/services/salesReports'
+import { DEFAULT_WINDOW_DAYS } from '@/lib/performanceComparison'
 import PerformanceSummaryPanel from '@/components/reports/PerformanceSummaryPanel'
+import ExecutivePerformanceBlock from '@/components/reports/ExecutivePerformanceBlock'
 import EngagementHeatmap from '@/components/reports/EngagementHeatmap'
+import { buildPeriodPerformanceSummary } from '@/lib/performanceComparison'
 
 interface PostsPerformanceTabProps {
   posts: CreatorPostPerformanceItem[]
@@ -56,6 +59,12 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
 }) => {
   const [sortField, setSortField] = useState<SortField>('revenue')
   const [sortAsc, setSortAsc] = useState<boolean>(false)
+
+  // Visão executiva no topo: reusa o mecanismo de período existente.
+  const executiveSummary = useMemo(
+    () => buildPeriodPerformanceSummary(posts, DEFAULT_WINDOW_DAYS, 5),
+    [posts],
+  )
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -172,6 +181,9 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Visão executiva: total, média, melhor post e comparação 30d vs 30 anteriores */}
+      <ExecutivePerformanceBlock summary={executiveSummary} allPosts={posts} />
+
       {/* Resumo consolidado: comparativo de período + melhores/piores + CSV */}
       <PerformanceSummaryPanel posts={posts} />
 
