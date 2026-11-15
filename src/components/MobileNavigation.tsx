@@ -17,7 +17,12 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useNotifications } from '@/contexts/NotificationsContext'
 import ProfileAvatar from '@/components/ProfileAvatar'
 
-export default function MobileNavigation() {
+interface MobileNavigationProps {
+  /** Chamado quando o botão de menu (hambúrguer) do header é pressionado. */
+  onMenuClick?: () => void
+}
+
+export default function MobileNavigation({ onMenuClick }: MobileNavigationProps) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const { unreadNotifications, unreadMessages } = useNotifications()
@@ -94,10 +99,10 @@ export default function MobileNavigation() {
             </button>
           )}
           <button
-            onClick={() => navigate('/configuracoes')}
+            onClick={onMenuClick}
             className="grid h-8 w-8 place-items-center rounded-full border text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
-            title="Configurações e menu"
-            aria-label="Abrir configurações e menu"
+            title="Abrir menu"
+            aria-label="Abrir menu de navegação"
           >
             <Menu className="h-4 w-4" />
           </button>

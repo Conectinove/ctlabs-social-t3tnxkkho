@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   ConnectPopupBlockedError,
@@ -15,16 +15,31 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
+  onDisconnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  onConnected?: () => void
+  onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // The consent page, when the browser blocked opening it: offered as a link.
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
+  const lastStatusRef = useRef<ConnectorStatus | null>(null)
+
+  // Notify the parent whenever the status flips (click here, or the focus
+  // listener returning from the consent window).
+  useEffect(() => {
+    if (status === lastStatusRef.current) return
+    const previous = lastStatusRef.current
+    lastStatusRef.current = status
+    if (status === 'connected' && previous !== 'connected') onConnected?.()
+    if (previous === 'connected' && status !== 'connected') onDisconnected?.()
+  }, [status, onConnected, onDisconnected])
 
   useEffect(() => {
     let cancelled = false

@@ -19,6 +19,7 @@ import {
 import type { GoogleAdsRemoteCampaign, MetaAdsRemoteCampaign } from '@/services/ads'
 import type { AdCampaign } from '@/types'
 import { CampaignReportsSection } from '@/components/ads/CampaignReportsSection'
+import { PlatformComparison } from '@/components/ads/PlatformComparison'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { CampaignsDashboardMetrics } from '@/components/CampaignsDashboardMetrics'
 import { CreateEditCampaignDialog } from '@/components/CreateEditCampaignDialog'
@@ -128,41 +129,53 @@ export function AdsCampaignsPage() {
     loadData()
   }, [loadData])
 
-  /** Carrega as campanhas da plataforma remota escolhida, apenas quando conectada. */
-  const loadRemoteCampaigns = useCallback(async () => {
-    setRemoteError(null)
-    if (platform === 'google' && !googleAdsConnected) {
+  /** Carrega as campanhas reais do Google Ads, apenas quando a conta está conectada. */
+  const loadGoogleCampaigns = useCallback(async () => {
+    if (!googleAdsConnected) {
       setRemoteGoogleAds([])
       return
     }
-    if (platform === 'meta' && !facebookConnected) {
-      setRemoteMetaAds([])
-      return
-    }
-
     setRemoteLoading(true)
     try {
-      if (platform === 'google') {
-        const { campaigns, error } = await fetchGoogleAdsCampaigns()
-        setRemoteGoogleAds(campaigns)
-        if (error) setRemoteError(error)
-      } else {
-        const { campaigns, error } = await fetchMetaAdsCampaigns()
-        setRemoteMetaAds(campaigns)
-        if (error) setRemoteError(error)
-      }
+      const { campaigns, error } = await fetchGoogleAdsCampaigns()
+      setRemoteGoogleAds(campaigns)
+      if (error) setRemoteError(error)
     } catch (err) {
       setRemoteError(
-        err instanceof Error ? err.message : 'Não foi possível carregar as campanhas remotas.',
+        err instanceof Error ? err.message : 'Não foi possível carregar as campanhas do Google.',
       )
     } finally {
       setRemoteLoading(false)
     }
-  }, [platform, googleAdsConnected, facebookConnected])
+  }, [googleAdsConnected])
+
+  /** Carrega as campanhas reais da Meta Ads, apenas quando a conta está conectada. */
+  const loadMetaCampaigns = useCallback(async () => {
+    if (!facebookConnected) {
+      setRemoteMetaAds([])
+      return
+    }
+    setRemoteLoading(true)
+    try {
+      const { campaigns, error } = await fetchMetaAdsCampaigns()
+      setRemoteMetaAds(campaigns)
+      if (error) setRemoteError(error)
+    } catch (err) {
+      setRemoteError(
+        err instanceof Error ? err.message : 'Não foi possível carregar as campanhas da Meta.',
+      )
+    } finally {
+      setRemoteLoading(false)
+    }
+  }, [facebookConnected])
 
   useEffect(() => {
-    loadRemoteCampaigns()
-  }, [loadRemoteCampaigns])
+    loadGoogleCampaigns()
+  }, [loadGoogleCampaigns])
+
+  useEffect(() => {
+    loadMetaCampaigns()
+  }, [loadMetaCampaigns])
 
   const handleDeleteCampaign = async () => {
     if (!deletingCampaign) return
@@ -366,10 +379,19 @@ export function AdsCampaignsPage() {
         </Card>
       )}
 
+      <PlatformComparison
+        remoteGoogleAds={remoteGoogleAds}
+        remoteMetaAds={remoteMetaAds}
+        isGoogleConnected={googleAdsConnected}
+        isMetaConnected={facebookConnected}
+      />
+
       <CampaignsDashboardMetrics
         campaigns={campaigns}
-        remoteGoogleAds={remoteCampaigns}
-        isGoogleAdsConnected={connected}
+        remoteGoogleAds={remoteGoogleAds}
+        isGoogleAdsConnected={googleAdsConnected}
+        remoteMetaAds={remoteMetaAds}
+        isMetaAdsConnected={facebookConnected}
       />
 
       <CampaignReportsSection campaigns={campaigns} socialColumns={socialColumns} />

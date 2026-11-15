@@ -1,12 +1,13 @@
+import { useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import AppSidebar from '@/components/AppSidebar'
+import MobileDrawer from '@/components/MobileDrawer'
 import MobileNavigation from '@/components/MobileNavigation'
 import RightRail from '@/components/RightRail'
 
 function LayoutContent() {
   const location = useLocation()
   const isLabsRoute = location.pathname.startsWith('/labs')
-
   const isWideRoute =
     isLabsRoute ||
     location.pathname.startsWith('/relatorios') ||
@@ -31,6 +32,8 @@ function LayoutContent() {
 }
 
 export default function Layout() {
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
   return (
     <div className="min-h-screen bg-white text-[#161616]">
       {/* Link de pular navegação para acessibilidade */}
@@ -42,9 +45,10 @@ export default function Layout() {
       </a>
       <AppSidebar />
       <div className="lg:pl-[286px]">
-        <MobileNavigation />
+        <MobileNavigation onMenuClick={() => setDrawerOpen(true)} />
         <LayoutContent />
       </div>
+      <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   )
 }
