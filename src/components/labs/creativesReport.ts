@@ -146,7 +146,10 @@ function buildBaseSummary(records: LabsCreativeResultRecord[]): CreativeReportSu
   const bestTone = toneComparison[0] ?? null
   const bestGoal = goalComparison[0] ?? null
 
-  const timeline = [...weekBuckets.values()].sort((a, b) => a.ts - b.ts).slice(-8)
+  const timeline = [...weekBuckets.entries()]
+    .sort((a, b) => a[1].ts - b[1].ts)
+    .slice(-8)
+    .map(([label, v]) => ({ label, batches: v.batches, variations: v.variations, used: v.used }))
 
   return {
     totalBatches: records.length,
