@@ -1,16 +1,9 @@
 import PocketBase from 'pocketbase'
 
-// URL do backend via env (nome correto: VITE_POCKETBASE_URL)
-const baseUrl = import.meta.env.VITE_POCKETBASE_URL
+const pb = new PocketBase(import.meta.env.VITE_POCKETBASE_URL)
+pb.autoCancellation(false)
 
-const pb = new PocketBase(baseUrl)
-
-// Blindagem: mantém a sessão viva entre reloads
-pb.authStore.loadFromCookie(document.cookie)
-pb.authStore.onChange(() => {
-  document.cookie = pb.authStore.exportToCookie({ httpOnly: false })
-})
-
-// Export duplo OBRIGATÓRIO (bug recorrente): default + nomeado
 export default pb
+
+// Export nomeado: 6+ serviços importam { pb } — nunca remover (padrão do projeto).
 export { pb }

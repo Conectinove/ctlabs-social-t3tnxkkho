@@ -21,9 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após uma conexão bem-sucedida. */
+  /** Chamado após o connect ter sucesso (padrão do portal — 8+ chamadores passam). */
   onConnected?: () => void
-  /** Chamado após uma desconexão bem-sucedida. */
+  /** Chamado após o disconnect ter sucesso. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)

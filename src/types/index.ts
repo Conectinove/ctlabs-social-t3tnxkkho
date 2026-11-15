@@ -590,6 +590,7 @@ export type NotificationType =
   | 'community_member_joined'
   | 'bundle_purchase'
   | 'scheduled_published'
+  | 'new_lead'
 
 export interface NotificationItem {
   id: string

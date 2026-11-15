@@ -13,16 +13,24 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { streamAssistantChat, AssistantChatError } from '@/services/assistantAgent'
+import { getLabsTemplates } from '@/services/labs'
+import { WEEKDAY_LABELS, formatHour, type BestTimesAnalysis } from '@/hooks/useBestTimes'
 import { Post } from '@/types'
 
 /**
- * "Planejar com IA" no criador de posts: briefing da campanha → o agente
- * nativo (mesmo motor do "Pedir ajuda à IA" e do Labs) devolve um plano em
- * JSON com data/hora/texto de cada post da série → "Aplicar plano" preenche
- * o agendamento em massa do CreatePostDialog.
+ * "Planejar com IA" no criador de posts: briefing da campanha → o AGENTE
+ * nativo (mesmo "ctlabs-manager" do "Pedir ajuda à IA" e do Labs) devolve um
+ * plano em JSON com data/hora/texto de cada post da série → "Aplicar plano"
+ * preenche o agendamento em massa do CreatePostDialog.
  *
- * CANAL REAL: streamAssistantChat → hook assistant_pb.js → agente nativo.
- * Sem OpenAI (503) mostra convite honesto via ConnectorButton — nada simulado.
+ * CANAL REAL: streamAssistantChat → hook assistant_pb.js → $ai.agent, com
+ * streaming SSE. Sem OpenAI (503) mostra convite honesto via ConnectorButton
+ * — nada simulado.
+ *
+ * CONTEXTO REAL enviado com o pedido (não é prompt vazio):
+ * - melhores horários do histórico do usuário (useBestTimes, mesmo cálculo do portal);
+ * - posts já agendados (scheduledDates) para o agente não colidir;
+ * - templates Labs disponíveis como inspiração de formato.
  *
  * Regra do projeto: a PARSING fica aqui; a aplicação do plano (setState em
  * massa) fica no CreatePostDialog via callbacks — o arquivo gigante só muda
@@ -47,6 +55,10 @@ export interface AiPostPlannerDialogProps {
   onOpenChange: (open: boolean) => void
   /** Posts já publicados do criador (histórico para melhores horários). */
   historyPosts: Post[]
+  /** Análise real de melhores horários (useBestTimes) — vai no pedido ao agente. */
+  bestTimes?: BestTimesAnalysis | null
+  /** Datas/horas já agendadas pelo usuário (datetime-local) para evitar colisão. */
+  scheduledSlots?: string[]
   /** Aplica o plano no CreatePostDialog. */
   onApplyPlan: (plan: AiPostPlan) => void
 }
@@ -56,6 +68,8 @@ type Phase = 'idle' | 'streaming' | 'error' | 'not-connected'
 const DAY_MS = 24 * 60 * 60 * 1000
 /** Mínimo de posts publicados para confiar nos melhores horários (useBestTimes). */
 const MIN_HISTORY = 5
+/** Máximo de slots agendados citados no pedido (prompt enxuto). */
+const MAX_SCHEDULED_SLOTS = 30
 
 /** Corta fences ```json ... ``` e devolve o primeiro objeto/array JSON válido. */
 function extractJson(raw: string): unknown {
@@ -112,10 +126,59 @@ export function fallbackDailySchedule(count: number): { date: string; time: stri
   return out
 }
 
+/** Monta o contexto real do criador (horários, agendados, templates) p/ o agente. */
+export function buildPlannerContext(
+  briefing: string,
+  bestTimes: BestTimesAnalysis | null | undefined,
+  scheduledSlots: string[],
+  templateTitles: string[],
+): string {
+  const parts: string[] = []
+  parts.push(`Briefing da campanha: ${briefing}`)
+
+  if (bestTimes?.hasEnoughHistory && bestTimes.bestSlots.length > 0) {
+    const slots = bestTimes.bestSlots.map(
+      (s) =>
+        `${WEEKDAY_LABELS[s.dayOfWeek]} às ${formatHour(s.hour)} (engajamento médio ${s.score.toFixed(1)})`,
+    )
+    parts.push(
+      'Melhores horários do histórico real deste criador: ' +
+        slots.join('; ') +
+        '. Prefira fortemente esses dias e horários.',
+    )
+  } else {
+    parts.push(
+      'Histórico insuficiente para melhores horários — distribua em horários plausíveis entre 08:00 e 21:00.',
+    )
+  }
+
+  const slots = scheduledSlots
+    .filter((s) => s.trim() && !Number.isNaN(new Date(s).getTime()))
+    .slice(0, MAX_SCHEDULED_SLOTS)
+  if (slots.length > 0) {
+    parts.push(
+      'Posts já agendados por este criador (NÃO colida com estes dias/horários; respeite ao menos 30 min de folga): ' +
+        slots.join('; ') +
+        '.',
+    )
+  }
+
+  if (templateTitles.length > 0) {
+    parts.push(
+      'Templates Labs disponíveis (alinhados ao formato quando fizer sentido): ' +
+        templateTitles.slice(0, 10).join('; ') +
+        '.',
+    )
+  }
+  return parts.join('\n\n')
+}
+
 export function AiPostPlannerDialog({
   open,
   onOpenChange,
   historyPosts,
+  bestTimes,
+  scheduledSlots = [],
   onApplyPlan,
 }: AiPostPlannerDialogProps) {
   const [briefing, setBriefing] = useState('')
@@ -146,17 +209,28 @@ export function AiPostPlannerDialog({
     abortRef.current = ctrl
     setPhase('streaming')
     setRaw('')
+
+    // Templates são best-effort: sem them o plano sai igual (nunca bloqueia).
+    let templateTitles: string[] = []
+    try {
+      templateTitles = (await getLabsTemplates({ limit: 10 })).map((t) => t.title).filter(Boolean)
+    } catch {
+      templateTitles = []
+    }
+
+    const message =
+      'Planeje uma série de posts para a rede social Ctlabs Social usando o contexto real abaixo.\n\n' +
+      buildPlannerContext(ask, bestTimes, scheduledSlots, templateTitles) +
+      '\n\nResponda SOMENTE com um JSON válido, sem texto fora dele, no formato: ' +
+      '{"posts":[{"date":"YYYY-MM-DD","time":"HH:MM","text":"texto do post"}]}. ' +
+      'Regras: primeira data a partir de amanhã (datas futuras, nunca passadas), ' +
+      'horários entre 08:00 e 21:00 no fuso local respeitando os melhores horários e as colisões evitadas acima, ' +
+      'de 3 a 6 posts, textos prontos para publicar (podem usar **negrito**, *itálico*, emojis e links), sem repetição.'
+
     let acc = ''
     try {
       await streamAssistantChat({
-        message:
-          'Planeje uma série de posts para a rede social Ctlabs Social. Contexto do criador: ' +
-          ask +
-          '\n\nResponda SOMENTE com um JSON válido, sem texto fora dele, no formato: ' +
-          '{"posts":[{"date":"YYYY-MM-DD","time":"HH:MM","text":"texto do post"}]}. ' +
-          'Regra: primeira data a partir de amanhã (datas futuras, nunca passadas), ' +
-          'horários entre 08:00 e 21:00 no fuso local, de 3 a 6 posts, textos prontos ' +
-          'para publicar (podem usar **negrito**, *itálico*, emojis e links), sem repetição.',
+        message,
         conversationId: null,
         signal: ctrl.signal,
         onToken: (tok) => {
@@ -200,8 +274,9 @@ export function AiPostPlannerDialog({
             Planejar com IA
           </DialogTitle>
           <DialogDescription>
-            Descreva a campanha (assunto, público, objetivo) e a IA devolve um plano de série:
-            datas, horários e texto de cada post. Você revisa e aplica no agendamento em massa.
+            Descreva a campanha e o assistente do portal devolve um plano de série considerando seus
+            melhores horários reais e os posts já agendados. Você revisa e aplica no agendamento em
+            massa.
           </DialogDescription>
         </DialogHeader>
 
@@ -219,6 +294,23 @@ export function AiPostPlannerDialog({
               disabled={busy}
               className="text-sm"
             />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5 text-[10px] text-zinc-500 dark:text-zinc-400">
+            {hasEnoughHistory ? (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                ✓ melhores horários do seu histórico
+              </span>
+            ) : (
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
+                histórico curto — horários livres
+              </span>
+            )}
+            {scheduledSlots.filter((s) => s.trim()).length > 0 && (
+              <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-bold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                {scheduledSlots.filter((s) => s.trim()).length} post(s) já agendado(s)
+              </span>
+            )}
           </div>
 
           {phase === 'not-connected' && (

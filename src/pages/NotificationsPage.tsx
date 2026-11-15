@@ -15,6 +15,7 @@ import {
   Users2,
   Layers,
   Coins,
+  Contact,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
@@ -115,7 +116,9 @@ export default function NotificationsPage() {
       setItems((p) => p.map((n) => (n.id === item.id ? { ...n, read: true } : n)))
       refreshCounts()
     }
-    if (item.post) {
+    if (item.type === 'new_lead') {
+      navigate('/crm')
+    } else if (item.post) {
       navigate(`/post/${item.post}`)
     } else if (item.community && item.expand?.community?.slug) {
       navigate(`/comunidade/${item.expand.community.slug}`)
@@ -197,6 +200,8 @@ export default function NotificationsPage() {
           : 'entrou na sua comunidade'
       case 'scheduled_published':
         return 'seu post agendado foi publicado automaticamente e já está disponível no feed!'
+      case 'new_lead':
+        return 'você tem um novo lead no seu CRM — abra o CRM para acompanhar'
       default:
         return 'interagiu com você'
     }
@@ -227,6 +232,8 @@ export default function NotificationsPage() {
         return <Users2 className="h-4 w-4 text-[#4d0cff]" />
       case 'scheduled_published':
         return <Clock className="h-4 w-4 text-amber-600" />
+      case 'new_lead':
+        return <Contact className="h-4 w-4 text-emerald-600" />
       case 'follow':
       default:
         return <UserPlus className="h-4 w-4 text-emerald-500" />

@@ -1602,6 +1602,8 @@ export default function CreatePostDialog({
         open={aiPlannerOpen}
         onOpenChange={setAiPlannerOpen}
         historyPosts={bestTimesPosts}
+        bestTimes={bestTimes}
+        scheduledSlots={scheduledDates}
         onApplyPlan={applyAiPlan}
       />
     </Dialog>
