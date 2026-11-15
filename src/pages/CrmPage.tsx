@@ -29,6 +29,7 @@ import { CrmKanban } from '@/components/CrmKanban'
 import { CreateEditLeadDialog } from '@/components/CreateEditLeadDialog'
 import { SendLeadEmailDialog } from '@/components/SendLeadEmailDialog'
 import { LeadFollowupConfigDialog } from '@/components/crm/LeadFollowupConfigDialog'
+import CrmIntegrationsSection from '@/components/crm/CrmIntegrationsSection'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { nextFollowupTouchNumber } from '@/services/crm'
 import {
@@ -250,6 +251,9 @@ export function CrmPage() {
           />
         </div>
       </div>
+
+      {/* Integrações de CRM (HubSpot, Pipedrive, Zoho) */}
+      <CrmIntegrationsSection />
 
       {/* Resumo visual do Funil */}
       <CrmFunnelDashboard

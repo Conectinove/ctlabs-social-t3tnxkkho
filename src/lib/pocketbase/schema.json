@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T08:00:15.307Z",
+  "generatedAt": "2026-11-15T08:09:34.893Z",
   "collections": [
     {
       "name": "users",
@@ -3851,6 +3851,75 @@
         "CREATE INDEX idx_ab_post_pair_owner ON ab_post_pair (owner)",
         "CREATE INDEX idx_ab_post_pair_post_a ON ab_post_pair (post_a)",
         "CREATE INDEX idx_ab_post_pair_post_b ON ab_post_pair (post_b)"
+      ]
+    },
+    {
+      "name": "crm_sync_log",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && owner = @request.auth.id",
+        "view": "@request.auth.id != '' && owner = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.owner = @request.auth.id",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "owner",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "platform",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["hubspot", "pipedrive", "zoho"]
+        },
+        {
+          "name": "leads_total",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "leads_exported",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "leads_failed",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["sucesso", "parcial", "erro"]
+        },
+        {
+          "name": "detail",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_crm_sync_log_owner ON crm_sync_log (owner)",
+        "CREATE INDEX idx_crm_sync_log_created ON crm_sync_log (created DESC)"
       ]
     }
   ]
