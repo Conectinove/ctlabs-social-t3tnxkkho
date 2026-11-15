@@ -14,7 +14,7 @@
  */
 import pb from '@/lib/pocketbase/client'
 import { CrmLead } from '@/types'
-import { getLeads } from '@/services/crm'
+import { CRM_SOURCE_LABELS, getLeads } from '@/services/crm'
 import { DEFAULT_SOURCE_KEYS, SalesSourceKey } from '@/services/salesReports'
 
 export interface LeadRevenueRow {
@@ -37,6 +37,31 @@ export interface LeadRevenueSummary {
   topLeads: LeadRevenueRow[]
   transactionsTotal: number
   attributionNote: string
+  /** Últimos 30 dias vs. 30 anteriores (vendas reais das 7 coleções). */
+  periodComparison: RevenuePeriodComparison
+  /** Receita (simulada) agrupada pela origem do lead no CRM. */
+  revenueBySource: LeadSourceRevenueRow[]
+}
+
+export interface RevenueWindowTotals {
+  revenueCents: number
+  salesCount: number
+}
+
+export interface RevenuePeriodComparison {
+  /** Janela atual: últimos 30 dias. */
+  current: RevenueWindowTotals
+  /** 30 dias anteriores — null quando NENHUMA venda caiu na janela (sem base). */
+  previous: RevenueWindowTotals | null
+}
+
+export interface LeadSourceRevenueRow {
+  source: string
+  label: string
+  leadsCount: number
+  convertedCount: number
+  /** null quando a origem não tem receita atribuída → "—" honesto. */
+  revenueCents: number | null
 }
 
 /** Mescla determinística a partir do conteúdo (estável entre execuções). */
@@ -186,6 +211,38 @@ export async function getLeadRevenueSummary(options?: {
   )
   const totalRevenueCents = inScope.reduce((sum, t) => sum + (t.amount_cents || 0), 0)
 
+  // ---- Comparativo de períodos: últimos 30 dias vs. 30 anteriores ----
+  // Receita de VENDAS REAIS (não simulada nesta leitura: são as transações
+  // das 7 coleções, somadas por janela de data). Sem venda na janela
+  // anterior → previous = null → o card mostra "— sem base".
+  const nowMs = Date.now()
+  const DAY_MS = 24 * 60 * 60 * 1000
+  const currentStart = nowMs - 30 * DAY_MS
+  const previousStart = nowMs - 60 * DAY_MS
+  let currentRevenue = 0
+  let currentCount = 0
+  let previousRevenue = 0
+  let previousCount = 0
+  for (const t of inScope) {
+    const ms = t.created ? new Date(t.created).getTime() : NaN
+    if (Number.isNaN(ms)) continue
+    if (ms >= currentStart) {
+      currentRevenue += t.amount_cents || 0
+      currentCount++
+    } else if (ms >= previousStart) {
+      previousRevenue += t.amount_cents || 0
+      previousCount++
+    }
+  }
+  const periodComparison: RevenuePeriodComparison = {
+    current: { revenueCents: currentRevenue, salesCount: currentCount },
+    // Sem NENHUMA venda nos 30 dias anteriores → sem base para comparar.
+    previous:
+      previousCount > 0 || previousRevenue > 0
+        ? { revenueCents: previousRevenue, salesCount: previousCount }
+        : null,
+  }
+
   const converted = leads.filter((l) => {
     const s = (l.status || '').toLowerCase()
     return s === 'ganho' || s === 'won' || s === 'concluido' || s === 'concluído'
@@ -221,6 +278,43 @@ export async function getLeadRevenueSummary(options?: {
   const averageRevenueCents =
     withRevenue.length > 0 ? Math.round(totalRevenueCents / withRevenue.length) : null
 
+  // ---- Funil de receita por origem do lead (fonte: campo source de crm_leads) ----
+  // A receita por lead é simulada; aqui ela é somada POR ORIGEM. Origem sem
+  // nenhum lead convertido (ou sem receita atribuída) → revenueCents null → "—".
+  const bySource = new Map<string, { leads: number; converted: number; cents: number }>()
+  for (const lead of leads) {
+    const key = lead.source || 'outro'
+    const agg = bySource.get(key) || { leads: 0, converted: 0, cents: 0 }
+    agg.leads++
+    const s = (lead.status || '').toLowerCase()
+    const isConverted = s === 'ganho' || s === 'won' || s === 'concluido' || s === 'concluído'
+    if (isConverted) agg.converted++
+    bySource.set(key, agg)
+  }
+  for (const row of rows) {
+    if (row.revenueCents !== null && row.revenueCents > 0) {
+      const key = row.source || 'outro'
+      const agg = bySource.get(key)
+      if (agg) agg.cents += row.revenueCents
+    }
+  }
+  const knownSources = Object.keys(CRM_SOURCE_LABELS)
+  const sourceKeys = Array.from(new Set([...knownSources, ...Array.from(bySource.keys())]))
+  const revenueBySource: LeadSourceRevenueRow[] = sourceKeys.map((source) => {
+    const agg = bySource.get(source)
+    const cents = agg?.cents || 0
+    return {
+      source,
+      label: (CRM_SOURCE_LABELS as Record<string, string>)[source] || source,
+      leadsCount: agg?.leads || 0,
+      convertedCount: agg?.converted || 0,
+      revenueCents: cents > 0 ? cents : null,
+    }
+  })
+  revenueBySource.sort(
+    (a, b) => (b.revenueCents || 0) - (a.revenueCents || 0) || b.leadsCount - a.leadsCount,
+  )
+
   return {
     rows,
     leadsWithRevenue: withRevenue.length,
@@ -229,6 +323,8 @@ export async function getLeadRevenueSummary(options?: {
     averageRevenueCents,
     topLeads,
     transactionsTotal: inScope.length,
+    periodComparison,
+    revenueBySource,
     attributionNote:
       'Receita SIMULADA: distribuição determinística entre leads convertidos — não há vínculo real venda↔lead no banco.',
   }
