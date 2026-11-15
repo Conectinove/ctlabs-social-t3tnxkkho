@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   BarChart3,
   Download,
@@ -8,6 +8,8 @@ import {
   Palette,
   FileText,
   Sparkles,
+  Trophy,
+  TrendingUp,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
@@ -17,9 +19,13 @@ import { getMyCreativeResults, type LabsCreativeResultRecord } from '@/services/
 import {
   buildCreativeReport,
   exportCreativeReportToCSV,
+  EMPTY_FILTERS,
+  filterRecords,
+  type CreativeReportFilters,
   type CreativeReportSummary,
 } from './creativesReport'
-import { toneLabelOf, goalLabelOf } from './creativesShared'
+import { TONE_OPTIONS, GOAL_OPTIONS } from './creativesShared'
+import { CreativeEvolutionChart } from './CreativeEvolutionChart'
 
 interface CreativeReportSectionProps {
   refreshKey: number
@@ -27,13 +33,15 @@ interface CreativeReportSectionProps {
 
 /**
  * Relatório de desempenho dos criativos do Labs: métricas agregadas dos lotes
- * persistidos (coleção labs_creatives_results) + exportação CSV com BOM.
+ * persistidos (labs_creatives_results), filtros por tom/objetivo, comparativos
+ * entre lotes (melhor tom/objetivo e taxa de uso), gráfico de evolução semanal
+ * e exportação CSV que respeita os filtros ativos.
  */
 export function CreativeReportSection({ refreshKey }: CreativeReportSectionProps) {
   const [records, setRecords] = useState<LabsCreativeResultRecord[]>([])
   const [loading, setLoading] = useState(true)
-  const [summary, setSummary] = useState<CreativeReportSummary | null>(null)
   const [open, setOpen] = useState(false)
+  const [filters, setFilters] = useState<CreativeReportFilters>(EMPTY_FILTERS)
 
   useEffect(() => {
     let cancelled = false
@@ -43,12 +51,8 @@ export function CreativeReportSection({ refreshKey }: CreativeReportSectionProps
         const list = await getMyCreativeResults(200)
         if (cancelled) return
         setRecords(list)
-        setSummary(buildCreativeReport(list))
       } catch {
-        if (!cancelled) {
-          setRecords([])
-          setSummary(null)
-        }
+        if (!cancelled) setRecords([])
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -59,7 +63,15 @@ export function CreativeReportSection({ refreshKey }: CreativeReportSectionProps
     }
   }, [refreshKey])
 
-  const hasData = !!summary && summary.totalVariations > 0
+  const summary: CreativeReportSummary | null = useMemo(
+    () => (records.length ? buildCreativeReport(records, filters) : null),
+    [records, filters],
+  )
+
+  const filteredCount = useMemo(() => filterRecords(records, filters).length, [records, filters])
+
+  const hasData = records.length > 0
+  const filtersActive = filters.tone !== 'all' || filters.goal !== 'all'
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="mt-4">
@@ -97,6 +109,34 @@ export function CreativeReportSection({ refreshKey }: CreativeReportSectionProps
             </div>
           ) : (
             <div className="space-y-4">
+              {/* Filtros por tom e objetivo */}
+              <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                <ReportFilterRow
+                  label="Tom"
+                  value={filters.tone}
+                  options={[
+                    { value: 'all', label: 'Todos os tons' },
+                    ...TONE_OPTIONS.map((t) => ({ value: t.value, label: t.label })),
+                  ]}
+                  onChange={(tone) => setFilters((f) => ({ ...f, tone }))}
+                />
+                <ReportFilterRow
+                  label="Objetivo"
+                  value={filters.goal}
+                  options={[
+                    { value: 'all', label: 'Todos os objetivos' },
+                    ...GOAL_OPTIONS.map((g) => ({ value: g.value, label: g.label })),
+                  ]}
+                  onChange={(goal) => setFilters((f) => ({ ...f, goal }))}
+                />
+                {filtersActive && (
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Mostrando {filteredCount} de {records.length} lote(s). Comparativos e gráfico
+                    consideram sempre o histórico completo.
+                  </p>
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <ReportMetric
                   icon={<Megaphone className="h-3.5 w-3.5" aria-hidden />}
@@ -118,6 +158,32 @@ export function CreativeReportSection({ refreshKey }: CreativeReportSectionProps
                   label="Taxa de uso"
                   value={`${summary!.usageRate}%`}
                 />
+              </div>
+
+              {/* Comparativos entre lotes */}
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <ComparisonCard
+                  icon={<Trophy className="h-3.5 w-3.5 text-amber-500" aria-hidden />}
+                  title="Melhor tom de voz"
+                  best={summary!.bestTone}
+                  rows={summary!.toneComparison}
+                  emptyText="Sem lotes suficientes para comparar tons."
+                />
+                <ComparisonCard
+                  icon={<Target className="h-3.5 w-3.5 text-emerald-500" aria-hidden />}
+                  title="Melhor objetivo"
+                  best={summary!.bestGoal}
+                  rows={summary!.goalComparison}
+                  emptyText="Sem lotes suficientes para comparar objetivos."
+                />
+              </div>
+
+              {/* Gráfico de evolução (SVG, padrão do dashboard de vendas) */}
+              <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-zinc-500">
+                  <TrendingUp className="h-3 w-3" aria-hidden /> Evolução das gerações
+                </p>
+                <CreativeEvolutionChart timeline={summary!.timeline} />
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -156,11 +222,11 @@ export function CreativeReportSection({ refreshKey }: CreativeReportSectionProps
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => exportCreativeReportToCSV(records)}
+                  onClick={() => exportCreativeReportToCSV(records, filters)}
                   className="rounded-full text-[11px] font-bold"
                 >
                   <Download className="mr-1.5 h-3 w-3" aria-hidden />
-                  Exportar CSV
+                  Exportar CSV{filtersActive ? ' (com filtros)' : ''}
                 </Button>
               </div>
             </div>
@@ -168,6 +234,80 @@ export function CreativeReportSection({ refreshKey }: CreativeReportSectionProps
         </div>
       </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+function ReportFilterRow({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: Array<{ value: string; label: string }>
+  onChange: (value: string) => void
+}) {
+  return (
+    <label className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-zinc-500">
+      {label}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="flex-1 rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1.5 text-xs font-medium normal-case text-zinc-700 outline-none focus:border-[#4d0cff] dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function ComparisonCard({
+  icon,
+  title,
+  best,
+  rows,
+  emptyText,
+}: {
+  icon: React.ReactNode
+  title: string
+  best: { label: string; usageRate: number; batches: number } | null
+  rows: Array<{ label: string; batches: number; usageRate: number }>
+  emptyText: string
+}) {
+  const maxRate = Math.max(1, ...rows.map((r) => r.usageRate))
+  return (
+    <div className="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+      <p className="mb-2 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-zinc-500">
+        {icon} {title}
+      </p>
+      {!best ? (
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">{emptyText}</p>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs text-zinc-600 dark:text-zinc-300">
+            <span className="font-black text-zinc-900 dark:text-white">{best.label}</span> lidera
+            com <span className="font-bold">{best.usageRate}%</span> de uso em {best.batches}{' '}
+            lote(s).
+          </p>
+          {rows.map((r) => (
+            <div key={r.label}>
+              <div className="mb-0.5 flex items-center justify-between text-[11px]">
+                <span className="font-bold text-zinc-700 dark:text-zinc-200">{r.label}</span>
+                <span className="text-zinc-400">
+                  {r.usageRate}% · {r.batches} lote(s)
+                </span>
+              </div>
+              <Progress value={(r.usageRate / maxRate) * 100} className="h-1.5" />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -218,4 +358,4 @@ function DistributionCard({
 }
 
 // toneLabelOf/goalLabelOf permanecem importados para uso futuro do detalhe por lote
-export { toneLabelOf, goalLabelOf as _goalLabelOf }
+export { toneLabelOf, goalLabelOf as _goalLabelOf } from './creativesShared'

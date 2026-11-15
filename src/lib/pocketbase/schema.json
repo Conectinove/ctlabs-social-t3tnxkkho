@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T05:00:04.167Z",
+  "generatedAt": "2026-11-15T05:04:43.738Z",
   "collections": [
     {
       "name": "users",
@@ -2775,7 +2775,18 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["destaque", "inspire_se", "ferramenta", "anuncios"]
+          "selectValues": [
+            "destaque",
+            "inspire_se",
+            "ferramenta",
+            "anuncios",
+            "lancamento",
+            "prova_social",
+            "promocao",
+            "educativo",
+            "storytelling",
+            "evento"
+          ]
         },
         {
           "name": "media_type",

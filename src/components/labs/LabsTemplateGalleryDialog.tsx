@@ -17,6 +17,22 @@ import type { LabsTemplate } from '@/types'
 
 const CATEGORY_OTHER = 'Geral'
 
+/** Slugs do select `category` → rótulo amigável (com fallback pro slug). */
+const CATEGORY_LABELS: Record<string, string> = {
+  geral: 'Geral',
+  ideacao: 'Ideação',
+  copywriting: 'Copywriting',
+  roteiro: 'Roteiro',
+  lancamento: 'Lançamento',
+  prova_social: 'Prova social',
+  promocao: 'Promoção',
+  educativo: 'Educativo',
+  storytelling: 'Storytelling',
+  evento: 'Evento',
+}
+
+const categoryLabelOf = (slug: string) => CATEGORY_LABELS[slug] ?? slug
+
 interface LabsTemplateGalleryDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -137,7 +153,7 @@ export function LabsTemplateGalleryDialog({
             {categories.map((cat) => (
               <CategoryChip
                 key={cat}
-                label={cat}
+                label={categoryLabelOf(cat)}
                 active={category === cat}
                 onClick={() => setCategory(cat)}
               />
@@ -183,7 +199,7 @@ export function LabsTemplateGalleryDialog({
                         {t.description || t.prompt_template || '—'}
                       </p>
                       <Badge variant="outline" className="mt-1.5 text-[10px]">
-                        {cat}
+                        {categoryLabelOf(cat)}
                       </Badge>
                     </button>
                   )

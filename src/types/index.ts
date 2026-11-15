@@ -740,7 +740,21 @@ export interface AmbassadorLevelInfo {
 export type LabsMediaType = 'geral' | 'video' | 'imagem' | 'audio' | '3d' | 'html'
 export type LabsQuality = 'standard' | 'hd' | 'ultra'
 export type LabsCanvasStatus = 'rascunho' | 'fila_demo' | 'concluido' | 'falhou'
-export type LabsTemplateCategory = 'destaque' | 'inspire_se' | 'ferramenta' | 'anuncios'
+export type LabsTemplateCategory =
+  | 'destaque'
+  | 'inspire_se'
+  | 'ferramenta'
+  | 'anuncios'
+  | 'geral'
+  | 'ideacao'
+  | 'copywriting'
+  | 'roteiro'
+  | 'lancamento'
+  | 'prova_social'
+  | 'promocao'
+  | 'educativo'
+  | 'storytelling'
+  | 'evento'
 
 export interface LabsCanvas {
   id: string
