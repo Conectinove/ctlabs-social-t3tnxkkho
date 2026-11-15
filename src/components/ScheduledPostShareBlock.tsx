@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Facebook, Instagram, Linkedin, Link2, Share2 } from 'lucide-react'
+import { Facebook, Instagram, Linkedin, Link2, Share2, MessageCircle, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
 import { listConnectors, type ConnectorStatus } from '@/lib/skipConnectors'
@@ -8,6 +8,8 @@ import {
   shareToFacebook,
   shareToInstagram,
   shareToLinkedIn,
+  shareToWhatsApp,
+  shareToTelegram,
 } from '@/lib/socialShare'
 import type { Post } from '@/types'
 
@@ -15,6 +17,12 @@ const NETWORK_META = [
   { toolkit: 'facebook', label: 'Facebook', icon: Facebook },
   { toolkit: 'instagram', label: 'Instagram', icon: Instagram },
   { toolkit: 'linkedin', label: 'LinkedIn', icon: Linkedin },
+] as const
+
+/** Redes sem conector de conta: compartilhamento direto por link (wa.me / t.me). */
+const DIRECT_SHARE_META = [
+  { kind: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+  { kind: 'telegram', label: 'Telegram', icon: Send },
 ] as const
 
 interface ScheduledPostShareBlockProps {
@@ -25,9 +33,9 @@ interface ScheduledPostShareBlockProps {
 
 /**
  * Bloco "Compartilhar nas redes" para posts agendados já publicados: mostra
- * legenda pronta (texto + link) e botões por rede conectada do usuário. Redes
- * sem conector recebem o convite honesto para conectar nas Configurações.
- * Instagram não tem share URL web aberta — copia legenda+link (padrão do app).
+ * legenda pronta (texto + link) e botões por rede. Redes com conector (Facebook,
+ * Instagram, LinkedIn) respeitam o estado de conexão; WhatsApp e Telegram usam
+ * compartilhamento direto por link, sempre disponível.
  */
 export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareBlockProps) {
   const { toast } = useToast()
@@ -61,7 +69,7 @@ export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareB
   const caption = buildCaption(post)
   const url = `${window.location.origin}/post/${post.id}`
 
-  const shareTo = async (network: (typeof NETWORK_META)[number]['label'], kind: string) => {
+  const shareTo = async (network: string, kind: string) => {
     if (kind === 'instagram') {
       try {
         await copyToClipboard(`${caption}\n\n${url}`)
@@ -79,8 +87,16 @@ export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareB
     try {
       if (kind === 'facebook') shareToFacebook(url, caption)
       else if (kind === 'linkedin') shareToLinkedIn(url)
+      else if (kind === 'whatsapp') shareToWhatsApp(url, caption)
+      else if (kind === 'telegram') shareToTelegram(url, caption)
       setCopiedKey(kind)
       setTimeout(() => setCopiedKey(null), 2000)
+      if (kind === 'whatsapp' || kind === 'telegram') {
+        toast({
+          title: `${network} aberto em nova aba`,
+          description: 'A mensagem já vai com a legenda e o link preenchidos.',
+        })
+      }
     } catch {
       toast({ title: 'Não foi possível compartilhar', variant: 'destructive' })
     }
@@ -152,6 +168,18 @@ export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareB
               </Button>
             )
           })}
+          {DIRECT_SHARE_META.map(({ kind, label, icon: Icon }) => (
+            <Button
+              key={kind}
+              size="sm"
+              variant="outline"
+              onClick={() => shareTo(label, kind)}
+              className="h-7 rounded-full px-3 text-[11px] font-bold"
+            >
+              <Icon className="mr-1 h-3 w-3" aria-hidden />
+              {copiedKey === kind ? 'Aberto!' : `Compartilhar no ${label}`}
+            </Button>
+          ))}
           <Button
             size="sm"
             variant="ghost"

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Sparkles,
@@ -80,7 +80,8 @@ interface AttachedFile {
 
 export default function LabsPage() {
   const navigate = useNavigate()
-  const { isAuthenticated } = useAuth()
+  const { user } = useAuth()
+  const isAuthenticated = Boolean(user)
 
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<MediaMode>('imagem')
@@ -113,7 +114,7 @@ export default function LabsPage() {
     setRecent(canvases)
   }
 
-  useMemo(() => {
+  useEffect(() => {
     void loadRecent()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated])
@@ -598,17 +599,17 @@ export default function LabsPage() {
       <LabsSkillsDialog
         open={skillsOpen}
         onOpenChange={setSkillsOpen}
-        onUseSkill={(skill) => {
+        onUseSkill={(name, command) => {
           setSkillsOpen(false)
-          injectIntoPrompt(skill.name || 'Skill', skill.content)
+          injectIntoPrompt(name || 'Skill', command)
         }}
       />
       <LabsStylesDialog
         open={stylesOpen}
         onOpenChange={setStylesOpen}
-        onUseStyle={(style) => {
+        onUseStyle={(name, description) => {
           setStylesOpen(false)
-          injectIntoPrompt(style.name || 'Estilo', style.content)
+          injectIntoPrompt(name || 'Estilo', description)
         }}
       />
       <LabsStoryBibleDialog

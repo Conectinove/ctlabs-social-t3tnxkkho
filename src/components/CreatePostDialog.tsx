@@ -118,7 +118,8 @@ export default function CreatePostDialog({
   const [streamTitle, setStreamTitle] = useState('')
   const [streamUrl, setStreamUrl] = useState('')
   const [isScheduled, setIsScheduled] = useState(false)
-  const [scheduledDateTime, setScheduledDateTime] = useState('')
+  // Agendamento em massa: várias datas/horas — um post agendado para cada
+  const [scheduledDates, setScheduledDates] = useState<string[]>([''])
   const [loading, setLoading] = useState(false)
   const [createBundleOpen, setCreateBundleOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -162,7 +163,7 @@ export default function CreatePostDialog({
       if (initialData.price) setPrice(initialData.price)
       if (initialData.isScheduled) {
         setIsScheduled(true)
-        if (initialData.scheduledDateTime) setScheduledDateTime(initialData.scheduledDateTime)
+        if (initialData.scheduledDateTime) setScheduledDates([initialData.scheduledDateTime])
       }
     }
   }, [open, initialData])
@@ -195,7 +196,7 @@ export default function CreatePostDialog({
     setStreamTitle('')
     setStreamUrl('')
     setIsScheduled(false)
-    setScheduledDateTime('')
+    setScheduledDates([''])
   }
 
   const selectImage = (file?: File) => {
@@ -354,23 +355,26 @@ export default function CreatePostDialog({
       })
       return
     }
-    if (isScheduled && !scheduledDateTime) {
-      toast({
-        title: 'Informe data e hora do agendamento',
-        description: 'Selecione quando este post deverá ser publicado.',
-        variant: 'destructive',
-      })
-      return
-    }
-    if (isScheduled && scheduledDateTime) {
-      const scheduledMs = new Date(scheduledDateTime).getTime()
-      if (isNaN(scheduledMs) || scheduledMs <= Date.now()) {
+    if (isScheduled) {
+      const dates = scheduledDates.map((d) => d.trim()).filter(Boolean)
+      if (!dates.length) {
         toast({
-          title: 'Data de agendamento inválida',
-          description: 'A data e hora do agendamento devem ser futuras.',
+          title: 'Informe data e hora do agendamento',
+          description: 'Selecione pelo menos uma data futura para este post.',
           variant: 'destructive',
         })
         return
+      }
+      for (const date of dates) {
+        const scheduledMs = new Date(date).getTime()
+        if (isNaN(scheduledMs) || scheduledMs <= Date.now()) {
+          toast({
+            title: 'Data de agendamento inválida',
+            description: 'Todas as datas e horas do agendamento devem ser futuras.',
+            variant: 'destructive',
+          })
+          return
+        }
       }
     }
     if (!canPublish()) {
@@ -391,40 +395,52 @@ export default function CreatePostDialog({
       const priceCentsComputed = isPaid
         ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0
         : 0
-      const post = await createPost({
-        title: type === 'article' ? title.trim() : undefined,
-        content: content.trim(),
-        image,
-        video,
-        gifUrl: type === 'gif' ? gifUrl.trim() : '',
-        pollQuestion: type === 'poll' ? pollQuestion.trim() : '',
-        pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
-        pollOptionImages: type === 'poll' ? pollOptionImages : [],
-        audio: type === 'audio' ? audio : null,
-        isExclusive,
-        isPaid,
-        priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
-        isSponsored,
-        sponsorName: isSponsored ? sponsorName.trim() || undefined : undefined,
-        sponsorFeeCents: isSponsored ? SPONSORED_POST_FEE_CENTS : undefined,
-        community: communityId,
-        group: groupId,
-        is_live_post: livePost,
-        stream_title: streamTitle,
-        stream_url: streamUrl,
-        stream_platform: livePost ? 'Externo' : '',
-        scheduledAt:
-          isScheduled && scheduledDateTime ? new Date(scheduledDateTime).toISOString() : null,
-      })
-      const createdPost = { ...post, expand: { ...post.expand, author: user } }
-      onCreated?.(createdPost)
+      const dates = isScheduled
+        ? Array.from(new Set(scheduledDates.map((d) => d.trim()).filter(Boolean)))
+        : ['']
+      const createdPosts: Post[] = []
+      for (const date of dates) {
+        const post = await createPost({
+          title: type === 'article' ? title.trim() : undefined,
+          content: content.trim(),
+          image,
+          video,
+          gifUrl: type === 'gif' ? gifUrl.trim() : '',
+          pollQuestion: type === 'poll' ? pollQuestion.trim() : '',
+          pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
+          pollOptionImages: type === 'poll' ? pollOptionImages : [],
+          audio: type === 'audio' ? audio : null,
+          isExclusive,
+          isPaid,
+          priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
+          isSponsored,
+          sponsorName: isSponsored ? sponsorName.trim() || undefined : undefined,
+          sponsorFeeCents: isSponsored ? SPONSORED_POST_FEE_CENTS : undefined,
+          community: communityId,
+          group: groupId,
+          is_live_post: livePost,
+          stream_title: streamTitle,
+          stream_url: streamUrl,
+          stream_platform: livePost ? 'Externo' : '',
+          scheduledAt: isScheduled ? new Date(date).toISOString() : null,
+        })
+        createdPosts.push({ ...post, expand: { ...post.expand, author: user } })
+      }
+      createdPosts.forEach((createdPost) => onCreated?.(createdPost))
       onSuccess?.()
       reset()
       onOpenChange(false)
       toast({
-        title: isScheduled ? 'Publicação agendada!' : 'Publicação criada!',
+        title:
+          isScheduled && dates.length > 1
+            ? `${dates.length} publicações agendadas!`
+            : isScheduled
+              ? 'Publicação agendada!'
+              : 'Publicação criada!',
         description: isScheduled
-          ? `Agendado para ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(scheduledDateTime))}. Visível apenas para você até a hora marcada.`
+          ? dates.length > 1
+            ? 'Um post foi criado para cada data — confira na aba Agendados do seu perfil.'
+            : `Agendado para ${new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(dates[0]))}. Visível apenas para você até a hora marcada.`
           : isExclusive
             ? 'Ela está visível apenas para assinantes.'
             : isPaid
@@ -984,7 +1000,7 @@ export default function CreatePostDialog({
               onClick={() => {
                 const next = !isScheduled
                 setIsScheduled(next)
-                if (next && !scheduledDateTime) {
+                if (next && !scheduledDates.some((d) => d)) {
                   // Sugestão padrão: 1 hora à frente
                   const defaultDate = new Date(Date.now() + 60 * 60 * 1000)
                   const localIso = new Date(
@@ -992,7 +1008,7 @@ export default function CreatePostDialog({
                   )
                     .toISOString()
                     .slice(0, 16)
-                  setScheduledDateTime(localIso)
+                  setScheduledDates([localIso])
                 }
               }}
               className={cn(
@@ -1013,19 +1029,48 @@ export default function CreatePostDialog({
             <div className="space-y-2 pt-1 border-t border-zinc-200/60">
               <label className="text-[11px] font-bold text-zinc-700 flex items-center gap-1.5">
                 <Clock className="h-3.5 w-3.5 text-amber-600" />
-                Data e horário da publicação
+                Datas e horários da publicação
               </label>
-              <Input
-                type="datetime-local"
-                value={scheduledDateTime}
-                onChange={(e) => setScheduledDateTime(e.target.value)}
-                min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-                  .toISOString()
-                  .slice(0, 16)}
-                className="text-xs bg-white"
-              />
+              {scheduledDates.map((date, index) => (
+                <div key={index} className="flex items-center gap-1.5">
+                  <Input
+                    type="datetime-local"
+                    value={date}
+                    onChange={(e) =>
+                      setScheduledDates((prev) =>
+                        prev.map((d, i) => (i === index ? e.target.value : d)),
+                      )
+                    }
+                    min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+                      .toISOString()
+                      .slice(0, 16)}
+                    className="text-xs bg-white"
+                  />
+                  {scheduledDates.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setScheduledDates((prev) => prev.filter((_, i) => i !== index))
+                      }
+                      aria-label="Remover esta data"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-200 text-zinc-500 transition hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() => setScheduledDates((prev) => [...prev, ''])}
+                className="flex items-center gap-1 text-[11px] font-bold text-[#4d0cff] hover:underline"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Adicionar outra data (agendamento em massa)
+              </button>
               <p className="text-[10px] text-amber-700 font-medium">
-                🕒 Enquanto estiver agendado, o post ficará visível apenas para você com o selo{' '}
+                🕒 Com várias datas, um post é criado para cada uma. Enquanto estiver agendado, o
+                post ficará visível apenas para você com o selo{' '}
                 <span className="font-bold">🕒 Agendado</span>.
               </p>
             </div>
@@ -1105,7 +1150,9 @@ export default function CreatePostDialog({
                 ) : (
                   <>
                     <Calendar className="mr-2 h-4 w-4" />
-                    Agendar
+                    {scheduledDates.filter(Boolean).length > 1
+                      ? `Agendar ${scheduledDates.filter(Boolean).length} posts`
+                      : 'Agendar'}
                   </>
                 )}
               </Button>
