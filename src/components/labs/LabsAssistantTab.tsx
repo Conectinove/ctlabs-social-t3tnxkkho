@@ -26,16 +26,18 @@ import {
 } from '@/services/assistantAgent'
 
 const SUGGESTIONS = [
-  'Resuma o desempenho do portal nesta semana',
-  'Como estão os leads do CRM?',
+  'Resumo dos meus leads',
+  'Melhores horários para postar',
+  'Posts com melhor engajamento',
+  'Receita por origem',
   'O que está agendado para publicar?',
-  'Qual a receita registrada (simulada)?',
+  'Posts salvos: quantos e de quem?',
 ]
 
 const WELCOME: AssistantMessage = {
   role: 'assistant',
   content:
-    'Oi! Sou o Ctlabs Manager, assistente de gestão do portal. Posso resumir o desempenho do feed, o status dos leads do CRM, o que está agendado e a receita registrada (simulada) — sempre com dados reais do banco, sem inventar números. O que você quer saber?',
+    'Oi! Sou o Ctlabs Manager, assistente AVANÇADO de gestão do portal. Além de resumir (leads do CRM, agendamentos, receita registrada/simulada, comunidades, salvamentos), eu EXECUTO análises no banco real: conto, listo e cruzo coleções — e também ajudo a redigir posts e planos de campanha. Onde não há dado, respondo "—" (nunca invento números). O que você quer analisar?',
 }
 
 type Phase = 'idle' | 'loading' | 'streaming' | 'error' | 'not-connected'
@@ -229,11 +231,14 @@ export function LabsAssistantTab({
               <Bot className="h-5 w-5 text-violet-600" aria-hidden />
             </span>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-black text-zinc-900 dark:text-white">
+              <h2 className="flex items-center gap-1.5 truncate text-sm font-black text-zinc-900 dark:text-white">
                 Ctlabs Manager
+                <span className="shrink-0 rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-violet-700 dark:bg-violet-500/20 dark:text-violet-300">
+                  avançado
+                </span>
               </h2>
               <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                Assistente de gestão do portal · dados reais do banco
+                Análises no banco real (contar, listar, cruzar) · redação de posts e campanhas
               </p>
             </div>
           </div>
@@ -407,7 +412,7 @@ export function LabsAssistantTab({
           </div>
         )}
 
-        {/* sugestões (só no início) */}
+        {/* sugestões (chips clicáveis) */}
         {messages.length <= 2 && phase === 'idle' && !onlyWelcome && (
           <div className="flex flex-wrap gap-1.5 px-4 pb-2">
             {SUGGESTIONS.map((s) => (
@@ -415,7 +420,24 @@ export function LabsAssistantTab({
                 key={s}
                 type="button"
                 onClick={() => void send(s)}
-                className="rounded-full border border-zinc-200 px-3 py-1.5 text-[11px] font-bold text-zinc-600 transition hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                disabled={busy}
+                className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-700 transition hover:bg-violet-100 disabled:opacity-50 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300 dark:hover:bg-violet-500/20"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* sugestões no estado vazio (sem conversa): mesmas chips, acima do convite */}
+        {onlyWelcome && phase === 'idle' && (
+          <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+            {SUGGESTIONS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => void send(s)}
+                className="rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-[11px] font-bold text-violet-700 transition hover:bg-violet-100 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300 dark:hover:bg-violet-500/20"
               >
                 {s}
               </button>
@@ -468,7 +490,8 @@ export function LabsAssistantTab({
           </form>
           <p className="mt-2 flex items-center gap-1 text-[10px] text-zinc-400">
             <Sparkles className="h-3 w-3" aria-hidden />
-            O assistente responde com dados reais do banco — quando não há base, ele diz "—".
+            O assistente executa análises no banco real (posts, leads, receita, comunidades) — onde
+            não há dado, responde "—".
           </p>
         </div>
       </section>
