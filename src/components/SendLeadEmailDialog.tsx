@@ -17,70 +17,118 @@ import { listConnectors, execute } from '@/lib/skipConnectors'
 import { markLeadContacted, recordFollowupTouch } from '@/services/crm'
 import { recordEmailSend } from '@/services/engagementTracking'
 import { CrmLead } from '@/types'
-import { Mail, Send, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { Mail, MessageCircle, Send, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 
-type EmailPlatform = 'gmail' | 'outlook'
+type SendChannel = 'gmail' | 'outlook' | 'whatsapp'
 
-interface SendLeadEmailDialogProps {
-  lead: CrmLead | null
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onEmailSent?: () => void
-}
-
-// Ferramentas de envio por plataforma (mesmo padrão de chamada do Gmail já usado).
-const SEND_TOOL: Record<EmailPlatform, string> = {
-  gmail: 'GMAIL_SEND_EMAIL',
-  outlook: 'OUTLOOK_SEND_EMAIL',
-}
-
-const PLATFORM_LABEL: Record<EmailPlatform, string> = {
-  gmail: 'Gmail',
-  outlook: 'Outlook',
-}
-
-const CONNECTOR_OPTIONS: Array<{ toolkit: EmailPlatform; name: string }> = [
+/** Canal ativo: pode ser um dos três. "none" quando nada conectado. */
+const CONNECTOR_OPTIONS: Array<{ toolkit: SendChannel; name: string }> = [
   { toolkit: 'gmail', name: 'Gmail' },
   { toolkit: 'outlook', name: 'Outlook' },
+  { toolkit: 'whatsapp', name: 'WhatsApp' },
 ]
+
+const CHANNEL_LABEL: Record<SendChannel, string> = {
+  gmail: 'Gmail',
+  outlook: 'Outlook',
+  whatsapp: 'WhatsApp',
+}
+
+/** Normaliza telefone para o formato internacional exigido pela Cloud API:
+ *  só dígitos, com DDI. " (11) 91234-5678" → "5511912345678" quando faltar DDI. */
+function normalizePhone(raw: string): string | null {
+  let digits = (raw || '').replace(/\D/g, '')
+  if (!digits) return null
+  if (digits.startsWith('55') && digits.length > 11) return digits
+  if (digits.length <= 11) return `55${digits}` // DDI Brasil padrão
+  return digits
+}
+
+/** Lista de phone numbers da conta WhatsApp (formato real da tool). */
+interface WhatsAppPhoneNumber {
+  id?: string
+  phone_number_id?: string
+  display_phone_number?: string
+  display_phone_number_id?: string
+  verified_name?: string
+  phone_number?: string
+}
 
 export function SendLeadEmailDialog({
   lead,
   open,
   onOpenChange,
   onEmailSent,
-}: SendLeadEmailDialogProps) {
+}: {
+  lead: CrmLead | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onEmailSent?: () => void
+}) {
   const { toast } = useToast()
   const [recipient, setRecipient] = useState<string>('')
   const [subject, setSubject] = useState<string>('')
   const [body, setBody] = useState<string>('')
-  const [connected, setConnected] = useState<Record<EmailPlatform, boolean>>({
+  const [connected, setConnected] = useState<Record<SendChannel, boolean>>({
     gmail: false,
     outlook: false,
+    whatsapp: false,
   })
-  const [platform, setPlatform] = useState<EmailPlatform>('gmail')
+  const [channel, setChannel] = useState<SendChannel>('gmail')
   const [checkingConnector, setCheckingConnector] = useState<boolean>(true)
   const [sending, setSending] = useState<boolean>(false)
+  const [waPhoneId, setWaPhoneId] = useState<string>('')
+  const [waPhoneLabel, setWaPhoneLabel] = useState<string>('')
 
-  // Checa quais plataformas de e-mail o usuário tem conectadas.
+  // Checa quais canais o usuário tem conectados (Gmail, Outlook e WhatsApp).
   const checkConnectorStatus = async () => {
     setCheckingConnector(true)
     try {
       const list = await listConnectors()
       const isOn = (toolkit: string) =>
         list.find((c) => c.toolkit === toolkit)?.status === 'connected'
-      const next: Record<EmailPlatform, boolean> = {
+      const next: Record<SendChannel, boolean> = {
         gmail: isOn('gmail'),
         outlook: isOn('outlook'),
+        whatsapp: isOn('whatsapp'),
       }
       setConnected(next)
-      // Plataforma ativa: a já escolhida (se ainda conectada) ou a primeira disponível.
-      setPlatform((prev) => (next[prev] ? prev : next.gmail ? 'gmail' : 'outlook'))
+      // Canal ativo: o já escolhido (se ainda conectado) ou o primeiro disponível.
+      setChannel((prev) =>
+        next[prev] ? prev : next.gmail ? 'gmail' : next.whatsapp ? 'whatsapp' : 'outlook',
+      )
+      if (next.whatsapp) void loadWhatsAppPhoneId()
     } catch {
-      setConnected({ gmail: false, outlook: false })
+      setConnected({ gmail: false, outlook: false, whatsapp: false })
     } finally {
       setCheckingConnector(false)
     }
+  }
+
+  // Descobre o phone_number_id real da conta WhatsApp conectada
+  // (obrigatório na tool WHATSAPP_SEND_MESSAGE). Sem ele, convite honesto.
+  const loadWhatsAppPhoneId = async (): Promise<string> => {
+    try {
+      const res = await execute('WHATSAPP_GET_PHONE_NUMBERS', {})
+      if (res.successful && res.data) {
+        const data = res.data as { data?: WhatsAppPhoneNumber[] }
+        const raw = Array.isArray(data.data)
+          ? data.data
+          : (res.data as unknown as WhatsAppPhoneNumber[])
+        const first = raw?.[0]
+        const id = first?.phone_number_id || first?.id || first?.display_phone_number_id || ''
+        const label =
+          first?.display_phone_number || first?.phone_number || first?.verified_name || ''
+        setWaPhoneId(id)
+        setWaPhoneLabel(label)
+        return id
+      }
+    } catch {
+      // tratado como "sem número" abaixo
+    }
+    setWaPhoneId('')
+    setWaPhoneLabel('')
+    return ''
   }
 
   useEffect(() => {
@@ -94,14 +142,110 @@ export function SendLeadEmailDialog({
         )
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, lead])
 
-  const bothConnected = connected.gmail && connected.outlook
-  const anyConnected = connected.gmail || connected.outlook
+  const isEmailChannel = channel === 'gmail' || channel === 'outlook'
+  const anyEmailConnected = connected.gmail || connected.outlook
+  const anyConnected = anyEmailConnected || connected.whatsapp
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    if (!body.trim()) {
+      toast({
+        title: 'Mensagem vazia',
+        description: 'Escreva uma mensagem antes de enviar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    if (!connected[channel]) {
+      toast({
+        title: `Conta ${CHANNEL_LABEL[channel]} não conectada`,
+        description: `Conecte sua conta antes de enviar mensagens reais.`,
+        variant: 'destructive',
+      })
+      return
+    }
+
+    // --- WhatsApp: envio real via WHATSAPP_SEND_MESSAGE ---
+    if (channel === 'whatsapp') {
+      if (!lead?.phone) {
+        toast({
+          title: 'Lead sem telefone',
+          description: 'Cadastre um telefone neste lead antes de enviar WhatsApp.',
+          variant: 'destructive',
+        })
+        return
+      }
+      const to = normalizePhone(lead.phone)
+      if (!to) {
+        toast({
+          title: 'Telefone inválido',
+          description: 'Não foi possível interpretar o telefone do lead.',
+          variant: 'destructive',
+        })
+        return
+      }
+      if (!waPhoneId) {
+        const id = await loadWhatsAppPhoneId()
+        if (!id) {
+          toast({
+            title: 'Número WhatsApp não encontrado',
+            description:
+              'Sua conta WhatsApp está conectada, mas não encontramos um número de envio. Reconecte a conta e tente novamente.',
+            variant: 'destructive',
+          })
+          return
+        }
+      }
+
+      setSending(true)
+      try {
+        const res = await execute('WHATSAPP_SEND_MESSAGE', {
+          text: body.trim(),
+          to_number: to,
+          phone_number_id: waPhoneId,
+        })
+        if (!res.successful) {
+          throw new Error(res.error || 'A API do WhatsApp retornou uma falha no envio.')
+        }
+
+        if (lead) {
+          await markLeadContacted(lead.id)
+          await recordFollowupTouch(lead)
+        }
+        recordEmailSend({
+          leadId: lead.id,
+          channel: 'whatsapp',
+          recipient: to,
+          subject: 'Mensagem WhatsApp',
+        })
+
+        toast({
+          title: 'Mensagem enviada com sucesso!',
+          description: `WhatsApp entregue para o lead via sua conta conectada.`,
+        })
+        onOpenChange(false)
+        onEmailSent?.()
+      } catch (err: any) {
+        console.error('Erro ao enviar WhatsApp:', err)
+        toast({
+          title: 'Falha no envio do WhatsApp',
+          description:
+            err?.message ||
+            'Não foi possível enviar a mensagem pela sua conta WhatsApp. Verifique a conexão.',
+          variant: 'destructive',
+        })
+      } finally {
+        setSending(false)
+      }
+      return
+    }
+
+    // --- E-mail (Gmail / Outlook): formato exato de cada conector ---
     if (!recipient.trim() || !recipient.includes('@')) {
       toast({
         title: 'E-mail inválido',
@@ -120,30 +264,11 @@ export function SendLeadEmailDialog({
       return
     }
 
-    if (!body.trim()) {
-      toast({
-        title: 'Mensagem vazia',
-        description: 'Escreva uma mensagem antes de enviar.',
-        variant: 'destructive',
-      })
-      return
-    }
-
-    if (!connected[platform]) {
-      toast({
-        title: `Conta ${PLATFORM_LABEL[platform]} não conectada`,
-        description: `Conecte sua conta do ${PLATFORM_LABEL[platform]} antes de enviar e-mails reais.`,
-        variant: 'destructive',
-      })
-      return
-    }
-
     setSending(true)
     try {
-      // Chamada real via Skip Connectors (conta do próprio usuário conectada).
       const res = await execute(
-        SEND_TOOL[platform],
-        platform === 'outlook'
+        channel === 'outlook' ? 'OUTLOOK_SEND_EMAIL' : 'GMAIL_SEND_EMAIL',
+        channel === 'outlook'
           ? { to: recipient.trim(), subject: subject.trim(), body: body.trim() }
           : {
               recipient_email: recipient.trim(),
@@ -154,7 +279,7 @@ export function SendLeadEmailDialog({
 
       if (!res.successful) {
         throw new Error(
-          res.error || `A API do ${PLATFORM_LABEL[platform]} retornou uma falha no envio.`,
+          res.error || `A API do ${CHANNEL_LABEL[channel]} retornou uma falha no envio.`,
         )
       }
 
@@ -165,28 +290,28 @@ export function SendLeadEmailDialog({
         await recordFollowupTouch(lead)
       }
 
-      // Registra o envio real no log de e-mails (não bloqueia o fluxo se falhar).
+      // Registra o envio real no log (não bloqueia o fluxo se falhar).
       recordEmailSend({
         leadId: lead?.id,
-        channel: platform,
+        channel,
         recipient: recipient.trim(),
         subject: subject.trim(),
       })
 
       toast({
         title: 'E-mail enviado com sucesso!',
-        description: `E-mail entregue para ${recipient} via sua conta ${PLATFORM_LABEL[platform]} conectada.`,
+        description: `E-mail entregue para ${recipient} via sua conta ${CHANNEL_LABEL[channel]} conectada.`,
       })
 
       onOpenChange(false)
       onEmailSent?.()
     } catch (err: any) {
-      console.error(`Erro ao enviar e-mail via ${PLATFORM_LABEL[platform]}:`, err)
+      console.error(`Erro ao enviar e-mail via ${CHANNEL_LABEL[channel]}:`, err)
       toast({
         title: 'Falha no envio do e-mail',
         description:
           err?.message ||
-          `Não foi possível disparar o e-mail pela sua conta do ${PLATFORM_LABEL[platform]}. Verifique a conexão.`,
+          `Não foi possível disparar o e-mail pela sua conta do ${CHANNEL_LABEL[channel]}. Verifique a conexão.`,
         variant: 'destructive',
       })
     } finally {
@@ -194,19 +319,24 @@ export function SendLeadEmailDialog({
     }
   }
 
-  const handleDisconnected = (toolkit: EmailPlatform) => {
+  const handleDisconnected = (toolkit: SendChannel) => {
     setConnected((prev) => ({ ...prev, [toolkit]: false }))
-    // Se desconectou a plataforma ativa, cai para a outra (quando conectada).
-    setPlatform((prev) => {
+    if (toolkit === 'whatsapp') {
+      setWaPhoneId('')
+      setWaPhoneLabel('')
+    }
+    // Se desconectou o canal ativo, cai para outro (quando conectado).
+    setChannel((prev) => {
       if (prev !== toolkit) return prev
-      const other: EmailPlatform = toolkit === 'gmail' ? 'outlook' : 'gmail'
-      return connected[other] ? other : prev
+      const other = CONNECTOR_OPTIONS.find((o) => o.toolkit !== toolkit && connected[o.toolkit])
+      return other?.toolkit ?? prev
     })
   }
 
-  const renderPlatformRow = (opt: { toolkit: EmailPlatform; name: string }) => {
+  const renderChannelRow = (opt: { toolkit: SendChannel; name: string }) => {
     const isConnected = connected[opt.toolkit]
-    const selected = platform === opt.toolkit
+    const selected = channel === opt.toolkit
+    const isWhatsApp = opt.toolkit === 'whatsapp'
     return (
       <div
         key={opt.toolkit}
@@ -233,17 +363,17 @@ export function SendLeadEmailDialog({
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {isConnected && bothConnected && (
+          {isConnected && (
             <button
               type="button"
-              onClick={() => setPlatform(opt.toolkit)}
+              onClick={() => setChannel(opt.toolkit)}
               className={`text-xs font-bold rounded-md px-2 py-1 border transition-colors ${
                 selected
                   ? 'bg-emerald-600 text-white border-emerald-600'
                   : 'bg-white text-zinc-700 border-zinc-300 hover:border-[#4d0cff]'
               }`}
             >
-              {selected ? 'Selecionado' : 'Usar esta'}
+              {selected ? 'Selecionado' : 'Usar este'}
             </button>
           )}
           <ConnectorButton
@@ -252,7 +382,8 @@ export function SendLeadEmailDialog({
             className="text-xs"
             onConnected={() => {
               setConnected((prev) => ({ ...prev, [opt.toolkit]: true }))
-              setPlatform(opt.toolkit)
+              setChannel(opt.toolkit)
+              if (isWhatsApp) void loadWhatsAppPhoneId()
             }}
             onDisconnected={() => handleDisconnected(opt.toolkit)}
           />
@@ -267,15 +398,20 @@ export function SendLeadEmailDialog({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-lg bg-red-50 text-red-600">
-              <Mail className="h-5 w-5" />
+              {channel === 'whatsapp' ? (
+                <MessageCircle className="h-5 w-5" />
+              ) : (
+                <Mail className="h-5 w-5" />
+              )}
             </div>
             <div>
               <DialogTitle className="text-lg font-bold text-zinc-900">
-                Enviar E-mail ao Lead
+                {channel === 'whatsapp' ? 'Enviar WhatsApp ao Lead' : 'Enviar E-mail ao Lead'}
               </DialogTitle>
               <DialogDescription className="text-xs text-zinc-500">
-                O e-mail será enviado diretamente da sua conta conectada (Gmail ou Outlook) para o
-                lead.
+                {channel === 'whatsapp'
+                  ? 'A mensagem será enviada pela sua conta WhatsApp conectada para o telefone do lead.'
+                  : 'A mensagem será enviada diretamente da sua conta conectada (Gmail ou Outlook) para o lead.'}
               </DialogDescription>
             </div>
           </div>
@@ -292,12 +428,12 @@ export function SendLeadEmailDialog({
               <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
                 <h4 className="text-sm font-bold text-amber-900">
-                  Nenhuma conta de e-mail conectada
+                  Nenhuma conta de contato conectada
                 </h4>
                 <p className="text-xs text-amber-800 leading-relaxed">
                   Para enviar mensagens reais diretamente para seus leads, conecte sua conta do
-                  Gmail ou do Outlook. Não simulamos envios: os e-mails saem de verdade pela sua
-                  caixa de saída.
+                  Gmail, Outlook ou WhatsApp. Não simulamos envios: as mensagens saem de verdade
+                  pelas suas contas.
                 </p>
               </div>
             </div>
@@ -312,11 +448,12 @@ export function SendLeadEmailDialog({
                     name={opt.name}
                     onConnected={() => {
                       setConnected((prev) => ({ ...prev, [opt.toolkit]: true }))
-                      setPlatform(opt.toolkit)
+                      setChannel(opt.toolkit)
+                      if (opt.toolkit === 'whatsapp') void loadWhatsAppPhoneId()
                       toast({
                         title: `${opt.name} conectado!`,
                         description:
-                          'Sua conta foi conectada com sucesso para envio de e-mails aos leads.',
+                          'Sua conta foi conectada com sucesso para envio de mensagens aos leads.',
                       })
                     }}
                     onDisconnected={() => handleDisconnected(opt.toolkit)}
@@ -327,56 +464,106 @@ export function SendLeadEmailDialog({
           </div>
         ) : (
           <form onSubmit={handleSend} className="space-y-4 pt-1">
-            <div className="space-y-2">{CONNECTOR_OPTIONS.map(renderPlatformRow)}</div>
+            <div className="space-y-2">{CONNECTOR_OPTIONS.map(renderChannelRow)}</div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="lead-recipient" className="text-xs font-bold text-zinc-700">
-                Destinatário
-              </Label>
-              <Input
-                id="lead-recipient"
-                type="email"
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-                placeholder="email@exemplo.com"
-                required
-                className="h-10 text-sm"
-              />
-            </div>
+            {channel === 'whatsapp' && connected.whatsapp ? (
+              <>
+                {!lead?.phone && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    Este lead não tem telefone cadastrado. Edite o lead no CRM e informe um número
+                    com DDD para receber mensagens de WhatsApp.
+                  </div>
+                )}
+                {lead?.phone && !waPhoneId && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                    Não encontramos um número de envio na sua conta WhatsApp ainda — tentando
+                    novamente ao enviar. Se persistir, reconecte a conta do WhatsApp.
+                  </div>
+                )}
+                {lead?.phone && waPhoneId && (
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800">
+                    Número de envio: {waPhoneLabel || waPhoneId}
+                  </div>
+                )}
+                <div className="space-y-1.5">
+                  <Label htmlFor="lead-wa-phone" className="text-xs font-bold text-zinc-700">
+                    Telefone do lead
+                  </Label>
+                  <Input
+                    id="lead-wa-phone"
+                    value={lead?.phone || ''}
+                    disabled
+                    className="h-10 text-sm bg-zinc-50"
+                    placeholder="Cadastre um telefone no lead"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="lead-wa-body" className="text-xs font-bold text-zinc-700">
+                    Mensagem
+                  </Label>
+                  <Textarea
+                    id="lead-wa-body"
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    placeholder="Escreva a mensagem de WhatsApp para o lead..."
+                    rows={5}
+                    required
+                    className="text-sm leading-relaxed"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="lead-recipient" className="text-xs font-bold text-zinc-700">
+                    Destinatário
+                  </Label>
+                  <Input
+                    id="lead-recipient"
+                    type="email"
+                    value={recipient}
+                    onChange={(e) => setRecipient(e.target.value)}
+                    placeholder="email@exemplo.com"
+                    required
+                    className="h-10 text-sm"
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="lead-subject" className="text-xs font-bold text-zinc-700">
-                Assunto do E-mail
-              </Label>
-              <Input
-                id="lead-subject"
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="Ex: Proposta de Parceria - Ctlabs"
-                required
-                className="h-10 text-sm font-medium"
-              />
-            </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="lead-subject" className="text-xs font-bold text-zinc-700">
+                    Assunto do E-mail
+                  </Label>
+                  <Input
+                    id="lead-subject"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder="Ex: Proposta de Parceria - Ctlabs"
+                    required
+                    className="h-10 text-sm font-medium"
+                  />
+                </div>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="lead-body" className="text-xs font-bold text-zinc-700">
-                  Mensagem
-                </Label>
-                <span className="text-[11px] text-zinc-400">
-                  Enviado via {PLATFORM_LABEL[platform]}
-                </span>
-              </div>
-              <Textarea
-                id="lead-body"
-                value={body}
-                onChange={(e) => setBody(e.target.value)}
-                placeholder="Escreva a mensagem personalizada para o lead..."
-                rows={7}
-                required
-                className="text-sm leading-relaxed"
-              />
-            </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="lead-body" className="text-xs font-bold text-zinc-700">
+                      Mensagem
+                    </Label>
+                    <span className="text-[11px] text-zinc-400">
+                      Enviado via {CHANNEL_LABEL[channel]}
+                    </span>
+                  </div>
+                  <Textarea
+                    id="lead-body"
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                    placeholder="Escreva a mensagem personalizada para o lead..."
+                    rows={7}
+                    required
+                    className="text-sm leading-relaxed"
+                  />
+                </div>
+              </>
+            )}
 
             <DialogFooter className="pt-2 gap-2">
               <Button
@@ -389,18 +576,18 @@ export function SendLeadEmailDialog({
               </Button>
               <Button
                 type="submit"
-                disabled={sending || !connected[platform]}
+                disabled={sending || !connected[channel]}
                 className="bg-[#4d0cff] hover:bg-[#3d0ce0] text-white font-bold gap-2"
               >
                 {sending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Enviando via {PLATFORM_LABEL[platform]}...
+                    Enviando via {CHANNEL_LABEL[channel]}...
                   </>
                 ) : (
                   <>
                     <Send className="h-4 w-4" />
-                    Enviar via {PLATFORM_LABEL[platform]}
+                    Enviar via {CHANNEL_LABEL[channel]}
                   </>
                 )}
               </Button>

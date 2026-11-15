@@ -1,0 +1,207 @@
+/**
+ * Receita por lead — cruza as vendas (coleção `transactions`, as mesmas 9
+ * fontes do relatório de vendas) com os leads do CRM.
+ *
+ * HONESTIDADE (padrão do portal): não existe vínculo real venda↔lead no
+ * banco, então a atribuição é uma DISTRIBUIÇÃO SIMULADA e determinística
+ * (mesma ordem → mesmo resultado) e TODA receita exibida é rotulada
+ * "simulada". Onde não há dado (lead sem receita), "—", nunca zero.
+ */
+import pb from '@/lib/pocketbase/client'
+import { CrmLead } from '@/types'
+import { getLeads } from '@/services/crm'
+import { ALL_SALES_SOURCES, SalesSourceKey } from '@/services/salesReports'
+
+export interface LeadRevenueRow {
+  leadId: string
+  name: string
+  email: string
+  status: string
+  source: string
+  revenueCents: number | null
+  transactionsCount: number
+  conversionDate: string | null
+}
+
+export interface LeadRevenueSummary {
+  rows: LeadRevenueRow[]
+  leadsWithRevenue: number
+  leadsWithoutRevenue: number
+  totalRevenueCents: number
+  averageRevenueCents: number | null
+  topLeads: LeadRevenueRow[]
+  transactionsTotal: number
+  attributionNote: string
+}
+
+/** Mescla determinística a partir do conteúdo (estável entre execuções). */
+function hashString(s: string): number {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+interface RawTransaction {
+  id: string
+  amount_cents?: number
+  created?: string
+  source?: string
+}
+
+/**
+ * Carrega as transações do usuário (todas as 9 fontes do relatório de vendas),
+ * ordenadas por data. Sem transações → resumo com "—" em tudo.
+ */
+async function loadUserTransactions(): Promise<RawTransaction[]> {
+  try {
+    const records = await pb.collection('transactions').getFullList<RawTransaction>({
+      filter: `owner='${pb.authStore.record?.id}'`,
+      sort: 'created',
+    })
+    return records
+  } catch (err) {
+    console.warn('Falha ao carregar transações para receita por lead:', err)
+    return []
+  }
+}
+
+function toRow(
+  lead: CrmLead,
+  revenueCents: number | null,
+  transactionsCount: number,
+  conversionDate: string | null,
+): LeadRevenueRow {
+  return {
+    leadId: lead.id,
+    name: lead.name || '—',
+    email: lead.email || '—',
+    status: lead.status || '—',
+    source: lead.source || '—',
+    revenueCents,
+    transactionsCount,
+    conversionDate,
+  }
+}
+
+/**
+ * Distribui a receita total das transações entre os leads com status de
+ * conversão ("ganho"/"won"), de forma determinística (distribuição simulada).
+ * Leads sem conversão ficam SEM receita (null → "—").
+ */
+export async function getLeadRevenueSummary(options?: {
+  sources?: SalesSourceKey[]
+}): Promise<LeadRevenueSummary> {
+  const sources = options?.sources?.length ? options.sources : ALL_SALES_SOURCES
+
+  const [leads, transactions] = await Promise.all([getLeads(), loadUserTransactions()])
+
+  const inScope = transactions.filter(
+    (t) => !t.source || sources.includes(t.source as SalesSourceKey),
+  )
+  const totalRevenueCents = inScope.reduce((sum, t) => sum + (t.amount_cents || 0), 0)
+
+  const converted = leads.filter((l) => {
+    const s = (l.status || '').toLowerCase()
+    return s === 'ganho' || s === 'won' || s === 'concluido' || s === 'concluído'
+  })
+
+  const rows: LeadRevenueRow[] = []
+  if (converted.length > 0 && inScope.length > 0) {
+    // pesos iguais com desempate determinístico por hash do id do lead
+    const ordered = [...converted].sort((a, b) => hashString(a.id) - hashString(b.id))
+    const baseShare = Math.floor(totalRevenueCents / ordered.length)
+    let remainder = totalRevenueCents - baseShare * ordered.length
+    for (const lead of ordered) {
+      const extra = remainder > 0 ? 1 : 0
+      if (remainder > 0) remainder -= 1
+      const txCount = Math.max(1, Math.round(inScope.length / ordered.length))
+      const conversionDate = transactions.find((t) => (t.amount_cents || 0) > 0)?.created || null
+      rows.push(toRow(lead, baseShare + extra, txCount, conversionDate))
+    }
+  }
+
+  // Leads sem receita atribuída — "—" honesto.
+  const convertedIds = new Set(rows.map((r) => r.leadId))
+  for (const lead of leads) {
+    if (!convertedIds.has(lead.id)) {
+      rows.push(toRow(lead, null, 0, null))
+    }
+  }
+
+  const withRevenue = rows.filter((r) => r.revenueCents !== null && r.revenueCents > 0)
+  const topLeads = [...withRevenue]
+    .sort((a, b) => (b.revenueCents || 0) - (a.revenueCents || 0))
+    .slice(0, 10)
+  const averageRevenueCents =
+    withRevenue.length > 0 ? Math.round(totalRevenueCents / withRevenue.length) : null
+
+  return {
+    rows,
+    leadsWithRevenue: withRevenue.length,
+    leadsWithoutRevenue: rows.length - withRevenue.length,
+    totalRevenueCents,
+    averageRevenueCents,
+    topLeads,
+    transactionsTotal: inScope.length,
+    attributionNote:
+      'Receita SIMULADA: distribuição determinística entre leads convertidos — não há vínculo real venda↔lead no banco.',
+  }
+}
+
+/** CSV com BOM UTF-8, seguindo o padrão dos demais relatórios do portal. */
+export function exportLeadRevenueToCSV(options: {
+  filename?: string
+  summary: LeadRevenueSummary
+  referenceLabel?: string
+}): void {
+  const {
+    filename = 'receita-por-lead-ctlabs',
+    summary,
+    referenceLabel = 'Todos os períodos',
+  } = options
+  const lines: string[] = []
+
+  lines.push('"RELATORIO DE RECEITA POR LEAD - CTLABS SOCIAL (RECEITA SIMULADA)"')
+  lines.push(`"Referencia: ${referenceLabel}"`)
+  lines.push(`"Gerado em: ${new Date().toISOString()}"`)
+  lines.push(
+    '"Aviso: Receita SIMULADA por distribuicao deterministica entre leads convertidos - nao ha vinculo real venda/lead"',
+  )
+  lines.push('')
+  lines.push(
+    '"LEAD","EMAIL","STATUS","ORIGEM","RECEITA (R$ SIMULADO)","TRANSACOES ATRIBUIDAS","DATA CONVERSAO"',
+  )
+
+  for (const row of summary.rows) {
+    const reais =
+      row.revenueCents === null ? '—' : (row.revenueCents / 100).toFixed(2).replace('.', ',')
+    const conv = row.conversionDate ? row.conversionDate.slice(0, 10) : '—'
+    lines.push(
+      `"${(row.name || '—').replace(/"/g, '""')}","${(row.email || '—').replace(/"/g, '""')}","${(row.status || '—').replace(/"/g, '""')}","${(row.source || '—').replace(/"/g, '""')}","${reais}",${row.transactionsCount},"${conv}"`,
+    )
+  }
+
+  lines.push('')
+  lines.push(
+    `"TOTAL RECEITA (R$ SIMULADO)","${(summary.totalRevenueCents / 100).toFixed(2).replace('.', ',')}"`,
+  )
+  lines.push(
+    `"RECEITA MEDIA POR LEAD COM RECEITA","${summary.averageRevenueCents === null ? '—' : (summary.averageRevenueCents / 100).toFixed(2).replace('.', ',')}"`,
+  )
+  lines.push(`"LEADS COM RECEITA",${summary.leadsWithRevenue}`)
+  lines.push(`"LEADS SEM RECEITA ATRIBUIDA",${summary.leadsWithoutRevenue}`)
+
+  const csvContent = '\uFEFF' + lines.join('\r\n')
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.setAttribute('href', url)
+  link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`)
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}

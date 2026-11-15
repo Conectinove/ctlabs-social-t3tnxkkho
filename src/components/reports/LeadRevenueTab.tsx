@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Download, Wallet, Users, TrendingUp, AlertCircle } from 'lucide-react'
+import { useToast } from '@/hooks/use-toast'
+import { formatBRL } from '@/lib/monetization'
+import { CRM_STATUS_LABELS } from '@/services/crm'
+import {
+  LeadRevenueRow,
+  LeadRevenueSummary,
+  exportLeadRevenueToCSV,
+  getLeadRevenueSummary,
+} from '@/services/leadRevenue'
+
+function moneyOrDash(cents: number | null): string {
+  return cents === null ? '—' : formatBRL(cents / 100)
+}
+
+function dateOrDash(iso: string | null): string {
+  if (!iso) return '—'
+  return iso.slice(0, 10).split('-').reverse().join('/')
+}
+
+export function LeadRevenueTab() {
+  const { toast } = useToast()
+  const [summary, setSummary] = useState<LeadRevenueSummary | null>(null)
+  const [loading, setLoading] = useState<boolean>(true)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const s = await getLeadRevenueSummary()
+      setSummary(s)
+    } catch (err) {
+      console.warn('Erro ao carregar receita por lead:', err)
+      toast({
+        title: 'Erro ao carregar receita por lead',
+        description: 'Tente novamente em instantes.',
+        variant: 'destructive',
+      })
+    } finally {
+      setLoading(false)
+    }
+  }, [toast])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const handleExport = () => {
+    if (!summary) return
+    exportLeadRevenueToCSV({ summary })
+    toast({ title: 'CSV exportado', description: 'Arquivo gerado com BOM UTF-8.' })
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Cabeçalho + aviso honesto */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-zinc-900">Receita por Lead</h2>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Cruzamento entre vendas e leads do CRM.{' '}
+            <span className="font-semibold text-amber-600">Receita simulada</span> — distribuição
+            entre leads convertidos, sem vínculo real venda↔lead.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleExport}
+          disabled={loading || !summary || summary.rows.length === 0}
+          className="gap-2 shrink-0"
+        >
+          <Download className="h-4 w-4" />
+          Exportar CSV
+        </Button>
+      </div>
+
+      {/* Cards de totais */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+              <Wallet className="h-3.5 w-3.5 text-emerald-600" />
+              Receita total (simulada)
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <Skeleton className="h-7 w-28" />
+            ) : (
+              <p className="text-xl font-bold text-zinc-900">
+                {summary && summary.transactionsTotal > 0
+                  ? formatBRL(summary.totalRevenueCents / 100)
+                  : '—'}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+              <TrendingUp className="h-3.5 w-3.5 text-blue-600" />
+              Receita média por lead
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <p className="text-xl font-bold text-zinc-900">
+                {moneyOrDash(
+                  summary && summary.leadsWithRevenue > 0 ? summary.averageRevenueCents : null,
+                )}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+              <Users className="h-3.5 w-3.5 text-[#4d0cff]" />
+              Leads com receita
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <Skeleton className="h-7 w-16" />
+            ) : (
+              <p className="text-xl font-bold text-zinc-900">
+                {summary ? String(summary.leadsWithRevenue) : '—'}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+              <AlertCircle className="h-3.5 w-3.5 text-zinc-400" />
+              Sem receita atribuída
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <Skeleton className="h-7 w-16" />
+            ) : (
+              <p className="text-xl font-bold text-zinc-900">
+                {summary ? String(summary.leadsWithoutRevenue) : '—'}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {loading ? (
+        <div className="space-y-3">
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+          <Skeleton className="h-8 w-full" />
+        </div>
+      ) : !summary || summary.rows.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-zinc-500">
+            Nenhum lead cadastrado ainda no CRM. Cadastre leads para ver a receita por lead aqui.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid lg:grid-cols-2 gap-6">
+          {/* Top leads por receita */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-bold text-zinc-900">
+                Top leads por receita (simulada)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {summary.topLeads.length === 0 ? (
+                <p className="text-xs text-zinc-500 py-4 text-center">
+                  Nenhum lead convertido (status &quot;ganho&quot;) ainda — sem receita para
+                  distribuir.
+                </p>
+              ) : (
+                summary.topLeads.map((row, idx) => (
+                  <div
+                    key={row.leadId}
+                    className="flex items-center justify-between gap-3 text-sm border-b border-zinc-100 pb-2 last:border-0 last:pb-0"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-bold text-zinc-400 w-5 shrink-0">
+                        {idx + 1}º
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-medium text-zinc-900 truncate">{row.name}</p>
+                        <p className="text-xs text-zinc-500 truncate">{row.email}</p>
+                      </div>
+                    </div>
+                    <span className="font-bold text-emerald-600 shrink-0">
+                      {moneyOrDash(row.revenueCents)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Tabela completa */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-bold text-zinc-900">
+                Todos os leads ({summary.rows.length})
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="max-h-96 overflow-y-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-zinc-500 border-b">
+                    <th className="py-2 pr-2 font-medium">Lead</th>
+                    <th className="py-2 pr-2 font-medium">Status</th>
+                    <th className="py-2 pr-2 font-medium">Receita (simulada)</th>
+                    <th className="py-2 font-medium">Conversão</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {summary.rows.map((row: LeadRevenueRow) => (
+                    <tr key={row.leadId} className="border-b border-zinc-50 last:border-0">
+                      <td className="py-2 pr-2">
+                        <p className="font-medium text-zinc-900 truncate max-w-40">{row.name}</p>
+                        <p className="text-xs text-zinc-500 truncate max-w-40">{row.email}</p>
+                      </td>
+                      <td className="py-2 pr-2">
+                        <Badge variant="outline" className="text-[10px]">
+                          {CRM_STATUS_LABELS[row.status as keyof typeof CRM_STATUS_LABELS] ||
+                            row.status ||
+                            '—'}
+                        </Badge>
+                      </td>
+                      <td className="py-2 pr-2 font-medium">
+                        {row.revenueCents === null ? (
+                          <span className="text-zinc-400">—</span>
+                        ) : (
+                          <span className="text-emerald-600">{moneyOrDash(row.revenueCents)}</span>
+                        )}
+                      </td>
+                      <td className="py-2 text-xs text-zinc-500">
+                        {dateOrDash(row.conversionDate)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  )
+}

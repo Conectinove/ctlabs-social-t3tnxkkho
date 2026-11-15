@@ -6,7 +6,7 @@ import pb from '@/lib/pocketbase/client'
  * Nada aqui inventa números — onde não há registro, o relatório mostra "—".
  */
 
-export type EmailChannel = 'gmail' | 'outlook'
+export type EmailChannel = 'gmail' | 'outlook' | 'whatsapp'
 
 export interface EmailSendLogRecord {
   id: string
@@ -25,7 +25,7 @@ export interface ShareEventRecord {
   created: string
 }
 
-/** Grava um envio real de e-mail a lead (chamado após sucesso no conector). */
+/** Grava um envio real a lead (e-mail Gmail/Outlook ou WhatsApp via conector). */
 export async function recordEmailSend(input: {
   leadId?: string
   channel: EmailChannel
@@ -41,8 +41,8 @@ export async function recordEmailSend(input: {
       subject: input.subject,
     })
   } catch (err) {
-    // Log não deve quebrar o fluxo de envio (o e-mail já saiu de verdade).
-    console.warn('Falha ao registrar envio de e-mail no log:', err)
+    // Log não deve quebrar o fluxo de envio (a mensagem já saiu de verdade).
+    console.warn('Falha ao registrar envio no log:', err)
   }
 }
 
