@@ -10,15 +10,10 @@ export interface PeriodWindow {
   totals: PeriodTotals
 }
 
-export interface PeriodTotals {
-  posts: number
-  views: number
-  likes: number
-  comments: number
-  shares: number
-  revenueCents: number
-  engagementRatePercent: number
-}
+
+export interface MetricVariation {
+  key: 'views' | 'likes' | 'comments' | 'shares' | 'revenue' | 'engagement'
+=======
 
 export interface MetricVariation {
   key: 'views' | 'likes' | 'comments' | 'shares' | 'revenue' | 'engagement'
