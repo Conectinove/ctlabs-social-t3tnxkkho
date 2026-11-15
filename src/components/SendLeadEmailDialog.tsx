@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { listConnectors, execute } from '@/lib/skipConnectors'
 import { markLeadContacted } from '@/services/crm'
+import { recordEmailSend } from '@/services/engagementTracking'
 import { CrmLead } from '@/types'
 import { Mail, Send, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
 
@@ -161,6 +162,14 @@ export function SendLeadEmailDialog({
       if (lead) {
         await markLeadContacted(lead.id)
       }
+
+      // Registra o envio real no log de e-mails (não bloqueia o fluxo se falhar).
+      recordEmailSend({
+        leadId: lead?.id,
+        channel: platform,
+        recipient: recipient.trim(),
+        subject: subject.trim(),
+      })
 
       toast({
         title: 'E-mail enviado com sucesso!',

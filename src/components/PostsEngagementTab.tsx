@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -27,8 +27,15 @@ import {
   TrendingUp,
   Eye,
   Percent,
+  Share2,
+  Loader2,
 } from 'lucide-react'
 import { CreatorPostPerformanceItem, exportPostsEngagementToCSV } from '@/services/salesReports'
+import {
+  listShareEvents,
+  countSharesByChannel,
+  ShareChannelCount,
+} from '@/services/engagementTracking'
 
 interface PostsEngagementTabProps {
   posts: CreatorPostPerformanceItem[]
@@ -62,6 +69,26 @@ export function PostsEngagementTab({
   const [search, setSearch] = useState('')
   const [sortField, setSortField] = useState<SortField>('totalInteractions')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc')
+  const [shareCounts, setShareCounts] = useState<ShareChannelCount[]>([])
+  const [loadingShares, setLoadingShares] = useState(true)
+
+  // Contagem real de compartilhamentos por canal (coleção share_event).
+  useEffect(() => {
+    let cancelled = false
+    listShareEvents()
+      .then((events) => {
+        if (!cancelled) setShareCounts(countSharesByChannel(events))
+      })
+      .catch((err) => {
+        console.warn('Erro ao carregar compartilhamentos por rede:', err)
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingShares(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Filtra por busca e período
   const filteredPosts = useMemo(() => {
@@ -217,6 +244,28 @@ export function PostsEngagementTab({
     })
   }
 
+  const handleExportSharesCSV = () => {
+    const lines: string[] = []
+    lines.push('Rede;Compartilhamentos')
+    if (shareCounts.length === 0) {
+      lines.push('(sem registros);—')
+    } else {
+      for (const s of shareCounts) {
+        lines.push(`${s.label};${s.count}`)
+      }
+    }
+    const csv = '\uFEFF' + lines.join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `compartilhamentos-por-rede-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <div className="space-y-6">
       {/* Cards de Resumo de Engajamento */}
@@ -358,6 +407,63 @@ export function PostsEngagementTab({
           </CardContent>
         </Card>
       )}
+
+      {/* ===== Compartilhamentos por rede (share_event real) ===== */}
+      <Card className="border-violet-200 bg-violet-50/30 shadow-xs">
+        <CardHeader className="p-4 pb-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-sm font-bold text-violet-950 flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-violet-600" />
+                Compartilhamentos por rede
+              </CardTitle>
+              <CardDescription className="text-xs text-violet-800">
+                Cada compartilhamento de post agendado registrado no clique do botão (dados reais)
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="p-4 pt-2">
+          {loadingShares ? (
+            <div className="flex items-center justify-center py-6 text-zinc-400">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : shareCounts.length === 0 ? (
+            <p className="text-xs text-zinc-500 py-6 text-center">—</p>
+          ) : (
+            <div className="space-y-3">
+              <div
+                className="max-h-56 overflow-y-auto pr-1"
+                role="img"
+                aria-label="Gráfico de barras de compartilhamentos por rede"
+              >
+                <div className="space-y-2">
+                  {shareCounts.map((s) => {
+                    const max = shareCounts[0]?.count || 1
+                    const pct = Math.round((s.count / max) * 100)
+                    return (
+                      <div key={s.channel} className="flex items-center gap-2">
+                        <span className="w-20 shrink-0 text-[11px] font-medium text-zinc-700 text-right truncate">
+                          {s.label}
+                        </span>
+                        <div className="flex-1 h-4 bg-zinc-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-violet-500 rounded-full transition-all"
+                            style={{ width: `${Math.max(pct, 4)}%` }}
+                          />
+                        </div>
+                        <span className="w-10 text-right text-[11px] font-bold text-violet-700">
+                          {s.count.toLocaleString('pt-BR')}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Tabela de Engajamento por Post com Ordenação e Filtro */}
       <Card className="shadow-xs">

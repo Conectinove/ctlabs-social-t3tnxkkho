@@ -29,6 +29,7 @@ import {
   shareToEmail,
   shareToSMS,
 } from '@/lib/socialShare'
+import { recordShareEvent } from '@/services/engagementTracking'
 import type { Post } from '@/types'
 
 const NETWORK_META = [
@@ -94,6 +95,10 @@ export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareB
   const url = `${window.location.origin}/post/${post.id}`
 
   const shareTo = async (network: string, kind: string) => {
+    // Telemetria fire-and-forget: registra o compartilhamento no share_event
+    // (relatório "Compartilhamentos por rede") sem nunca bloquear a ação.
+    recordShareEvent({ postId: post.id, channel: kind })
+
     if (kind === 'instagram') {
       try {
         await copyToClipboard(`${caption}\n\n${url}`)

@@ -114,3 +114,27 @@
     animation: fade-in-up 0.35s ease-out both;
   }
 }
+
+/* ===== Impressão (Exportar PDF na aba Agendamentos) =====
+   Esconde todo o app e mostra apenas a versão dedicada de impressão
+   (ScheduledPrintView, marcada com print:block). */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #scheduled-print-area,
+  #scheduled-print-area * {
+    visibility: visible;
+  }
+  #scheduled-print-area {
+    display: block !important;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    padding: 16px;
+  }
+  @page {
+    margin: 12mm;
+  }
+}

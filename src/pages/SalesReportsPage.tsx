@@ -57,10 +57,11 @@ import { ViewsReportsTab } from '@/components/ViewsReportsTab'
 import { AbTestTab, exportAbTestToCSV } from '@/components/AbTestTab'
 import { SubscribersReportTab } from '@/components/SubscribersReportTab'
 import { ScheduledReportsTab } from '@/components/reports/ScheduledReportsTab'
+import { ClicksEmailsTab } from '@/components/reports/ClicksEmailsTab'
 import CreatePostDialog from '@/components/CreatePostDialog'
 import { Subscription } from '@/types'
 import pb from '@/lib/pocketbase/client'
-import { Eye, Filter as FunnelIcon, Users, Crown, Video } from 'lucide-react'
+import { Eye, Filter as FunnelIcon, Users, Crown, Video, MousePointerClick } from 'lucide-react'
 
 export function SalesReportsPage() {
   const { toast } = useToast()
@@ -80,6 +81,7 @@ export function SalesReportsPage() {
     | 'videos'
     | 'ab'
     | 'schedules'
+    | 'cliques-emails'
   >('daily')
 
   // Controle do modal de criação de post focado em vídeo
@@ -570,7 +572,9 @@ export function SalesReportsPage() {
               | 'posts'
               | 'engagement'
               | 'videos'
-              | 'ab',
+              | 'ab'
+              | 'schedules'
+              | 'cliques-emails',
           )
         }
         className="space-y-6"
@@ -660,6 +664,13 @@ export function SalesReportsPage() {
             >
               <CalendarClock className="w-4 h-4 shrink-0" />
               <span>Agendamentos</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="cliques-emails"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-teal-600 data-[state=active]:text-teal-700"
+            >
+              <MousePointerClick className="w-4 h-4 shrink-0" />
+              <span>Cliques &amp; E-mails</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1501,6 +1512,11 @@ export function SalesReportsPage() {
         {/* ===================== CONTEÚDO: AGENDAMENTOS ===================== */}
         <TabsContent value="schedules" className="space-y-6 mt-0">
           <ScheduledReportsTab />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: CLIQUES & E-MAILS ===================== */}
+        <TabsContent value="cliques-emails" className="space-y-6 mt-0">
+          <ClicksEmailsTab />
         </TabsContent>
       </Tabs>
 

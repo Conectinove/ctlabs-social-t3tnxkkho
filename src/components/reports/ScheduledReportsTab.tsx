@@ -15,8 +15,10 @@ import {
   Download,
   CalendarX2,
   LayoutList,
+  FileDown,
 } from 'lucide-react'
 import { ScheduleCalendarView } from './ScheduleCalendarView'
+import { ScheduledPrintView } from './ScheduledPrintView'
 
 const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -334,12 +336,30 @@ export function ScheduledReportsTab() {
         </>
       )}
 
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => window.print()}
+          className="gap-2 text-xs h-8"
+        >
+          <FileDown className="w-3.5 h-3.5" />
+          Exportar PDF
+        </Button>
         <Button variant="outline" size="sm" onClick={handleExportCSV} className="gap-2 text-xs h-8">
           <Download className="w-3.5 h-3.5" />
           Exportar agendamentos em CSV
         </Button>
       </div>
+
+      {/* Versão dedicada de impressão (Exportar PDF) — visível apenas no print */}
+      <ScheduledPrintView
+        posts={scheduledPosts}
+        upcoming={upcoming}
+        overdue={overdue}
+        next7Days={next7Days}
+        view={view}
+      />
     </div>
   )
 }

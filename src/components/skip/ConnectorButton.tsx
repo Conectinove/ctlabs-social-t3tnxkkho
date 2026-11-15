@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react'
 
-import { useToast } from '@/hooks/use-toast'
-
 import {
   ConnectPopupBlockedError,
   connect,
@@ -23,7 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
+  /** Chamado após uma conexão bem-sucedida. */
   onConnected?: () => void
+  /** Chamado após uma desconexão bem-sucedida. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -70,8 +70,6 @@ export function ConnectorButton({
     }
   }, [toolkit])
 
-  const { toast } = useToast()
-
   const onClick = async () => {
     setBusy(true)
     setError(null)
@@ -83,9 +81,16 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        // The consent window returns to this page and the focus effect above
-        // refreshes the status in place; only a clean reconnect counts.
-        onConnected?.()
+        // Uma conexão bem-sucedida muda o status; reconsultar para refletir
+        // o novo estado (e avisar quem está observando).
+        try {
+          const all = await listConnectors()
+          const next = all.find((c) => c.toolkit === toolkit)?.status ?? null
+          setStatus(next)
+          if (next === 'connected') onConnected?.()
+        } catch {
+          onConnected?.()
+        }
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

@@ -87,7 +87,12 @@ export function LabsTemplateGalleryDialog({
     for (const t of templates) {
       set.add(t.category?.trim() || CATEGORY_OTHER)
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+    // "Lançamento" sempre em primeiro lugar; demais categorias em ordem alfabética pt-BR.
+    return Array.from(set).sort((a, b) => {
+      if (a === 'lancamento') return -1
+      if (b === 'lancamento') return 1
+      return a.localeCompare(b, 'pt-BR')
+    })
   }, [templates])
 
   const filtered = useMemo(() => {
