@@ -4,3 +4,6 @@ const pb = new PocketBase(import.meta.env.VITE_POCKETBASE_URL)
 pb.autoCancellation(false)
 
 export default pb
+
+// Named export `pb` — consumers import either this or the default.
+export { pb }
