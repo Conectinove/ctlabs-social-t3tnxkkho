@@ -28,6 +28,7 @@ import {
   ArrowRight,
   Check,
   Zap,
+  Megaphone,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -60,6 +61,7 @@ import {
 import { listConnectors, execute } from '@/lib/skipConnectors'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { LabsAIDriveDialog, LabsStoryBibleDialog } from '@/components/labs/LabsPlusMenuDialogs'
+import { LabsCreativesMode } from '@/components/labs/LabsCreativesMode'
 
 // Modelos fixos dos cards de 2 colunas abaixo do hero com textos verbatim solicitados
 interface ModelCardData {
@@ -311,7 +313,7 @@ export default function LabsPage() {
 
   // Prompt central
   const [activeMediaTab, setActiveMediaTab] = useState<
-    'geral' | 'video' | 'imagem' | 'audio' | '3d'
+    'geral' | 'video' | 'imagem' | 'audio' | '3d' | 'criativos'
   >('geral')
   const [promptText, setPromptText] = useState('')
   const [quality, setQuality] = useState<LabsQuality>('standard')
@@ -544,6 +546,16 @@ export default function LabsPage() {
     toast({
       title: 'Entrada da Bíblia injetada no prompt',
       description: `"${title}" foi adicionado como contexto narrativo na caixa de prompt.`,
+    })
+    window.scrollTo({ top: 120, behavior: 'smooth' })
+  }
+
+  // Modo Criativos: "Usar" numa variação injeta o texto completo no prompt central
+  const handleCreativeUse = (text: string, label: string) => {
+    setPromptText((prev) => (prev ? `${prev}\n\n` : '') + text)
+    toast({
+      title: 'Variação de criativo injetada no prompt',
+      description: `"${label}" foi adicionado à caixa de prompt. Ajuste e clique em Gerar.`,
     })
     window.scrollTo({ top: 120, behavior: 'smooth' })
   }
@@ -1243,150 +1255,174 @@ export default function LabsPage() {
               <Box className="h-4 w-4" />
               3D
             </button>
+            <button
+              onClick={() => setActiveMediaTab('criativos')}
+              className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                activeMediaTab === 'criativos'
+                  ? 'bg-zinc-100 text-zinc-900 font-extrabold dark:bg-zinc-800 dark:text-white'
+                  : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white'
+              }`}
+            >
+              <Megaphone className="h-4 w-4" />
+              Criativos
+            </button>
           </div>
 
-          {/* Campo de Texto Principal com placeholder verbatim */}
-          <div className="relative">
-            <textarea
-              value={promptText}
-              onChange={(e) => setPromptText(e.target.value)}
-              placeholder="Descreva o que você quer criar."
-              rows={3}
-              className="w-full resize-none border-none bg-transparent p-2 text-sm md:text-base text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100"
+          {/* Modo Criativos: gerador de variações de anúncio (headline/corpo/CTA) */}
+          {activeMediaTab === 'criativos' ? (
+            <LabsCreativesMode
+              sectionRef={undefined as never}
+              isAuthenticated={!!user}
+              onUse={handleCreativeUse}
             />
-          </div>
+          ) : (
+            <>
+              {/* Campo de Texto Principal com placeholder verbatim */}
+              <div className="relative">
+                <textarea
+                  value={promptText}
+                  onChange={(e) => setPromptText(e.target.value)}
+                  placeholder="Descreva o que você quer criar."
+                  rows={3}
+                  className="w-full resize-none border-none bg-transparent p-2 text-sm md:text-base text-zinc-900 placeholder:text-zinc-400 focus:outline-none dark:text-zinc-100"
+                />
+              </div>
 
-          {/* Se houver arquivo local ou do Google Drive selecionado, mostra tag */}
-          {selectedLocalFile && (
-            <div className="mb-2 flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
-              <FileUp className="h-3.5 w-3.5" />
-              <span>Anexo local: {selectedLocalFile.name}</span>
-              <button
-                onClick={() => setSelectedLocalFile(null)}
-                className="ml-auto text-xs font-bold hover:underline"
-              >
-                Remover
-              </button>
-            </div>
-          )}
-          {selectedGdriveFile && (
-            <div className="mb-2 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-              <Cloud className="h-3.5 w-3.5 text-amber-600" />
-              <span>Anexo do Google Drive: {selectedGdriveFile.name}</span>
-              <button
-                onClick={() => setSelectedGdriveFile(null)}
-                className="ml-auto text-xs font-bold hover:underline"
-              >
-                Remover
-              </button>
-            </div>
-          )}
-
-          {/* Barra inferior: Botão "+" com menu suspenso verbatim, seletor Standard e botão Gerar */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-            {/* Botão "+" circular no canto inferior esquerdo com menu suspenso */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  aria-label="Adicionar referência ou recurso"
-                  className="grid h-8 w-8 place-items-center rounded-full border border-zinc-300 text-zinc-700 shadow-sm transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56 p-1.5">
-                <DropdownMenuItem
-                  onClick={() => handlePlusMenuItem('local')}
-                  className="cursor-pointer gap-2.5 text-xs font-medium"
-                >
-                  <FileUp className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
-                  Procurar Arquivos Locais
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handlePlusMenuItem('ai_drive')}
-                  className="cursor-pointer gap-2.5 text-xs font-medium"
-                >
-                  <HardDrive className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
-                  Escolher do AI Drive
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handlePlusMenuItem('gdrive')}
-                  className="cursor-pointer gap-2.5 text-xs font-medium"
-                >
-                  <Cloud className="h-4 w-4 text-amber-500" />
-                  Escolher do Google Drive
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handlePlusMenuItem('sharepoint')}
-                  className="cursor-pointer gap-2.5 text-xs font-medium"
-                >
-                  <Share2 className="h-4 w-4 text-teal-600" />
-                  Escolher do SharePoint
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handlePlusMenuItem('capture')}
-                  className="cursor-pointer gap-2.5 text-xs font-medium"
-                >
-                  <Globe className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
-                  Capturar elemento web
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
-
-                <DropdownMenuItem
-                  onClick={() => handlePlusMenuItem('skills')}
-                  className="cursor-pointer gap-2.5 text-xs font-medium"
-                >
-                  <Sliders className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
-                  Habilidades
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handlePlusMenuItem('bible')}
-                  className="cursor-pointer gap-2.5 text-xs font-medium"
-                >
-                  <BookOpen className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
-                  Bíblia de história
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            {/* Canto inferior direito: seletor "Standard" e botão escuro "Gerar" */}
-            <div className="flex items-center gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 rounded-full border-zinc-200 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+              {/* Se houver arquivo local ou do Google Drive selecionado, mostra tag */}
+              {selectedLocalFile && (
+                <div className="mb-2 flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-1.5 text-xs text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                  <FileUp className="h-3.5 w-3.5" />
+                  <span>Anexo local: {selectedLocalFile.name}</span>
+                  <button
+                    onClick={() => setSelectedLocalFile(null)}
+                    className="ml-auto text-xs font-bold hover:underline"
                   >
-                    <Layers className="mr-1.5 h-3.5 w-3.5 text-zinc-500" />
-                    {quality === 'standard'
-                      ? 'Standard'
-                      : quality === 'hd'
-                        ? 'HD 1080p'
-                        : 'Ultra 4K'}
-                    <ChevronDown className="ml-1 h-3 w-3 text-zinc-400" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-36">
-                  <DropdownMenuItem onClick={() => setQuality('standard')}>
-                    Standard
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuality('hd')}>HD 1080p</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setQuality('ultra')}>Ultra 4K</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+                    Remover
+                  </button>
+                </div>
+              )}
+              {selectedGdriveFile && (
+                <div className="mb-2 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                  <Cloud className="h-3.5 w-3.5 text-amber-600" />
+                  <span>Anexo do Google Drive: {selectedGdriveFile.name}</span>
+                  <button
+                    onClick={() => setSelectedGdriveFile(null)}
+                    className="ml-auto text-xs font-bold hover:underline"
+                  >
+                    Remover
+                  </button>
+                </div>
+              )}
 
-              <Button
-                onClick={handleGenerate}
-                disabled={isCreating}
-                className="h-8 rounded-full bg-zinc-800 px-5 text-xs font-bold text-white transition hover:bg-zinc-950 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-white"
-              >
-                {isCreating ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                Gerar
-              </Button>
-            </div>
-          </div>
+              {/* Barra inferior: Botão "+" com menu suspenso verbatim, seletor Standard e botão Gerar */}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                {/* Botão "+" circular no canto inferior esquerdo com menu suspenso */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      aria-label="Adicionar referência ou recurso"
+                      className="grid h-8 w-8 place-items-center rounded-full border border-zinc-300 text-zinc-700 shadow-sm transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-56 p-1.5">
+                    <DropdownMenuItem
+                      onClick={() => handlePlusMenuItem('local')}
+                      className="cursor-pointer gap-2.5 text-xs font-medium"
+                    >
+                      <FileUp className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                      Procurar Arquivos Locais
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePlusMenuItem('ai_drive')}
+                      className="cursor-pointer gap-2.5 text-xs font-medium"
+                    >
+                      <HardDrive className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                      Escolher do AI Drive
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePlusMenuItem('gdrive')}
+                      className="cursor-pointer gap-2.5 text-xs font-medium"
+                    >
+                      <Cloud className="h-4 w-4 text-amber-500" />
+                      Escolher do Google Drive
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePlusMenuItem('sharepoint')}
+                      className="cursor-pointer gap-2.5 text-xs font-medium"
+                    >
+                      <Share2 className="h-4 w-4 text-teal-600" />
+                      Escolher do SharePoint
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePlusMenuItem('capture')}
+                      className="cursor-pointer gap-2.5 text-xs font-medium"
+                    >
+                      <Globe className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                      Capturar elemento web
+                    </DropdownMenuItem>
+
+                    <DropdownMenuSeparator />
+
+                    <DropdownMenuItem
+                      onClick={() => handlePlusMenuItem('skills')}
+                      className="cursor-pointer gap-2.5 text-xs font-medium"
+                    >
+                      <Sliders className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                      Habilidades
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePlusMenuItem('bible')}
+                      className="cursor-pointer gap-2.5 text-xs font-medium"
+                    >
+                      <BookOpen className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
+                      Bíblia de história
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* Canto inferior direito: seletor "Standard" e botão escuro "Gerar" */}
+                <div className="flex items-center gap-2">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 rounded-full border-zinc-200 text-xs font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+                      >
+                        <Layers className="mr-1.5 h-3.5 w-3.5 text-zinc-500" />
+                        {quality === 'standard'
+                          ? 'Standard'
+                          : quality === 'hd'
+                            ? 'HD 1080p'
+                            : 'Ultra 4K'}
+                        <ChevronDown className="ml-1 h-3 w-3 text-zinc-400" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-36">
+                      <DropdownMenuItem onClick={() => setQuality('standard')}>
+                        Standard
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setQuality('hd')}>HD 1080p</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setQuality('ultra')}>
+                        Ultra 4K
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+
+                  <Button
+                    onClick={handleGenerate}
+                    disabled={isCreating}
+                    className="h-8 rounded-full bg-zinc-800 px-5 text-xs font-bold text-white transition hover:bg-zinc-950 dark:bg-zinc-200 dark:text-zinc-950 dark:hover:bg-white"
+                  >
+                    {isCreating ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                    Gerar
+                  </Button>
+                </div>
+              </div>
+            </>
+          )}
         </section>
 
         {/* ------------------------------------------------------------------ */}

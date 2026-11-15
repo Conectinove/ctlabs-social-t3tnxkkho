@@ -16,6 +16,7 @@ import {
   Trophy,
   BarChart3,
   FileText,
+  FlaskConical,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -52,6 +53,7 @@ import { PostsEngagementTab } from '@/components/PostsEngagementTab'
 import { VideosEngagementTab } from '@/components/VideosEngagementTab'
 import { SalesFunnelTab } from '@/components/SalesFunnelTab'
 import { ViewsReportsTab } from '@/components/ViewsReportsTab'
+import { AbTestTab, exportAbTestToCSV } from '@/components/AbTestTab'
 import { SubscribersReportTab } from '@/components/SubscribersReportTab'
 import CreatePostDialog from '@/components/CreatePostDialog'
 import { Subscription } from '@/types'
@@ -62,7 +64,7 @@ export function SalesReportsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
 
-  // Tab: 'daily' | 'monthly' | 'dashboard' | 'subscribers' | 'funnel' | 'views' | 'ranking' | 'posts' | 'engagement' | 'videos'
+  // Tab: 'daily' | 'monthly' | 'dashboard' | 'subscribers' | 'funnel' | 'views' | 'ranking' | 'posts' | 'engagement' | 'videos' | 'ab'
   const [activeTab, setActiveTab] = useState<
     | 'daily'
     | 'monthly'
@@ -74,6 +76,7 @@ export function SalesReportsPage() {
     | 'posts'
     | 'engagement'
     | 'videos'
+    | 'ab'
   >('daily')
 
   // Controle do modal de criação de post focado em vídeo
@@ -563,7 +566,8 @@ export function SalesReportsPage() {
               | 'ranking'
               | 'posts'
               | 'engagement'
-              | 'videos',
+              | 'videos'
+              | 'ab',
           )
         }
         className="space-y-6"
@@ -639,6 +643,13 @@ export function SalesReportsPage() {
             >
               <Video className="w-4 h-4 shrink-0" />
               <span>Vídeos</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="ab"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-emerald-600 data-[state=active]:text-emerald-700"
+            >
+              <FlaskConical className="w-4 h-4 shrink-0" />
+              <span>A/B</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1455,6 +1466,25 @@ export function SalesReportsPage() {
             }
             toDate={periodPreset === 'custom' ? customTo : undefined}
             onCreateVideoPost={() => setCreateVideoDialogOpen(true)}
+          />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: TESTE A/B ===================== */}
+        <TabsContent value="ab" className="space-y-6 mt-0">
+          <AbTestTab
+            posts={postsPerformance}
+            loading={loadingPosts}
+            periodLabel={
+              periodPreset === 'latest'
+                ? activeDailyReport?.report_date || 'Último Dia'
+                : periodPreset === '7d'
+                  ? 'Últimos 7 dias'
+                  : periodPreset === '14d'
+                    ? 'Últimos 14 dias'
+                    : periodPreset === '30d'
+                      ? 'Últimos 30 dias'
+                      : 'Período Personalizado'
+            }
           />
         </TabsContent>
       </Tabs>

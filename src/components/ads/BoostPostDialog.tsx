@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CreditCard, FileText, QrCode } from 'lucide-react'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Label } from '@/components/ui/label'
+import { PaymentMethodSelector, type PaymentDetails } from '@/components/PaymentMethodSelector'
 import {
   Dialog,
   DialogContent,
@@ -21,9 +25,11 @@ import {
   isBoostActive,
   getPostBoostInfo,
   type BoostPackageId,
+  type BoostPaymentMethod,
   type PostBoostInfo,
 } from '@/services/boost'
 import { getUserAvailableBundleCredits, type UserBundleCreditsInfo } from '@/services/bundles'
+import type { PaymentMethodType } from '@/types'
 
 interface BoostPostDialogProps {
   postId: string | null
@@ -48,6 +54,9 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
   const [loadingExisting, setLoadingExisting] = useState(false)
   const [bundleCredits, setBundleCredits] = useState<UserBundleCreditsInfo[]>([])
   const [loadingCredits, setLoadingCredits] = useState(false)
+  // Modo de pagamento: interno (Ctlabs Cash / crédito de pacote) ou método externo simulado
+  const [paymentChannel, setPaymentChannel] = useState<'internal' | BoostPaymentMethod>('internal')
+  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -56,6 +65,8 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
     setBalance(null)
     setExisting(null)
     setBundleCredits([])
+    setPaymentChannel('internal')
+    setPaymentDetails(null)
     if (user) {
       getCtlabsCashBalance(user.id)
         .then((b) => {
@@ -96,22 +107,35 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
 
   const chosen = useMemo(() => getBoostPackage(selected), [selected])
   const hasBundleCredit = bundleCredits.length > 0
-  const insufficient = balance !== null && chosen ? balance < chosen.costCents : false
   const totalRemainingCredits = bundleCredits.reduce((sum, c) => sum + c.remainingCredits, 0)
+  const isExternalMethod = paymentChannel !== 'internal'
+  const insufficient =
+    !isExternalMethod && balance !== null && chosen ? balance < chosen.costCents : false
+  // Cartão precisa de dados válidos; PIX/boleto/PayPal e os métodos internos estão sempre prontos
+  const externalNotReady = isExternalMethod && paymentDetails !== null && !paymentDetails.isReady
+  const cannotConfirm = (!isExternalMethod && insufficient && !hasBundleCredit) || externalNotReady
 
   const handleBoost = async () => {
     if (!postId || !chosen) return
     setSubmitting(true)
     try {
-      const result = await boostPost(postId, chosen.id)
+      const result = await boostPost(postId, chosen.id, paymentChannel)
+      const methodLabels: Record<string, string> = {
+        pix: 'PIX',
+        credit_card: 'cartão de crédito',
+        boleto: 'boleto',
+        paypal: 'PayPal',
+        bundle_credit: 'crédito de pacote',
+      }
+      const paidWith =
+        result.paymentMethod === 'bundle_credit'
+          ? `pago com 1 crédito do pacote "${result.bundleCredit?.bundleTitle}" (nada debitado do Ctlabs Cash)`
+          : result.paymentMethod === 'ctlabs_cash'
+            ? `debitamos ${formatBRL(result.package.costCents)} do seu Ctlabs Cash`
+            : `pagamento ${methodLabels[result.paymentMethod] || result.paymentMethod} SIMULADO aprovado (nada foi cobrado de verdade)`
       toast({
         title: 'Publicação impulsionada (simulado)',
-        description:
-          result.paymentMethod === 'bundle_credit'
-            ? `Pacote ${result.package.label} por ${result.package.days} dias, pago com 1 crédito do pacote "${result.bundleCredit?.bundleTitle}" (nada debitado do Ctlabs Cash).`
-            : `Pacote ${result.package.label} por ${result.package.days} dias. Debitamos ${formatBRL(
-                result.package.costCents,
-              )} do seu Ctlabs Cash.`,
+        description: `Pacote ${result.package.label} por ${result.package.days} dias — ${paidWith}.`,
       })
       onBoosted?.(postId)
       onOpenChange(false)
@@ -191,7 +215,82 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
               )}
             </div>
 
-            {/* Pacotes */}
+            {/* Escolha do canal de pagamento: métodos internos ou PIX/cartão/boleto/PayPal simulados */}
+            <div className="space-y-2">
+              <Label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                Canal de pagamento
+              </Label>
+              <RadioGroup
+                value={paymentChannel}
+                onValueChange={(val) => setPaymentChannel(val as 'internal' | BoostPaymentMethod)}
+                disabled={submitting}
+                className="grid grid-cols-2 gap-2"
+              >
+                <label
+                  htmlFor="boost-channel-internal"
+                  className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 transition-all ${
+                    paymentChannel === 'internal'
+                      ? 'border-[#4d0cff] bg-[#4d0cff]/5 ring-1 ring-[#4d0cff]'
+                      : 'border-zinc-200 hover:border-zinc-300'
+                  }`}
+                >
+                  <RadioGroupItem value="internal" id="boost-channel-internal" className="mt-0.5" />
+                  <div className="min-w-0">
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
+                      <Wallet className="h-3.5 w-3.5 text-amber-600" aria-hidden /> Interno
+                    </span>
+                    <p className="mt-0.5 text-[10px] text-zinc-500 leading-tight">
+                      Ctlabs Cash ou crédito de pacote
+                    </p>
+                  </div>
+                </label>
+                {(
+                  [
+                    { id: 'pix', label: 'PIX', icon: QrCode, iconCls: 'text-emerald-600' },
+                    {
+                      id: 'credit_card',
+                      label: 'Cartão',
+                      icon: CreditCard,
+                      iconCls: 'text-blue-600',
+                    },
+                    { id: 'boleto', label: 'Boleto', icon: FileText, iconCls: 'text-amber-600' },
+                  ] as const
+                ).map(({ id, label, icon: Icon, iconCls }) => (
+                  <label
+                    key={id}
+                    htmlFor={`boost-channel-${id}`}
+                    className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 transition-all ${
+                      paymentChannel === id
+                        ? 'border-[#4d0cff] bg-[#4d0cff]/5 ring-1 ring-[#4d0cff]'
+                        : 'border-zinc-200 hover:border-zinc-300'
+                    }`}
+                  >
+                    <RadioGroupItem value={id} id={`boost-channel-${id}`} className="mt-0.5" />
+                    <div className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-zinc-900">
+                        <Icon className={`h-3.5 w-3.5 ${iconCls}`} aria-hidden /> {label}
+                      </span>
+                      <p className="mt-0.5 text-[10px] text-zinc-500 leading-tight">simulado</p>
+                    </div>
+                  </label>
+                ))}
+              </RadioGroup>
+            </div>
+
+            {isExternalMethod && (
+              <PaymentMethodSelector
+                amountCents={chosen?.costCents || 0}
+                selectedMethod={paymentChannel as PaymentMethodType}
+                onSelectMethod={(m: PaymentMethodType) =>
+                  setPaymentChannel(m as BoostPaymentMethod)
+                }
+                onDetailsChange={setPaymentDetails}
+                disabled={submitting}
+                showSimulatedBanner={false}
+              />
+            )}
+
+            {/* Pacotes (apenas no canal interno — no externo o pacote fica acima) */}
             <div className="space-y-2" role="radiogroup" aria-label="Pacote de impulsionamento">
               {BOOST_PACKAGES.map((pack) => {
                 const isSelected = selected === pack.id
@@ -231,10 +330,23 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
                       >
                         alcance estimado {pack.estimatedReach} (simulado)
                       </Badge>
-                      {notEnough && hasBundleCredit && (
-                        <Badge className="text-[10px] border-[#4d0cff]/30 bg-[#4d0cff]/5 text-[#4d0cff]">
-                          pago com crédito de pacote
+                      {isExternalMethod ? (
+                        <Badge className="text-[10px] border-emerald-200 bg-emerald-50 text-emerald-700">
+                          cobrança{' '}
+                          {paymentChannel === 'pix'
+                            ? 'PIX'
+                            : paymentChannel === 'boleto'
+                              ? 'boleto'
+                              : 'cartão'}{' '}
+                          simulada
                         </Badge>
+                      ) : (
+                        notEnough &&
+                        hasBundleCredit && (
+                          <Badge className="text-[10px] border-[#4d0cff]/30 bg-[#4d0cff]/5 text-[#4d0cff]">
+                            pago com crédito de pacote
+                          </Badge>
+                        )
                       )}
                       {notEnough && !hasBundleCredit && (
                         <Badge className="text-[10px] border-rose-200 bg-rose-50 text-rose-700">
@@ -274,8 +386,9 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
 
             <div className="flex items-center justify-between gap-2 pt-1">
               <p className="text-[10px] leading-tight text-zinc-400">
-                A cobrança é em créditos internos (simulada) e a transação entra nos relatórios de
-                vendas como fonte "Boosts".
+                {isExternalMethod
+                  ? 'Cobrança externa SIMULADA (PIX/cartão/boleto) — nenhum gateway é chamado. A transação entra nos relatórios de vendas como fonte "Boosts".'
+                  : 'A cobrança é em créditos internos (simulada) e a transação entra nos relatórios de vendas como fonte "Boosts".'}
               </p>
               <div className="flex items-center gap-2 shrink-0">
                 <Button
@@ -289,7 +402,7 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
                 <Button
                   size="sm"
                   className="bg-[#4d0cff] hover:bg-[#4d0cff]/90 text-white"
-                  disabled={submitting || (insufficient && !hasBundleCredit) || !postId}
+                  disabled={submitting || cannotConfirm || !postId}
                   onClick={handleBoost}
                   aria-label={`Impulsionar publicação com o pacote ${chosen?.label} por ${formatBRL(chosen?.costCents || 0)} (simulado)`}
                 >
@@ -308,7 +421,8 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
 
             <p className="flex items-center gap-1 text-[10px] text-zinc-400">
               <ExternalLink className="h-3 w-3" aria-hidden /> Nenhum gateway externo é chamado — o
-              débito é no saldo interno da rede ou em crédito de pacote adquirido.
+              débito é no saldo interno, em crédito de pacote adquirido ou um método externo apenas
+              simulado (PIX/cartão/boleto).
             </p>
           </>
         )}

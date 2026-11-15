@@ -9,10 +9,20 @@ import { getUserAvailableBundleCredits, type UserBundleCreditsInfo } from '@/ser
 
 /**
  * Impulsionamento de publicações (SIMULADO — sem gateway real).
- * O criador paga com Ctlabs Cash (créditos internos) para destacar o post
- * por N dias. Cada cobrança registra uma transação em boost_transactions,
- * que entra como a 9ª fonte de receita dos relatórios de vendas.
+ * O criador paga com Ctlabs Cash (créditos internos), crédito de pacote
+ * adquirido ou um método externo SIMULADO (PIX/cartão/boleto/PayPal) para
+ * destacar o post por N dias. Cada cobrança registra uma transação em
+ * boost_transactions, que entra como fonte de receita dos relatórios de vendas.
  */
+
+/** Métodos de pagamento aceitos no impulsionamento (todos simulados). */
+export type BoostPaymentMethod =
+  | 'ctlabs_cash'
+  | 'bundle_credit'
+  | 'pix'
+  | 'credit_card'
+  | 'boleto'
+  | 'paypal'
 
 export type BoostPackageId = 'starter' | 'alcance' | 'dominio'
 
@@ -95,8 +105,8 @@ export interface BoostPurchaseResult {
   newCashBalance: number
   package: BoostPackage
   expiresAt: string
-  /** Como o boost foi pago nesta compra (carteira interna ou crédito de pacote). */
-  paymentMethod: 'ctlabs_cash' | 'bundle_credit'
+  /** Como o boost foi pago nesta compra (carteira, crédito de pacote ou método externo simulado). */
+  paymentMethod: BoostPaymentMethod
   /** Informações do crédito de pacote consumido, quando pago com bundle credit. */
   bundleCredit: UserBundleCreditsInfo | null
 }
@@ -108,16 +118,33 @@ export interface BoostPurchaseResult {
  * 3. Marca o post (boost_package/expires/cost);
  * 4. Registra boost_transactions (fonte de receita dos relatórios de vendas).
  * Falha ATÔMICA em validar/pagar: nada é marcado no post sem pagamento.
+ *
+ * `paymentMethod`: quando informado como 'pix' | 'credit_card' | 'boleto' |
+ * 'paypal', a cobrança externa é apenas SIMULADA (nenhum gateway é chamado;
+ * nada é debitado do Ctlabs Cash). 'ctlabs_cash' e 'bundle_credit' mantêm o
+ * comportamento original.
  */
 export async function boostPost(
   postId: string,
   packageId: BoostPackageId,
+  paymentMethod: BoostPaymentMethod = 'ctlabs_cash',
 ): Promise<BoostPurchaseResult> {
   const userId = pb.authStore.record?.id
   if (!userId) throw new Error('Não autenticado')
 
   const pack = getBoostPackage(packageId)
   if (!pack) throw new Error('Pacote de impulsionamento inválido.')
+
+  // Caminho dos métodos externos SIMULADOS: autorização instantânea fictícia,
+  // nada é debitado da carteira nem consome crédito de pacote.
+  if (
+    paymentMethod === 'pix' ||
+    paymentMethod === 'credit_card' ||
+    paymentMethod === 'boleto' ||
+    paymentMethod === 'paypal'
+  ) {
+    return boostPostWithSimulatedExternalMethod(postId, pack, paymentMethod)
+  }
 
   // 1. Saldo suficiente em Ctlabs Cash? (mensagem honesta antes de qualquer débito)
   const balance = await getCtlabsCashBalance(userId)
@@ -226,5 +253,49 @@ async function boostPostWithBundleCredit(
     }
   } catch (err) {
     throw err instanceof Error ? err : new Error('Falha ao consumir o crédito de pacote.')
+  }
+}
+
+/**
+ * Impulsiona o post pagando com método externo SIMULADO (PIX/cartão/boleto/
+ * PayPal): nenhuma cobrança real é feita, nada é debitado do Ctlabs Cash e
+ * nenhum crédito de pacote é consumido. A autorização é instantânea e fictícia.
+ */
+async function boostPostWithSimulatedExternalMethod(
+  postId: string,
+  pack: BoostPackage,
+  method: Exclude<BoostPaymentMethod, 'ctlabs_cash' | 'bundle_credit'>,
+): Promise<BoostPurchaseResult> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new Error('Não autenticado')
+
+  const expiresAt = new Date(Date.now() + pack.days * 24 * 60 * 60 * 1000).toISOString()
+
+  try {
+    // 1. Marca o post como impulsionado
+    await pb.collection('posts').update(postId, {
+      boost_package: pack.id,
+      boost_expires: expiresAt,
+      boost_cost_cents: pack.costCents,
+    })
+
+    // 2. Registra a transação do boost (fonte "boosts" nos relatórios de vendas)
+    await pb.collection('boost_transactions').create({
+      creator: userId,
+      post: postId,
+      package: pack.id,
+      cost_cents: pack.costCents,
+      payment_method: method,
+    })
+
+    return {
+      newCashBalance: await getCtlabsCashBalance(userId),
+      package: pack,
+      expiresAt,
+      paymentMethod: method,
+      bundleCredit: null,
+    }
+  } catch (err) {
+    throw err instanceof Error ? err : new Error('Falha ao registrar o impulsionamento.')
   }
 }
