@@ -119,11 +119,15 @@ export const PerformanceSummaryPanel: React.FC<PerformanceSummaryPanelProps> = (
                 </CardHeader>
                 <CardContent className="pt-0 space-y-1">
                   <p className="text-lg font-bold text-foreground leading-tight">
-                    {v.format === 'currency'
-                      ? formatBRL(v.current)
-                      : v.format === 'percent'
-                        ? `${v.current}%`
-                        : v.current}
+                    {v.current === null
+                      ? '—'
+                      : v.format === 'currency'
+                        ? formatBRL(v.current)
+                        : v.format === 'percent'
+                          ? `${v.current}%`
+                          : v.format === 'ctr'
+                            ? `${v.current.toFixed(2).replace('.', ',')}%`
+                            : v.current}
                   </p>
                   <div className="flex items-center gap-1 text-[11px]">
                     <span

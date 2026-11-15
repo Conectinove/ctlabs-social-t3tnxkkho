@@ -29,6 +29,9 @@ const CATEGORY_LABELS: Record<string, string> = {
   educativo: 'Educativo',
   storytelling: 'Storytelling',
   evento: 'Evento',
+  bastidor: 'Bastidores',
+  colaboracao: 'Colaboração',
+  tendencia: 'Tendência',
 }
 
 const categoryLabelOf = (slug: string) => CATEGORY_LABELS[slug] ?? slug

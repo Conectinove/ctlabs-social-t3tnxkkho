@@ -13,6 +13,8 @@ import {
   ArrowUpDown,
   Lock,
   Sparkles,
+  Bookmark,
+  MousePointerClick,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import { CreatorPostPerformanceItem, exportPostsPerformanceToCSV } from '@/services/salesReports'
@@ -25,7 +27,15 @@ interface PostsPerformanceTabProps {
   onRefresh?: () => Promise<void> | void
 }
 
-type SortField = 'revenue' | 'views' | 'likes' | 'comments' | 'engagement' | 'date'
+type SortField =
+  | 'revenue'
+  | 'views'
+  | 'likes'
+  | 'comments'
+  | 'engagement'
+  | 'date'
+  | 'bookmarks'
+  | 'ctr'
 
 export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   posts,
@@ -71,6 +81,15 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
         case 'engagement':
           valA = a.engagementRatePercent
           valB = b.engagementRatePercent
+          break
+        case 'bookmarks':
+          valA = a.bookmarks || 0
+          valB = b.bookmarks || 0
+          break
+        case 'ctr':
+          // CTR não é computável (sem impressões na coleção posts) — sempre 0.
+          valA = 0
+          valB = 0
           break
         case 'date':
           return sortAsc
@@ -270,6 +289,23 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
             >
               Engajamento (%) {sortField === 'engagement' && (sortAsc ? '↑' : '↓')}
             </Button>
+            <Button
+              variant={sortField === 'bookmarks' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('bookmarks')}
+            >
+              Salvamentos {sortField === 'bookmarks' && (sortAsc ? '↑' : '↓')}
+            </Button>
+            <Button
+              variant={sortField === 'ctr' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('ctr')}
+              title="Sem impressões na coleção de posts — indisponível"
+            >
+              CTR —
+            </Button>
           </div>
 
           {/* Tabela de Posts */}
@@ -341,6 +377,19 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
                         title="Taxa de Engajamento"
                       >
                         {post.engagementRatePercent}% eng.
+                      </span>
+                      <span
+                        className="flex items-center gap-1"
+                        title="Salvamentos (dado real de saved_posts)"
+                      >
+                        <Bookmark className="w-3.5 h-3.5 text-amber-500" />
+                        {post.bookmarks || 0}
+                      </span>
+                      <span
+                        className="flex items-center gap-1"
+                        title="CTR (sem dado de impressões)"
+                      >
+                        <MousePointerClick className="w-3.5 h-3.5 text-muted-foreground" />—
                       </span>
                     </div>
 

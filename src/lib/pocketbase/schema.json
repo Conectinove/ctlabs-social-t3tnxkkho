@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T05:43:21.562Z",
+  "generatedAt": "2026-11-15T06:04:00.190Z",
   "collections": [
     {
       "name": "users",
@@ -2785,7 +2785,10 @@
             "promocao",
             "educativo",
             "storytelling",
-            "evento"
+            "evento",
+            "bastidor",
+            "colaboracao",
+            "tendencia"
           ]
         },
         {

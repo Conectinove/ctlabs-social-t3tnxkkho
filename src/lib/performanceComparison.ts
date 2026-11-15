@@ -2,26 +2,52 @@
 // Uses only data already loaded by getCreatorPostsPerformance — no new backend calls.
 import { CreatorPostPerformanceItem, exportPostsPerformanceToCSV } from '@/services/salesReports'
 
+export interface PeriodTotals {
+  posts: number
+  views: number
+  likes: number
+  comments: number
+  shares: number
+  bookmarks: number
+  // Alcance/impressões e cliques no link NÃO existem na coleção `posts`:
+  // ficam null (exibidos como "—"), nunca inventados.
+  impressions: number | null
+  clicks: number | null
+  ctrPercent: number | null
+  revenueCents: number
+  engagementRatePercent: number
+}
+
+export type MetricVariationKey =
+  | 'views'
+  | 'likes'
+  | 'comments'
+  | 'shares'
+  | 'bookmarks'
+  | 'impressions'
+  | 'clicks'
+  | 'ctr'
+  | 'revenue'
+  | 'engagement'
+
+export interface MetricVariation {
+  key: MetricVariationKey
+  label: string
+  /** null = sem dado real (métrica indisponível na coleção posts) — a UI exibe "—". */
+  current: number | null
+  previous: number | null
+  variationPercent: number | null // null = sem base comparável no período anterior
+  format: 'number' | 'percent' | 'currency' | 'ctr'
+  /** true quando a métrica não existe na coleção `posts` (impressões/cliques/CTR). */
+  unavailable?: boolean
+}
+
 export interface PeriodWindow {
   label: string
   start: Date
   end: Date
   posts: CreatorPostPerformanceItem[]
   totals: PeriodTotals
-}
-
-
-export interface MetricVariation {
-  key: 'views' | 'likes' | 'comments' | 'shares' | 'revenue' | 'engagement'
-=======
-
-export interface MetricVariation {
-  key: 'views' | 'likes' | 'comments' | 'shares' | 'revenue' | 'engagement'
-  label: string
-  current: number
-  previous: number
-  variationPercent: number | null // null = sem base comparável no período anterior
-  format: 'number' | 'percent' | 'currency'
 }
 
 export const DEFAULT_WINDOW_DAYS = 30
@@ -44,6 +70,7 @@ function computeTotals(posts: CreatorPostPerformanceItem[]): PeriodTotals {
   let likes = 0
   let comments = 0
   let shares = 0
+  let bookmarks = 0
   let revenueCents = 0
 
   for (const p of posts) {
@@ -51,6 +78,8 @@ function computeTotals(posts: CreatorPostPerformanceItem[]): PeriodTotals {
     likes += p.likes || 0
     comments += p.comments || 0
     shares += p.shares || 0
+    // Salvamentos = dado real, agregado de saved_posts (bookmarks em creator.ts)
+    bookmarks += p.bookmarks || 0
     revenueCents += p.revenueCents || 0
   }
 
@@ -63,13 +92,17 @@ function computeTotals(posts: CreatorPostPerformanceItem[]): PeriodTotals {
     likes,
     comments,
     shares,
+    bookmarks,
+    impressions: null,
+    clicks: null,
+    ctrPercent: null,
     revenueCents,
     engagementRatePercent,
   }
 }
 
-function variationPercent(current: number, previous: number): number | null {
-  if (previous <= 0) return null
+function variationPercent(current: number | null, previous: number | null): number | null {
+  if (current === null || previous === null || previous <= 0) return null
   return Number((((current - previous) / previous) * 100).toFixed(1))
 }
 
@@ -145,6 +178,41 @@ export function buildMetricVariations(
       format: 'number',
     },
     {
+      key: 'bookmarks',
+      label: 'Salvamentos',
+      current: current.bookmarks,
+      previous: previous.bookmarks,
+      variationPercent: variationPercent(current.bookmarks, previous.bookmarks),
+      format: 'number',
+    },
+    {
+      key: 'impressions',
+      label: 'Alcance / Impressões',
+      current: null,
+      previous: null,
+      variationPercent: null,
+      format: 'number',
+      unavailable: true,
+    },
+    {
+      key: 'clicks',
+      label: 'Cliques no link',
+      current: null,
+      previous: null,
+      variationPercent: null,
+      format: 'number',
+      unavailable: true,
+    },
+    {
+      key: 'ctr',
+      label: 'CTR',
+      current: null,
+      previous: null,
+      variationPercent: null,
+      format: 'ctr',
+      unavailable: true,
+    },
+    {
       key: 'revenue',
       label: 'Receita',
       current: current.revenueCents,
@@ -202,9 +270,11 @@ export function buildPeriodPerformanceSummary(
   }
 }
 
-function formatMetricValue(value: number, format: MetricVariation['format']): string {
+function formatMetricValue(value: number | null, format: MetricVariation['format']): string {
+  if (value === null) return '—'
   if (format === 'currency') return formatBRLFromCents(value)
   if (format === 'percent') return `${value}%`
+  if (format === 'ctr') return `${value.toFixed(2).replace('.', ',')}%`
   return String(value)
 }
 
@@ -252,9 +322,9 @@ export function exportPeriodPerformanceToCSV({
     lines.push(
       [
         v.label,
-        formatMetricValue(v.current, v.format),
-        formatMetricValue(v.previous, v.format),
-        v.variationPercent === null ? '' : formatVariationPercent(v.variationPercent),
+        v.current === null ? '—' : formatMetricValue(v.current, v.format),
+        v.previous === null ? '—' : formatMetricValue(v.previous, v.format),
+        v.variationPercent === null ? '—' : formatVariationPercent(v.variationPercent),
       ].join(';'),
     )
   }
@@ -262,7 +332,9 @@ export function exportPeriodPerformanceToCSV({
 
   const postRows = (heading: string, list: CreatorPostPerformanceItem[]) => {
     lines.push(heading)
-    lines.push('Titulo;Data;Views;Curtidas;Comentarios;Taxa engajamento (%);Receita (BRL)')
+    lines.push(
+      'Titulo;Data;Views;Curtidas;Comentarios;Salvamentos;Taxa engajamento (%);Receita (BRL)',
+    )
     if (list.length === 0) {
       lines.push('(sem posts com views no periodo)')
       return
@@ -275,6 +347,7 @@ export function exportPeriodPerformanceToCSV({
           p.views || 0,
           p.likes || 0,
           p.comments || 0,
+          p.bookmarks || 0,
           p.engagementRatePercent,
           (p.revenueCents || 0) / 100,
         ].join(';'),

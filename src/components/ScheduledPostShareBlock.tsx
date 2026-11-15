@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Send,
   Twitter,
+  Ghost,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
@@ -20,6 +21,9 @@ import {
   shareToWhatsApp,
   shareToTelegram,
   shareToX,
+  shareToPinterest,
+  shareToReddit,
+  shareToSnapchat,
 } from '@/lib/socialShare'
 import type { Post } from '@/types'
 
@@ -29,11 +33,14 @@ const NETWORK_META = [
   { toolkit: 'linkedin', label: 'LinkedIn', icon: Linkedin },
 ] as const
 
-/** Redes sem conector de conta: compartilhamento direto por link (wa.me / t.me / intent do X). */
+/** Redes sem conector de conta: compartilhamento direto por link (wa.me / t.me / intents). */
 const DIRECT_SHARE_META = [
   { kind: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
   { kind: 'telegram', label: 'Telegram', icon: Send },
   { kind: 'x', label: 'X (Twitter)', icon: Twitter },
+  { kind: 'pinterest', label: 'Pinterest', icon: Link2 },
+  { kind: 'reddit', label: 'Reddit', icon: MessageCircle },
+  { kind: 'snapchat', label: 'Snapchat', icon: Ghost },
 ] as const
 
 interface ScheduledPostShareBlockProps {
@@ -101,9 +108,27 @@ export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareB
       else if (kind === 'whatsapp') shareToWhatsApp(url, caption)
       else if (kind === 'telegram') shareToTelegram(url, caption)
       else if (kind === 'x') shareToX(url, caption)
+      else if (kind === 'pinterest') shareToPinterest(url, caption)
+      else if (kind === 'reddit') shareToReddit(url, caption)
+      else if (kind === 'snapchat') {
+        const message = await shareToSnapchat(url, caption)
+        toast({
+          title: `${network} aberto em nova aba`,
+          description: message,
+        })
+        setCopiedKey(kind)
+        setTimeout(() => setCopiedKey(null), 2000)
+        return
+      }
       setCopiedKey(kind)
       setTimeout(() => setCopiedKey(null), 2000)
-      if (kind === 'whatsapp' || kind === 'telegram' || kind === 'x') {
+      if (
+        kind === 'whatsapp' ||
+        kind === 'telegram' ||
+        kind === 'x' ||
+        kind === 'pinterest' ||
+        kind === 'reddit'
+      ) {
         toast({
           title: `${network} aberto em nova aba`,
           description: 'A mensagem já vai com a legenda e o link preenchidos.',

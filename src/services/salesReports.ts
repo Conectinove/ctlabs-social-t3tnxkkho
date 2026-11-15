@@ -824,8 +824,10 @@ export function exportPostsPerformanceToCSV(options: {
     `"Aviso: Todos os valores e transacoes apresentados sao SIMULADOS para fins de demonstracao"`,
   )
   lines.push('')
+  // Alcance/impressões e cliques no link NÃO existem na coleção `posts`:
+  // as colunas entram com "—" (dado indisponível), nunca número inventado.
   lines.push(
-    '"POSICAO","TITULO / PREVIA","DATA","PAGO","PRECO (R$)","RECEITA TOTAL (R$)","VENDAS","GORJETAS (R$)","VIEWS","LIKES","COMENTARIOS","REPOSTS","SALVOS","VOTOS ENQUETE","ENG %","INSTAGRAM"',
+    '"POSICAO","TITULO / PREVIA","DATA","PAGO","PRECO (R$)","RECEITA TOTAL (R$)","VENDAS","GORJETAS (R$)","VIEWS","LIKES","COMENTARIOS","REPOSTS","SALVAMENTOS","VOTOS ENQUETE","ALCANCE/IMPRESSOES","CLIQUES NO LINK","CTR","ENG %","INSTAGRAM"',
   )
 
   posts.forEach((p, idx) => {
@@ -835,7 +837,7 @@ export function exportPostsPerformanceToCSV(options: {
     const safeTitle = (p.title || 'Post sem título').replace(/"/g, '""')
     const dateFormatted = p.created ? p.created.slice(0, 10) : ''
     lines.push(
-      `${idx + 1},"${safeTitle}","${dateFormatted}","${p.isPaid ? 'Sim' : 'Nao'}","${priceReais}","${revReais}",${p.purchasesCount},"${tipsReais}",${p.views},${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},"${p.engagementRatePercent}%","${p.sharedToInstagram ? 'Sim' : 'Nao'}"`,
+      `${idx + 1},"${safeTitle}","${dateFormatted}","${p.isPaid ? 'Sim' : 'Nao'}","${priceReais}","${revReais}",${p.purchasesCount},"${tipsReais}",${p.views},${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},"—","—","—","${p.engagementRatePercent}%","${p.sharedToInstagram ? 'Sim' : 'Nao'}"`,
     )
   })
 

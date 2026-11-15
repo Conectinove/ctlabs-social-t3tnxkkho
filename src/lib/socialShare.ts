@@ -22,6 +22,7 @@ export type ShareTargetId =
   | 'reddit'
   | 'threads'
   | 'pinterest'
+  | 'snapchat'
   | 'copy'
 
 export interface ShareTarget {
@@ -37,6 +38,7 @@ export const SHARE_TARGETS: ShareTarget[] = [
   { id: 'reddit', label: 'Reddit', icon: MessageCircle },
   { id: 'threads', label: 'Threads', icon: MessageCircle },
   { id: 'pinterest', label: 'Pinterest', icon: Link2 },
+  { id: 'snapchat', label: 'Snapchat', icon: Send },
   { id: 'tiktok', label: 'TikTok', icon: Video },
   { id: 'instagram', label: 'Instagram', icon: Instagram },
   { id: 'facebook', label: 'Facebook', icon: Facebook },
@@ -147,6 +149,25 @@ export const shareToPinterest = (url: string, text: string) => {
 }
 
 /**
+ * Snapchat não tem intent web com legenda: abre o Snapchat com o link anexado
+ * e copia legenda + link para a área de transferência (padrão shareToInstagram).
+ */
+export const shareToSnapchat = async (url: string, text?: string) => {
+  const fullText = text ? `${text}\n\n${url}` : url
+  try {
+    await copyToClipboard(fullText)
+  } catch {
+    /* segue com o link anexado mesmo sem cópia */
+  }
+  window.open(
+    `https://www.snapchat.com/scan?attachmentUrl=${encodeURIComponent(url)}`,
+    '_blank',
+    'noopener,noreferrer',
+  )
+  return 'Snapchat aberto com o link anexado — legenda e link também estão na área de transferência.'
+}
+
+/**
  * Instagram não tem share URL web aberta: copia o link e avisa que o
  * compartilhamento final acontece dentro do app do Instagram.
  */
@@ -193,6 +214,9 @@ export const useSocialShare = () => {
         shareToThreads(url, text)
       } else if (target === 'pinterest') {
         shareToPinterest(url, text)
+      } else if (target === 'snapchat') {
+        const message = await shareToSnapchat(url, text)
+        toast({ title: message })
       } else if (target === 'instagram') {
         const message = await shareToInstagram(url, text)
         toast({ title: message })
