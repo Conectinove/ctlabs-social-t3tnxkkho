@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T08:55:55.145Z",
+  "generatedAt": "2026-11-15T09:41:00.292Z",
   "collections": [
     {
       "name": "users",
@@ -560,6 +560,12 @@
         {
           "name": "boost_cost_cents",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "edited",
+          "type": "bool",
           "required": false,
           "system": false
         }

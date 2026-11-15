@@ -120,6 +120,8 @@ export interface Post {
   views_count?: number
   is_sponsored?: boolean
   sponsor_name?: string
+  /** true quando o próprio autor editou o post — exibe rótulo discreto "editado" */
+  edited?: boolean
   boost_package?: 'starter' | 'alcance' | 'dominio' | null
   boost_expires?: string | null
   boost_cost_cents?: number | null

@@ -206,6 +206,65 @@ export const createPost = async (data: CreatePostData) => {
   return created
 }
 
+export interface UpdatePostData {
+  content?: string
+  title?: string
+  image?: File | null
+  removeImage?: boolean
+  video?: File | null
+  removeVideo?: boolean
+  gifUrl?: string
+  pollQuestion?: string
+  pollOptions?: string[]
+  /** Reagenda (ou cancela com null) um post — só o autor. */
+  scheduledAt?: string | null
+  isExclusive?: boolean
+  isPaid?: boolean
+  priceCents?: number
+  isSponsored?: boolean
+  sponsorName?: string
+}
+
+/**
+ * Edita um post já publicado pelo próprio autor. Seta `edited=true`
+ * para o rótulo discreto no card, mantendo o banco como está.
+ */
+export const updatePost = async (postId: string, data: UpdatePostData): Promise<Post> => {
+  const currentUserId = pb.authStore.record?.id
+  if (!currentUserId) throw new Error('Não autenticado')
+
+  const existing = await pb.collection('posts').getOne<Post>(postId)
+  if (existing.author !== currentUserId) {
+    throw new Error('Apenas o autor pode editar este post.')
+  }
+
+  const formData = new FormData()
+  if (data.content !== undefined) formData.append('content', data.content)
+  if (data.title !== undefined) formData.append('title', data.title)
+  if (data.image) formData.append('image', data.image)
+  if (data.removeImage) formData.append('image-', '')
+  if (data.video) formData.append('video', data.video)
+  if (data.removeVideo) formData.append('video-', '')
+  if (data.gifUrl !== undefined) formData.append('gif_url', data.gifUrl)
+  if (data.pollQuestion !== undefined) formData.append('poll_question', data.pollQuestion)
+  if (data.pollOptions) formData.append('poll_options', JSON.stringify(data.pollOptions))
+  if (data.scheduledAt !== undefined) {
+    if (data.scheduledAt) formData.append('scheduled_at', data.scheduledAt)
+    else formData.append('scheduled_at', '')
+  }
+  if (data.isExclusive !== undefined) formData.append('is_exclusive', String(data.isExclusive))
+  if (data.isPaid !== undefined) formData.append('is_paid', String(data.isPaid))
+  if (data.isPaid && data.priceCents !== undefined)
+    formData.append('price_cents', String(data.priceCents))
+  if (data.isSponsored !== undefined) formData.append('is_sponsored', String(data.isSponsored))
+  if (data.sponsorName !== undefined) formData.append('sponsor_name', data.sponsorName)
+  formData.append('edited', 'true')
+
+  return await pb.collection('posts').update<Post>(postId, formData, {
+    expand: 'author,community,repost_of,repost_of.author,repost_of.community',
+  })
+}
+
 /** Publica agora um post agendado, limpando scheduled_at */
 export const publishScheduledPostNow = async (postId: string) => {
   const currentUserId = pb.authStore.record?.id

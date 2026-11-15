@@ -34,7 +34,7 @@ import { Input } from '@/components/ui/input'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
-import { createPost } from '@/services/posts'
+import { createPost, updatePost } from '@/services/posts'
 import { getLabsTemplates } from '@/services/labs'
 import { formatBRL, SPONSORED_POST_FEE_CENTS } from '@/lib/monetization'
 import { LabsTemplate, Post, PostType } from '@/types'
@@ -49,6 +49,9 @@ import {
   MIN_POSTS_FOR_SUGGESTION,
 } from '@/hooks/useBestTimes'
 import { Clock3, Lightbulb } from 'lucide-react'
+import { RichTextToolbar } from '@/components/RichTextToolbar'
+import { PencilLine } from 'lucide-react'
+import { getFileUrl } from '@/lib/media'
 
 const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'text', label: 'Texto', icon: Send },
@@ -79,6 +82,8 @@ export interface CreatePostInitialData {
   price?: string
   isScheduled?: boolean
   scheduledDateTime?: string
+  /** Post existente sendo editado pelo próprio autor. */
+  editPost?: Post | null
 }
 
 export default function CreatePostDialog({
@@ -137,6 +142,11 @@ export default function CreatePostDialog({
   const [bulkCount, setBulkCount] = useState(3)
   const [loading, setLoading] = useState(false)
   const [createBundleOpen, setCreateBundleOpen] = useState(false)
+  const [editingPost, setEditingPost] = useState<Post | null>(null)
+  const contentRef = useRef<HTMLTextAreaElement>(null)
+  // Arquivos de mídia existentes que devem ser removidos ao salvar a edição
+  const [existingImage, setExistingImage] = useState<string>('')
+  const [existingVideo, setExistingVideo] = useState<string>('')
   const fileRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
   const audioRef = useRef<HTMLInputElement>(null)
@@ -180,6 +190,39 @@ export default function CreatePostDialog({
         setIsScheduled(true)
         if (initialData.scheduledDateTime) setScheduledDates([initialData.scheduledDateTime])
       }
+      if (initialData.editPost) {
+        const post = initialData.editPost
+        setEditingPost(post)
+        setType(post.type || 'text')
+        setContent(post.content || '')
+        if (post.title) setTitle(post.title)
+        if (post.is_sponsored) {
+          setIsSponsored(true)
+          if (post.sponsor_name) setSponsorName(post.sponsor_name)
+        }
+        if (post.is_exclusive) setIsExclusive(true)
+        if (post.is_paid) {
+          setIsPaid(true)
+          if (post.price_cents) setPrice((post.price_cents / 100).toFixed(2).replace('.', ','))
+        }
+        if (post.gif_url) setGifUrl(post.gif_url)
+        if (post.poll_question) setPollQuestion(post.poll_question)
+        if (post.poll_options?.length) {
+          setPollOptions(post.poll_options)
+          setPollOptionPreviews(
+            (post.poll_option_images || []).map((img) => (img ? getFileUrl(post, img) : '')),
+          )
+        }
+        if (post.stream_title) setStreamTitle(post.stream_title)
+        if (post.stream_url) setStreamUrl(post.stream_url)
+        if (post.image) setExistingImage(post.image)
+        if (post.video) setExistingVideo(post.video)
+        const scheduledAt = post.scheduled_at ? new Date(post.scheduled_at) : null
+        if (scheduledAt && scheduledAt.getTime() > Date.now()) {
+          setIsScheduled(true)
+          setScheduledDates([toLocalInput(scheduledAt)])
+        }
+      }
     }
   }, [open, initialData])
 
@@ -212,6 +255,9 @@ export default function CreatePostDialog({
     setStreamUrl('')
     setIsScheduled(false)
     setScheduledDates([''])
+    setEditingPost(null)
+    setExistingImage('')
+    setExistingVideo('')
   }
 
   const selectImage = (file?: File) => {
@@ -499,6 +545,51 @@ export default function CreatePostDialog({
       })
       return
     }
+    if (editingPost) {
+      // Modo edição: atualiza o post existente (texto, mídia, reagendamento)
+      setLoading(true)
+      try {
+        const scheduledAt = isScheduled
+          ? new Date(scheduledDates.find(Boolean) || '').toISOString()
+          : ''
+        const updated = await updatePost(editingPost.id, {
+          content: content.trim(),
+          title: type === 'article' ? title.trim() : '',
+          image: image ?? null,
+          removeImage: !image && !existingImage,
+          video: video ?? null,
+          removeVideo: !video && !existingVideo,
+          gifUrl: type === 'gif' ? gifUrl.trim() : '',
+          pollQuestion: type === 'poll' ? pollQuestion.trim() : '',
+          pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
+          scheduledAt: isScheduled ? scheduledAt : null,
+          isExclusive,
+          isPaid,
+          priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
+          isSponsored,
+          sponsorName: isSponsored ? sponsorName.trim() : '',
+        })
+        onCreated?.({ ...updated, expand: { ...updated.expand, author: user } })
+        onSuccess?.()
+        reset()
+        onOpenChange(false)
+        toast({
+          title: 'Publicação atualizada!',
+          description: isScheduled
+            ? 'Post re-agendado com a nova data e o novo texto.'
+            : 'As alterações já estão visíveis no feed, com o rótulo "editado".',
+        })
+      } catch (error) {
+        toast({
+          title: 'Não foi possível salvar a edição',
+          description: error instanceof Error ? error.message : 'Tente novamente.',
+          variant: 'destructive',
+        })
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
     setLoading(true)
     try {
       const priceCentsComputed = isPaid
@@ -571,8 +662,14 @@ export default function CreatePostDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle className="text-xl font-black">Nova publicação</DialogTitle>
-          <DialogDescription>Compartilhe algo com toda a comunidade Ctlabs.</DialogDescription>
+          <DialogTitle className="text-xl font-black">
+            {editingPost ? 'Editar publicação' : 'Nova publicação'}
+          </DialogTitle>
+          <DialogDescription>
+            {editingPost
+              ? 'Ajuste o texto, a mídia ou o agendamento — as alterações substituem o post original.'
+              : 'Compartilhe algo com toda a comunidade Ctlabs.'}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="flex gap-2 overflow-x-auto pb-1 pt-1 scrollbar-none">
@@ -610,9 +707,18 @@ export default function CreatePostDialog({
           </div>
         )}
 
+        {editingPost && (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
+            <PencilLine className="h-3.5 w-3.5" />
+            {editingPost.scheduled_at && new Date(editingPost.scheduled_at) > new Date()
+              ? 'Editando post agendado — ajuste o texto e salve para re-agendar.'
+              : 'Editando sua publicação — as alterações substituem o post original.'}
+          </div>
+        )}
         <div className="flex gap-3">
           <ProfileAvatar user={user} size="md" />
           <Textarea
+            ref={contentRef}
             autoFocus
             value={content}
             onChange={(e) => setContent(e.target.value)}
@@ -632,6 +738,7 @@ export default function CreatePostDialog({
             maxLength={type === 'article' ? 10000 : 2000}
           />
         </div>
+        <RichTextToolbar value={content} onChange={setContent} textareaRef={contentRef} />
 
         {type === 'image' && preview && (
           <div className="relative overflow-hidden rounded-2xl border">
@@ -1389,9 +1496,11 @@ export default function CreatePostDialog({
                 ) : (
                   <>
                     <Calendar className="mr-2 h-4 w-4" />
-                    {scheduledDates.filter(Boolean).length > 1
-                      ? `Agendar ${scheduledDates.filter(Boolean).length} posts`
-                      : 'Agendar'}
+                    {editingPost
+                      ? 'Salvar e re-agendar'
+                      : scheduledDates.filter(Boolean).length > 1
+                        ? `Agendar ${scheduledDates.filter(Boolean).length} posts`
+                        : 'Agendar'}
                   </>
                 )}
               </Button>
@@ -1406,7 +1515,7 @@ export default function CreatePostDialog({
                 ) : (
                   <>
                     <Send className="mr-2 h-4 w-4" />
-                    Publicar
+                    {editingPost ? 'Salvar alterações' : 'Publicar'}
                   </>
                 )}
               </Button>
