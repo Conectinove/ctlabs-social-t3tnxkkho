@@ -16,7 +16,9 @@ import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { listConnectors, execute } from '@/lib/skipConnectors'
 import { markLeadContacted } from '@/services/crm'
 import { CrmLead } from '@/types'
-import { Mail, Send, AlertCircle, CheckCircle2, Loader2, Sparkles } from 'lucide-react'
+import { Mail, Send, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+
+type EmailPlatform = 'gmail' | 'outlook'
 
 interface SendLeadEmailDialogProps {
   lead: CrmLead | null
@@ -24,6 +26,22 @@ interface SendLeadEmailDialogProps {
   onOpenChange: (open: boolean) => void
   onEmailSent?: () => void
 }
+
+// Ferramentas de envio por plataforma (mesmo padrão de chamada do Gmail já usado).
+const SEND_TOOL: Record<EmailPlatform, string> = {
+  gmail: 'GMAIL_SEND_EMAIL',
+  outlook: 'OUTLOOK_SEND_EMAIL',
+}
+
+const PLATFORM_LABEL: Record<EmailPlatform, string> = {
+  gmail: 'Gmail',
+  outlook: 'Outlook',
+}
+
+const CONNECTOR_OPTIONS: Array<{ toolkit: EmailPlatform; name: string }> = [
+  { toolkit: 'gmail', name: 'Gmail' },
+  { toolkit: 'outlook', name: 'Outlook' },
+]
 
 export function SendLeadEmailDialog({
   lead,
@@ -35,19 +53,30 @@ export function SendLeadEmailDialog({
   const [recipient, setRecipient] = useState<string>('')
   const [subject, setSubject] = useState<string>('')
   const [body, setBody] = useState<string>('')
-  const [isGmailConnected, setIsGmailConnected] = useState<boolean>(false)
+  const [connected, setConnected] = useState<Record<EmailPlatform, boolean>>({
+    gmail: false,
+    outlook: false,
+  })
+  const [platform, setPlatform] = useState<EmailPlatform>('gmail')
   const [checkingConnector, setCheckingConnector] = useState<boolean>(true)
   const [sending, setSending] = useState<boolean>(false)
 
-  // Checa status do connector Gmail
-  const checkGmailStatus = async () => {
+  // Checa quais plataformas de e-mail o usuário tem conectadas.
+  const checkConnectorStatus = async () => {
     setCheckingConnector(true)
     try {
       const list = await listConnectors()
-      const found = list.find((c) => c.toolkit === 'gmail')
-      setIsGmailConnected(found?.status === 'connected')
+      const isOn = (toolkit: string) =>
+        list.find((c) => c.toolkit === toolkit)?.status === 'connected'
+      const next: Record<EmailPlatform, boolean> = {
+        gmail: isOn('gmail'),
+        outlook: isOn('outlook'),
+      }
+      setConnected(next)
+      // Plataforma ativa: a já escolhida (se ainda conectada) ou a primeira disponível.
+      setPlatform((prev) => (next[prev] ? prev : next.gmail ? 'gmail' : 'outlook'))
     } catch {
-      setIsGmailConnected(false)
+      setConnected({ gmail: false, outlook: false })
     } finally {
       setCheckingConnector(false)
     }
@@ -55,7 +84,7 @@ export function SendLeadEmailDialog({
 
   useEffect(() => {
     if (open) {
-      checkGmailStatus()
+      checkConnectorStatus()
       if (lead) {
         setRecipient(lead.email || '')
         setSubject(`Contato Ctlabs Social — Olá ${lead.name}`)
@@ -65,6 +94,9 @@ export function SendLeadEmailDialog({
       }
     }
   }, [open, lead])
+
+  const bothConnected = connected.gmail && connected.outlook
+  const anyConnected = connected.gmail || connected.outlook
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -96,10 +128,10 @@ export function SendLeadEmailDialog({
       return
     }
 
-    if (!isGmailConnected) {
+    if (!connected[platform]) {
       toast({
-        title: 'Conta Gmail não conectada',
-        description: 'Conecte sua conta do Gmail antes de enviar e-mails reais.',
+        title: `Conta ${PLATFORM_LABEL[platform]} não conectada`,
+        description: `Conecte sua conta do ${PLATFORM_LABEL[platform]} antes de enviar e-mails reais.`,
         variant: 'destructive',
       })
       return
@@ -107,15 +139,17 @@ export function SendLeadEmailDialog({
 
     setSending(true)
     try {
-      // Chamada real ao Gmail via Skip Connectors
-      const res = await execute('GMAIL_SEND_EMAIL', {
+      // Chamada real via Skip Connectors (conta do próprio usuário conectada).
+      const res = await execute(SEND_TOOL[platform], {
         recipient_email: recipient.trim(),
         subject: subject.trim(),
         body: body.trim(),
       })
 
       if (!res.successful) {
-        throw new Error(res.error || 'A API do Gmail retornou uma falha no envio.')
+        throw new Error(
+          res.error || `A API do ${PLATFORM_LABEL[platform]} retornou uma falha no envio.`,
+        )
       }
 
       // Atualiza data do último contato no lead
@@ -125,23 +159,90 @@ export function SendLeadEmailDialog({
 
       toast({
         title: 'E-mail enviado com sucesso!',
-        description: `E-mail entregue para ${recipient} via sua conta Gmail conectada.`,
+        description: `E-mail entregue para ${recipient} via sua conta ${PLATFORM_LABEL[platform]} conectada.`,
       })
 
       onOpenChange(false)
       onEmailSent?.()
     } catch (err: any) {
-      console.error('Erro ao enviar e-mail via Gmail:', err)
+      console.error(`Erro ao enviar e-mail via ${PLATFORM_LABEL[platform]}:`, err)
       toast({
         title: 'Falha no envio do e-mail',
         description:
           err?.message ||
-          'Não foi possível disparar o e-mail pela sua conta do Gmail. Verifique a conexão.',
+          `Não foi possível disparar o e-mail pela sua conta do ${PLATFORM_LABEL[platform]}. Verifique a conexão.`,
         variant: 'destructive',
       })
     } finally {
       setSending(false)
     }
+  }
+
+  const handleDisconnected = (toolkit: EmailPlatform) => {
+    setConnected((prev) => ({ ...prev, [toolkit]: false }))
+    // Se desconectou a plataforma ativa, cai para a outra (quando conectada).
+    setPlatform((prev) => {
+      if (prev !== toolkit) return prev
+      const other: EmailPlatform = toolkit === 'gmail' ? 'outlook' : 'gmail'
+      return connected[other] ? other : prev
+    })
+  }
+
+  const renderPlatformRow = (opt: { toolkit: EmailPlatform; name: string }) => {
+    const isConnected = connected[opt.toolkit]
+    const selected = platform === opt.toolkit
+    return (
+      <div
+        key={opt.toolkit}
+        className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors ${
+          isConnected
+            ? selected
+              ? 'bg-emerald-50 border-emerald-200'
+              : 'bg-white border-emerald-200/70'
+            : 'bg-zinc-50 border-zinc-200'
+        }`}
+      >
+        <div className="flex items-center gap-2 text-xs font-medium min-w-0">
+          {isConnected ? (
+            <CheckCircle2
+              className={`h-4 w-4 shrink-0 ${selected ? 'text-emerald-600' : 'text-zinc-400'}`}
+            />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0 text-zinc-400" />
+          )}
+          <span className={isConnected ? 'text-emerald-800' : 'text-zinc-500'}>
+            {isConnected
+              ? `Conta ${opt.name} conectada e pronta para envio`
+              : `${opt.name} não conectado`}
+          </span>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {isConnected && bothConnected && (
+            <button
+              type="button"
+              onClick={() => setPlatform(opt.toolkit)}
+              className={`text-xs font-bold rounded-md px-2 py-1 border transition-colors ${
+                selected
+                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  : 'bg-white text-zinc-700 border-zinc-300 hover:border-[#4d0cff]'
+              }`}
+            >
+              {selected ? 'Selecionado' : 'Usar esta'}
+            </button>
+          )}
+          <ConnectorButton
+            toolkit={opt.toolkit}
+            name={opt.name}
+            className="text-xs"
+            onConnected={() => {
+              setConnected((prev) => ({ ...prev, [opt.toolkit]: true }))
+              setPlatform(opt.toolkit)
+            }}
+            onDisconnected={() => handleDisconnected(opt.toolkit)}
+          />
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -154,10 +255,11 @@ export function SendLeadEmailDialog({
             </div>
             <div>
               <DialogTitle className="text-lg font-bold text-zinc-900">
-                Enviar E-mail via Gmail
+                Enviar E-mail ao Lead
               </DialogTitle>
               <DialogDescription className="text-xs text-zinc-500">
-                O e-mail será enviado diretamente da sua conta Google conectada para o lead.
+                O e-mail será enviado diretamente da sua conta conectada (Gmail ou Outlook) para o
+                lead.
               </DialogDescription>
             </div>
           </div>
@@ -166,53 +268,50 @@ export function SendLeadEmailDialog({
         {checkingConnector ? (
           <div className="py-8 flex flex-col items-center justify-center text-zinc-400 gap-2">
             <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
-            <p className="text-xs">Verificando conexão com o Gmail...</p>
+            <p className="text-xs">Verificando contas conectadas...</p>
           </div>
-        ) : !isGmailConnected ? (
+        ) : !anyConnected ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-5 space-y-4">
             <div className="flex items-start gap-3">
               <AlertCircle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
               <div className="space-y-1">
-                <h4 className="text-sm font-bold text-amber-900">Conta Gmail não conectada</h4>
+                <h4 className="text-sm font-bold text-amber-900">
+                  Nenhuma conta de e-mail conectada
+                </h4>
                 <p className="text-xs text-amber-800 leading-relaxed">
-                  Para enviar mensagens reais diretamente para seus leads, conecte sua conta
-                  Google/Gmail. Não simulamos envios: os e-mails saem de verdade pela sua caixa de
-                  saída.
+                  Para enviar mensagens reais diretamente para seus leads, conecte sua conta do
+                  Gmail ou do Outlook. Não simulamos envios: os e-mails saem de verdade pela sua
+                  caixa de saída.
                 </p>
               </div>
             </div>
 
-            <div className="pt-2 flex items-center justify-between border-t border-amber-200/80">
+            <div className="pt-3 space-y-2 border-t border-amber-200/80">
               <span className="text-xs font-semibold text-amber-900">Conectar com 1 clique:</span>
-              <ConnectorButton
-                toolkit="gmail"
-                name="Gmail"
-                onConnected={() => {
-                  setIsGmailConnected(true)
-                  toast({
-                    title: 'Gmail conectado!',
-                    description:
-                      'Sua conta foi conectada com sucesso para envio de e-mails aos leads.',
-                  })
-                }}
-                onDisconnected={() => setIsGmailConnected(false)}
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                {CONNECTOR_OPTIONS.map((opt) => (
+                  <ConnectorButton
+                    key={opt.toolkit}
+                    toolkit={opt.toolkit}
+                    name={opt.name}
+                    onConnected={() => {
+                      setConnected((prev) => ({ ...prev, [opt.toolkit]: true }))
+                      setPlatform(opt.toolkit)
+                      toast({
+                        title: `${opt.name} conectado!`,
+                        description:
+                          'Sua conta foi conectada com sucesso para envio de e-mails aos leads.',
+                      })
+                    }}
+                    onDisconnected={() => handleDisconnected(opt.toolkit)}
+                  />
+                ))}
+              </div>
             </div>
           </div>
         ) : (
           <form onSubmit={handleSend} className="space-y-4 pt-1">
-            <div className="flex items-center justify-between rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2">
-              <div className="flex items-center gap-2 text-xs font-medium text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>Conta Gmail conectada e pronta para envio</span>
-              </div>
-              <ConnectorButton
-                toolkit="gmail"
-                name="Gmail"
-                className="text-xs"
-                onDisconnected={() => setIsGmailConnected(false)}
-              />
-            </div>
+            <div className="space-y-2">{CONNECTOR_OPTIONS.map(renderPlatformRow)}</div>
 
             <div className="space-y-1.5">
               <Label htmlFor="lead-recipient" className="text-xs font-bold text-zinc-700">
@@ -248,7 +347,9 @@ export function SendLeadEmailDialog({
                 <Label htmlFor="lead-body" className="text-xs font-bold text-zinc-700">
                   Mensagem
                 </Label>
-                <span className="text-[11px] text-zinc-400">Texto formatado enviado via Gmail</span>
+                <span className="text-[11px] text-zinc-400">
+                  Enviado via {PLATFORM_LABEL[platform]}
+                </span>
               </div>
               <Textarea
                 id="lead-body"
@@ -272,18 +373,18 @@ export function SendLeadEmailDialog({
               </Button>
               <Button
                 type="submit"
-                disabled={sending || !isGmailConnected}
-                className="bg-[#4d0cff] hover:bg-[#3d00e0] text-white font-bold gap-2"
+                disabled={sending || !connected[platform]}
+                className="bg-[#4d0cff] hover:bg-[#3d0ce0] text-white font-bold gap-2"
               >
                 {sending ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Enviando via Gmail...
+                    Enviando via {PLATFORM_LABEL[platform]}...
                   </>
                 ) : (
                   <>
                     <Send className="h-4 w-4" />
-                    Enviar E-mail Real
+                    Enviar via {PLATFORM_LABEL[platform]}
                   </>
                 )}
               </Button>

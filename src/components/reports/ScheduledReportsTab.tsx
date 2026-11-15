@@ -6,7 +6,17 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/contexts/AuthContext'
 import pb from '@/lib/pocketbase/client'
 import { Post } from '@/types'
-import { AlertTriangle, Calendar, CalendarClock, Clock, Download, CalendarX2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  Calendar,
+  CalendarClock,
+  CalendarDays,
+  Clock,
+  Download,
+  CalendarX2,
+  LayoutList,
+} from 'lucide-react'
+import { ScheduleCalendarView } from './ScheduleCalendarView'
 
 const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -44,6 +54,7 @@ export function ScheduledReportsTab() {
   const { user } = useAuth()
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [view, setView] = useState<'lista' | 'calendario'>('lista')
   const [scheduledPosts, setScheduledPosts] = useState<Post[]>([])
 
   useEffect(() => {
@@ -234,62 +245,94 @@ export function ScheduledReportsTab() {
         </Card>
       </div>
 
-      {/* Listas */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="border shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Clock className="w-4 h-4 text-primary" /> Agendados futuros ({upcoming.length})
-            </CardTitle>
-            <CardDescription className="text-[11px]">
-              Em ordem cronológica — publicados automaticamente no horário
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0">
-            {upcoming.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">
-                Nenhum agendamento futuro.
-              </p>
-            ) : (
-              <div className="divide-y text-xs">
-                {upcoming.map((p) => (
-                  <ScheduleRow key={p.id} post={p} />
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border shadow-sm">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm flex items-center gap-2">
-              <CalendarX2 className="w-4 h-4 text-amber-500" /> Vencidos pendentes ({overdue.length}
-              )
-            </CardTitle>
-            <CardDescription className="text-[11px]">
-              Passaram do horário e aguardam o processamento automático
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-0">
-            {overdue.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">
-                Nenhum agendamento vencido. 👍
-              </p>
-            ) : (
-              <div className="divide-y text-xs">
-                {overdue.map((p) => (
-                  <ScheduleRow key={p.id} post={p} overdue />
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      {/* Alternador Lista / Calendário */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="inline-flex rounded-md border p-0.5 bg-muted/40">
+          <button
+            type="button"
+            onClick={() => setView('lista')}
+            className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors ${
+              view === 'lista' ? 'bg-background shadow-sm text-foreground' : 'text-muted-foreground'
+            }`}
+          >
+            <LayoutList className="w-3.5 h-3.5" /> Lista
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('calendario')}
+            className={`inline-flex items-center gap-1.5 rounded px-3 py-1 text-xs font-medium transition-colors ${
+              view === 'calendario'
+                ? 'bg-background shadow-sm text-foreground'
+                : 'text-muted-foreground'
+            }`}
+          >
+            <CalendarDays className="w-3.5 h-3.5" /> Calendário
+          </button>
+        </div>
       </div>
 
-      {/* Distribuição por dia da semana */}
-      <DistributionBarsCard title="Distribuição por dia da semana" bars={weekdayBars} />
-      {/* Distribuição por hora */}
-      <DistributionBarsCard title="Distribuição por hora do dia" bars={hourBars} />
+      {view === 'calendario' && <ScheduleCalendarView posts={scheduledPosts} />}
+
+      {view === 'lista' && (
+        <>
+          {/* Listas */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <Card className="border shadow-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-primary" /> Agendados futuros ({upcoming.length})
+                </CardTitle>
+                <CardDescription className="text-[11px]">
+                  Em ordem cronológica — publicados automaticamente no horário
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0">
+                {upcoming.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-4 text-center">
+                    Nenhum agendamento futuro.
+                  </p>
+                ) : (
+                  <div className="divide-y text-xs">
+                    {upcoming.map((p) => (
+                      <ScheduleRow key={p.id} post={p} />
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border shadow-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <CalendarX2 className="w-4 h-4 text-amber-500" /> Vencidos pendentes (
+                  {overdue.length})
+                </CardTitle>
+                <CardDescription className="text-[11px]">
+                  Passaram do horário e aguardam o processamento automático
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0">
+                {overdue.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-4 text-center">
+                    Nenhum agendamento vencido. 👍
+                  </p>
+                ) : (
+                  <div className="divide-y text-xs">
+                    {overdue.map((p) => (
+                      <ScheduleRow key={p.id} post={p} overdue />
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Distribuição por dia da semana */}
+          <DistributionBarsCard title="Distribuição por dia da semana" bars={weekdayBars} />
+          {/* Distribuição por hora */}
+          <DistributionBarsCard title="Distribuição por hora do dia" bars={hourBars} />
+        </>
+      )}
 
       <div className="flex justify-end">
         <Button variant="outline" size="sm" onClick={handleExportCSV} className="gap-2 text-xs h-8">

@@ -10,6 +10,16 @@ import {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+interface ConnectorButtonProps {
+  toolkit: string
+  name: string
+  className?: string
+  // Chamados após connect/disconnect bem-sucedido (padrão usado em diálogos
+  // que reagem à mudança de status, como o envio de e-mail a leads do CRM).
+  onConnected?: () => void
+  onDisconnected?: () => void
+}
+
 /** Connect / reconnect / disconnect one toolkit for the signed-in user. */
 export function ConnectorButton({
   toolkit,
@@ -17,13 +27,7 @@ export function ConnectorButton({
   className,
   onConnected,
   onDisconnected,
-}: {
-  toolkit: string
-  name: string
-  className?: string
-  onConnected?: (toolkit: string) => void
-  onDisconnected?: (toolkit: string) => void
-}) {
+}: ConnectorButtonProps) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -76,11 +80,12 @@ export function ConnectorButton({
       if (status === 'connected') {
         await disconnect(toolkit)
         setStatus('not_connected')
-        onDisconnected?.(toolkit)
+        onDisconnected?.()
       } else {
         await connect(toolkit)
-        setStatus('connected')
-        onConnected?.(toolkit)
+        // connect() only sends the browser to the consent screen; the return
+        // (and the status refresh) happens on the focus listener above.
+        onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)
