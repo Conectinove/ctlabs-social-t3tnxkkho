@@ -25,6 +25,7 @@ import {
 import { CrmLead, CrmLeadStatus, CrmLeadSource, CrmTask } from '@/types'
 import { CrmFunnelDashboard } from '@/components/CrmFunnelDashboard'
 import { CrmTasksUpcoming } from '@/components/CrmTasksUpcoming'
+import { CrmKanban } from '@/components/CrmKanban'
 import { CreateEditLeadDialog } from '@/components/CreateEditLeadDialog'
 import { SendLeadEmailDialog } from '@/components/SendLeadEmailDialog'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
@@ -46,6 +47,8 @@ import {
   Clock,
   Send,
   MoreVertical,
+  List,
+  Columns,
 } from 'lucide-react'
 
 export function CrmPage() {
@@ -60,6 +63,7 @@ export function CrmPage() {
   const [selectedStatus, setSelectedStatus] = useState<CrmLeadStatus | null>(null)
   const [selectedSource, setSelectedSource] = useState<string>('all')
   const [activeTab, setActiveTab] = useState<'lista' | 'funil' | 'tarefas'>('lista')
+  const [viewMode, setViewMode] = useState<'lista' | 'kanban'>('lista')
 
   // Modais
   const [createEditDialogOpen, setCreateEditDialogOpen] = useState<boolean>(false)
@@ -267,6 +271,34 @@ export function CrmPage() {
         {/* Barra de Busca & Filtros */}
         {activeTab === 'lista' && (
           <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="flex items-center gap-1 bg-zinc-100 p-1 rounded-xl w-fit"
+              role="group"
+              aria-label="Modo de visualização"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('lista')}
+                aria-pressed={viewMode === 'lista'}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff] ${
+                  viewMode === 'lista' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-600'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                <span>Lista</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('kanban')}
+                aria-pressed={viewMode === 'kanban'}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff] ${
+                  viewMode === 'kanban' ? 'bg-white text-zinc-900 shadow-2xs' : 'text-zinc-600'
+                }`}
+              >
+                <Columns className="h-3.5 w-3.5" />
+                <span>Kanban</span>
+              </button>
+            </div>
             <div className="relative min-w-[200px]">
               <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
               <Input
@@ -321,6 +353,12 @@ export function CrmPage() {
           onTaskUpdated={loadData}
           onSendEmailToLead={handleOpenEmailDialog}
         />
+      ) : viewMode === 'kanban' ? (
+        loading ? (
+          <Skeleton className="h-64 w-full" />
+        ) : (
+          <CrmKanban leads={filteredLeads} onMoveLead={handleMoveStatus} />
+        )
       ) : loading ? (
         <div className="space-y-3">
           {[1, 2, 3, 4].map((i) => (

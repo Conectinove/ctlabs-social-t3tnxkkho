@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import {
   ConnectPopupBlockedError,
@@ -15,16 +15,10 @@ export function ConnectorButton({
   toolkit,
   name,
   className,
-  onConnected,
-  onDisconnected,
 }: {
   toolkit: string
   name: string
   className?: string
-  /** Chamado sempre que o toolkit passa a ficar conectado (inclusive no primeiro carregamento). */
-  onConnected?: () => void
-  /** Chamado quando um toolkit conectado é desconectado. */
-  onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -98,17 +92,6 @@ export function ConnectorButton({
       : status === 'expired'
         ? `Reconectar ${name}`
         : `Conectar ${name}`
-
-  // Notifica a página dona quando o status muda (conexão, desconexão ou retorno
-  // do foco da janela de consentimento), para que ela recarregue seus dados.
-  const prevStatus = useRef<ConnectorStatus | null>(null)
-  useEffect(() => {
-    const prev = prevStatus.current
-    prevStatus.current = status
-    if (prev === status) return
-    if (status === 'connected') onConnected?.()
-    else if (status === 'not_connected' && prev === 'connected') onDisconnected?.()
-  }, [status, onConnected, onDisconnected])
 
   return (
     <div className={className}>
