@@ -63,7 +63,16 @@ import LeadsTab from '@/components/reports/LeadsTab'
 import CreatePostDialog from '@/components/CreatePostDialog'
 import { Subscription } from '@/types'
 import pb from '@/lib/pocketbase/client'
-import { Eye, Filter as FunnelIcon, Users, Crown, Video, MousePointerClick } from 'lucide-react'
+import {
+  Eye,
+  Filter as FunnelIcon,
+  Users,
+  Crown,
+  Video,
+  MousePointerClick,
+  Wallet,
+} from 'lucide-react'
+import { LeadRevenueTab } from '@/components/reports/LeadRevenueTab'
 
 export function SalesReportsPage() {
   const { toast } = useToast()
@@ -86,6 +95,7 @@ export function SalesReportsPage() {
     | 'schedules'
     | 'cliques-emails'
     | 'leads'
+    | 'receita'
   >('daily')
 
   // Controle do modal de criação de post focado em vídeo
@@ -580,7 +590,8 @@ export function SalesReportsPage() {
               | 'ab-posts'
               | 'schedules'
               | 'cliques-emails'
-              | 'leads',
+              | 'leads'
+              | 'receita',
           )
         }
         className="space-y-6"
@@ -677,6 +688,13 @@ export function SalesReportsPage() {
             >
               <Users className="w-4 h-4 shrink-0" />
               <span>Leads</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="receita"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-emerald-600 data-[state=active]:text-emerald-700"
+            >
+              <Wallet className="w-4 h-4 shrink-0" />
+              <span>Receita por Lead</span>
             </TabsTrigger>
             <TabsTrigger
               value="schedules"
@@ -1537,6 +1555,11 @@ export function SalesReportsPage() {
         {/* ===================== CONTEÚDO: PERFORMANCE DE LEADS ===================== */}
         <TabsContent value="leads" className="space-y-6 mt-0">
           <LeadsTab />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: RECEITA POR LEAD ===================== */}
+        <TabsContent value="receita" className="space-y-6 mt-0">
+          <LeadRevenueTab />
         </TabsContent>
 
         {/* ===================== CONTEÚDO: AGENDAMENTOS ===================== */}

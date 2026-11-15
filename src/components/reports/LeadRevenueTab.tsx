@@ -6,7 +6,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Download, Wallet, Users, TrendingUp, AlertCircle } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { formatBRL } from '@/lib/monetization'
+import type { CrmLeadStatus } from '@/types'
 import { CRM_STATUS_LABELS } from '@/services/crm'
+
+const statusLabelOf = (status: string): string =>
+  (CRM_STATUS_LABELS as Record<string, { label: string }>)[status]?.label || status
 import {
   LeadRevenueRow,
   LeadRevenueSummary,
@@ -232,9 +236,7 @@ export function LeadRevenueTab() {
                       </td>
                       <td className="py-2 pr-2">
                         <Badge variant="outline" className="text-[10px]">
-                          {CRM_STATUS_LABELS[row.status as keyof typeof CRM_STATUS_LABELS] ||
-                            row.status ||
-                            '—'}
+                          {statusLabelOf(row.status as CrmLeadStatus) || '—'}
                         </Badge>
                       </td>
                       <td className="py-2 pr-2 font-medium">

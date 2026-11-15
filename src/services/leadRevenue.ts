@@ -1,6 +1,11 @@
 /**
- * Receita por lead — cruza as vendas (coleção `transactions`, as mesmas 9
- * fontes do relatório de vendas) com os leads do CRM.
+ * Receita por lead — cruza as vendas do usuário com os leads do CRM.
+ *
+ * NÃO existe uma coleção única de "vendas/transações" no banco: a receita
+ * vive espalhada nas mesmas coleções que o relatório consolidado de vendas
+ * (subscriptions, post_purchases, bundle_purchases, tips, orders,
+ * event_attendees, group_payments). As fontes "instagram" e "boosts" são
+ * atribuição/subconjunto dessas, não receita independente — não somadas aqui.
  *
  * HONESTIDADE (padrão do portal): não existe vínculo real venda↔lead no
  * banco, então a atribuição é uma DISTRIBUIÇÃO SIMULADA e determinística
@@ -10,7 +15,7 @@
 import pb from '@/lib/pocketbase/client'
 import { CrmLead } from '@/types'
 import { getLeads } from '@/services/crm'
-import { ALL_SALES_SOURCES, SalesSourceKey } from '@/services/salesReports'
+import { DEFAULT_SOURCE_KEYS, SalesSourceKey } from '@/services/salesReports'
 
 export interface LeadRevenueRow {
   leadId: string
@@ -51,21 +56,99 @@ interface RawTransaction {
   source?: string
 }
 
+const SALES_EXPAND: Record<string, string | undefined> = {
+  post_purchases: 'post',
+  bundle_purchases: 'bundle',
+  event_attendees: 'event',
+  group_payments: 'group',
+}
+
 /**
- * Carrega as transações do usuário (todas as 9 fontes do relatório de vendas),
- * ordenadas por data. Sem transações → resumo com "—" em tudo.
+ * Carrega as vendas do usuário a partir das coleções reais de receita
+ * (as mesmas do relatório consolidado de vendas — NÃO existe coleção
+ * `transactions`). Cada venda vira uma linha {amount_cents, created, source}.
+ * Falha/sem dado → lista vazia → resumo com "—" em tudo.
  */
 async function loadUserTransactions(): Promise<RawTransaction[]> {
-  try {
-    const records = await pb.collection('transactions').getFullList<RawTransaction>({
-      filter: `owner='${pb.authStore.record?.id}'`,
-      sort: 'created',
-    })
-    return records
-  } catch (err) {
-    console.warn('Falha ao carregar transações para receita por lead:', err)
-    return []
+  const owner = pb.authStore.record?.id
+  if (!owner) return []
+
+  const out: RawTransaction[] = []
+  const load = async (
+    collection: string,
+    fields: string,
+    map: (
+      rec: Record<string, unknown>,
+      expand?: unknown,
+    ) => { cents: number; sellerId?: string } | null,
+  ) => {
+    try {
+      const records = await pb.collection(collection).getFullList<Record<string, unknown>>({
+        fields,
+        expand: SALES_EXPAND[collection],
+        sort: 'created',
+      })
+      for (const rec of records) {
+        const mapped = map(rec, (rec as { expand?: unknown }).expand)
+        if (mapped && mapped.cents > 0 && (!mapped.sellerId || mapped.sellerId === owner)) {
+          out.push({
+            id: String(rec.id),
+            amount_cents: mapped.cents,
+            created: String(rec.created || ''),
+            source: collection,
+          })
+        }
+      }
+    } catch (err) {
+      console.warn(`Falha ao carregar vendas (${collection}) para receita por lead:`, err)
+    }
   }
+
+  await Promise.all([
+    load('subscriptions', 'id,creator,price_cents,created', (rec) => ({
+      cents: Number(rec.price_cents) || 0,
+      sellerId: String(rec.creator || ''),
+    })),
+    load('post_purchases', 'id,post,price_cents,created,expand.post.author', (rec, expand) => ({
+      cents: Number(rec.price_cents) || 0,
+      sellerId: String((expand as { post?: { author?: string } } | undefined)?.post?.author || ''),
+    })),
+    load(
+      'bundle_purchases',
+      'id,bundle,price_cents,created,expand.bundle.author',
+      (rec, expand) => ({
+        cents: Number(rec.price_cents) || 0,
+        sellerId: String(
+          (expand as { bundle?: { author?: string } } | undefined)?.bundle?.author || '',
+        ),
+      }),
+    ),
+    load('tips', 'id,creator,amount_cents,created', (rec) => ({
+      cents: Number(rec.amount_cents) || 0,
+      sellerId: String(rec.creator || ''),
+    })),
+    load('orders', 'id,seller,total_cents,created', (rec) => ({
+      cents: Number(rec.total_cents) || 0,
+      sellerId: String(rec.seller || ''),
+    })),
+    load(
+      'event_attendees',
+      'id,event,price_cents,is_paid_ticket,created,expand.event.creator',
+      (rec, expand) => ({
+        cents: Number(rec.price_cents) || 0,
+        sellerId: String(
+          (expand as { event?: { creator?: string } } | undefined)?.event?.creator || '',
+        ),
+      }),
+    ),
+    load('group_payments', 'id,group,amount_cents,created,expand.group.owner', (rec, expand) => ({
+      cents: Number(rec.amount_cents) || 0,
+      sellerId: String((expand as { group?: { owner?: string } } | undefined)?.group?.owner || ''),
+    })),
+  ])
+
+  out.sort((a, b) => (a.created || '').localeCompare(b.created || ''))
+  return out
 }
 
 function toRow(
@@ -94,7 +177,7 @@ function toRow(
 export async function getLeadRevenueSummary(options?: {
   sources?: SalesSourceKey[]
 }): Promise<LeadRevenueSummary> {
-  const sources = options?.sources?.length ? options.sources : ALL_SALES_SOURCES
+  const sources: SalesSourceKey[] = options?.sources?.length ? options.sources : DEFAULT_SOURCE_KEYS
 
   const [leads, transactions] = await Promise.all([getLeads(), loadUserTransactions()])
 
