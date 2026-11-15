@@ -1,0 +1,203 @@
+// Chat com o agente nativo "Ctlabs Manager" (Skip Cloud $ai.agents).
+// O agente é declarado em pocketbase/migrations/0064_ctlabs_manager_agent.js
+// e servido por pocketbase/hooks/assistant_pb.js (SSE + histórico).
+import pb from '@/lib/pocketbase/client'
+
+export const ASSISTANT_AGENT_SLUG = 'ctlabs-manager'
+
+export interface AssistantConversation {
+  id: string
+  title: string
+  created_at: string
+  updated_at: string
+  message_count?: number
+}
+
+export interface AssistantMessage {
+  role: 'user' | 'assistant'
+  content: string
+  created_at?: string
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+
+const PLURAL_CONVERSATIONS = ['conversations', 'conversation'] as const
+const PLURAL_MESSAGES = ['messages', 'message'] as const
+
+const pickArray = (obj: Record<string, unknown>, keys: readonly string[]): unknown[] | null => {
+  for (const k of keys) {
+    if (Array.isArray(obj[k])) return obj[k]
+  }
+  return null
+}
+
+const toConversation = (v: unknown): AssistantConversation | null => {
+  if (!isRecord(v) || typeof v.id !== 'string') return null
+  return {
+    id: v.id,
+    title: typeof v.title === 'string' && v.title.trim() ? v.title : 'Conversa sem título',
+    created_at: typeof v.created_at === 'string' ? v.created_at : '',
+    updated_at: typeof v.updated_at === 'string' ? v.updated_at : '',
+    message_count: typeof v.message_count === 'number' ? v.message_count : undefined,
+  }
+}
+
+const toMessage = (v: unknown): AssistantMessage | null => {
+  if (!isRecord(v)) return null
+  const role = v.role === 'user' || v.role === 'assistant' ? v.role : null
+  if (!role) return null
+  const content = typeof v.content === 'string' ? v.content : ''
+  return {
+    role,
+    content,
+    created_at: typeof v.created_at === 'string' ? v.created_at : undefined,
+  }
+}
+
+/**
+ * Busca as conversas anteriores do usuário (memória persistente do agente).
+ * Retornos tolerantes: a UI mostra vazio se nada chegou no formato esperado.
+ */
+export const listAssistantConversations = async (limit = 20): Promise<AssistantConversation[]> => {
+  const res: unknown = await pb.send(
+    `/backend/v1/assistant/conversations?limit=${encodeURIComponent(String(limit))}`,
+    { method: 'GET' },
+  )
+  if (!isRecord(res)) return []
+  const raw =
+    pickArray(res, PLURAL_CONVERSATIONS) ??
+    (Array.isArray(res.result) ? res.result : null) ??
+    (Array.isArray(res.data) ? res.data : null)
+  if (!raw) return []
+  return raw.map(toConversation).filter((c): c is AssistantConversation => c !== null)
+}
+
+/** Mensagens de uma conversa anterior — restaura o chat na tela. */
+export const listAssistantMessages = async (
+  conversationId: string,
+): Promise<AssistantMessage[]> => {
+  const res: unknown = await pb.send(
+    `/backend/v1/assistant/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { method: 'GET' },
+  )
+  if (!isRecord(res)) return []
+  const raw =
+    pickArray(res, PLURAL_MESSAGES) ??
+    (Array.isArray(res.result) ? res.result : null) ??
+    (Array.isArray(res.data) ? res.data : null)
+  if (!raw) return []
+  return raw.map(toMessage).filter((m): m is AssistantMessage => m !== null)
+}
+
+export interface ChatStreamOptions {
+  message: string
+  conversationId?: string | null
+  onToken: (text: string) => void
+  onConversationId?: (id: string) => void
+  signal?: AbortSignal
+}
+
+/** Erro com status para a UI distinguir 503 (IA não conectada) de falha genérica. */
+export class AssistantChatError extends Error {
+  readonly status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.name = 'AssistantChatError'
+    this.status = status
+  }
+}
+
+/**
+ * Envia uma mensagem ao agente e consome o stream SSE da resposta.
+ * Eventos esperados (flexível): data: {"delta": "..."} | {"token": "..."} |
+ * {"content": "..."} — qualquer outra forma é ignorada, nunca inventada.
+ */
+export const streamAssistantChat = async (opts: ChatStreamOptions): Promise<void> => {
+  const authHeaders: Record<string, string> = {}
+  const token = pb.authStore.token
+  if (token) authHeaders.Authorization = token
+
+  const res = await fetch(`${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/assistant/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...authHeaders,
+    },
+    body: JSON.stringify({
+      message: opts.message,
+      conversation_id: opts.conversationId || undefined,
+    }),
+    signal: opts.signal,
+  })
+
+  if (!res.ok) {
+    let msg = 'Falha ao falar com o assistente.'
+    try {
+      const data: unknown = await res.json()
+      if (isRecord(data) && typeof data.error === 'string') msg = data.error
+    } catch {
+      // corpo não-JSON: mantém a mensagem padrão
+    }
+    throw new AssistantChatError(res.status, msg)
+  }
+
+  const headerConvId = res.headers.get('X-Conversation-Id')
+  if (headerConvId) opts.onConversationId?.(headerConvId)
+
+  if (!res.body) {
+    throw new AssistantChatError(502, 'Resposta sem conteúdo do assistente.')
+  }
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let sawEvent = false
+
+  const handleEventData = (raw: string) => {
+    const trimmed = raw.trim()
+    if (!trimmed) return
+    // Formatos SSE tolerados: "data: {...}" já removido pelo chamador.
+    try {
+      const evt: unknown = JSON.parse(trimmed)
+      if (!isRecord(evt)) return
+      const delta =
+        (typeof evt.delta === 'string' && evt.delta) ||
+        (typeof evt.token === 'string' && evt.token) ||
+        (typeof evt.content === 'string' && evt.content) ||
+        (typeof evt.text === 'string' && evt.text) ||
+        ''
+      if (delta) {
+        sawEvent = true
+        opts.onToken(delta)
+      }
+      if (typeof evt.conversation_id === 'string' && evt.conversation_id) {
+        opts.onConversationId?.(evt.conversation_id)
+      }
+      if (evt.done === true || evt.end === true) {
+        // fim do stream — nada a fazer, o loop fecha pelo [DONE]
+      }
+    } catch {
+      // evento não-JSON (ex.: "data: [DONE]") — ignorado
+    }
+  }
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop() ?? ''
+    for (const part of parts) {
+      for (const line of part.split('\n')) {
+        if (!line.startsWith('data:')) continue
+        const payload = line.slice(5)
+        if (payload.trim() === '[DONE]') continue
+        handleEventData(payload)
+      }
+    }
+  }
+
+  if (!sawEvent) {
+    throw new AssistantChatError(502, 'O assistente não retornou conteúdo. Tente novamente.')
+  }
+}

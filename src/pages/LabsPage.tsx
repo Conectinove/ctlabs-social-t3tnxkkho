@@ -22,6 +22,7 @@ import {
   Send,
   Loader2,
   LogIn,
+  Bot,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -43,6 +44,9 @@ import { LabsSkillsDialog, LabsStylesDialog } from '@/components/labs/LabsLibrar
 import { LabsTemplateGalleryDialog } from '@/components/labs/LabsTemplateGalleryDialog'
 import { LabsHelpDialog } from '@/components/labs/LabsHelpDialog'
 import { LabsCreativesMode } from '@/components/labs/LabsCreativesMode'
+import { LabsAssistantTab } from '@/components/labs/LabsAssistantTab'
+
+type LabsTab = 'estudio' | 'assistente'
 
 // ---------------------------------------------------------------------
 // Modos de mídia disponíveis no Labs
@@ -83,6 +87,7 @@ export default function LabsPage() {
   const { user } = useAuth()
   const isAuthenticated = Boolean(user)
 
+  const [tab, setTab] = useState<LabsTab>('estudio')
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<MediaMode>('imagem')
   const [quality, setQuality] = useState<LabsQuality>('standard')
@@ -390,198 +395,242 @@ export default function LabsPage() {
       />
 
       <main className="mx-auto max-w-4xl px-4 pt-6">
-        {/* ---------------------------------------------- studio de mídia */}
-        <section className="mb-10">
-          <div className="mb-4">
-            <h2 className="flex items-center gap-2 text-xl font-black tracking-tight text-zinc-900 dark:text-white">
-              <Sparkles className="h-5 w-5 text-violet-600" aria-hidden />
-              Estúdio de mídia IA
-            </h2>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{MODE_HINTS[mode]}</p>
+        {/* ---------------------------------------------- abas: Estúdio / Assistente */}
+        <div className="mb-6 flex gap-1.5" role="tablist" aria-label="Modos do Labs">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'estudio'}
+            onClick={() => setTab('estudio')}
+            className={cn(
+              'flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition',
+              tab === 'estudio'
+                ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
+            )}
+          >
+            <Sparkles className="h-4 w-4" aria-hidden />
+            Estúdio de mídia IA
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'assistente'}
+            onClick={() => setTab('assistente')}
+            className={cn(
+              'flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition',
+              tab === 'assistente'
+                ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
+            )}
+          >
+            <Bot className="h-4 w-4" aria-hidden />
+            Assistente
+          </button>
+        </div>
+
+        {tab === 'assistente' ? (
+          <div className="mb-10">
+            <LabsAssistantTab />
           </div>
+        ) : (
+          <>
+            {/* ---------------------------------------------- studio de mídia */}
+            <section className="mb-10">
+              <div className="mb-4">
+                <h2 className="flex items-center gap-2 text-xl font-black tracking-tight text-zinc-900 dark:text-white">
+                  <Sparkles className="h-5 w-5 text-violet-600" aria-hidden />
+                  Estúdio de mídia IA
+                </h2>
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{MODE_HINTS[mode]}</p>
+              </div>
 
-          <div className="rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-lg sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
-            {/* modos */}
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Modo de mídia">
-              {MEDIA_MODES.map((m) => (
-                <button
-                  key={m.value}
-                  type="button"
-                  aria-pressed={mode === m.value}
-                  onClick={() => setMode(m.value)}
-                  className={cn(
-                    'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition',
-                    mode === m.value
-                      ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
-                      : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
+              <div className="rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-lg sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
+                {/* modos */}
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Modo de mídia">
+                  {MEDIA_MODES.map((m) => (
+                    <button
+                      key={m.value}
+                      type="button"
+                      aria-pressed={mode === m.value}
+                      onClick={() => setMode(m.value)}
+                      className={cn(
+                        'flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition',
+                        mode === m.value
+                          ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                          : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
+                      )}
+                    >
+                      {m.icon}
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* prompt */}
+                <textarea
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  rows={4}
+                  placeholder={
+                    mode === 'imagem'
+                      ? 'Ex.: pôster minimalista de uma cidade flutuante ao entardecer, estilo aquarela...'
+                      : 'Descreva o que você quer criar. Use o menu "+" para injetar contexto real.'
+                  }
+                  className="mt-3 w-full resize-none rounded-2xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-violet-500/40 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                />
+
+                {/* anexos */}
+                {(localFile || attachments.length > 0) && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {localFile && (
+                      <span className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
+                        <Paperclip className="h-3 w-3" aria-hidden />
+                        {localFile.name}
+                        <button
+                          type="button"
+                          aria-label={`Remover anexo ${localFile.name}`}
+                          onClick={() => setLocalFile(null)}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    )}
+                    {attachments.map((a) => (
+                      <span
+                        key={a.id}
+                        className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+                      >
+                        {a.name}
+                        <button
+                          type="button"
+                          aria-label={`Remover contexto ${a.name}`}
+                          onClick={() =>
+                            setAttachments((prev) => prev.filter((p) => p.id !== a.id))
+                          }
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* qualidade + gerar */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5" role="group" aria-label="Qualidade">
+                    {QUALITY_OPTIONS.map((q) => (
+                      <button
+                        key={q.value}
+                        type="button"
+                        aria-pressed={quality === q.value}
+                        onClick={() => setQuality(q.value)}
+                        className={cn(
+                          'rounded-full border px-3 py-1 text-[11px] font-bold transition',
+                          quality === q.value
+                            ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
+                            : 'border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400',
+                        )}
+                      >
+                        {q.label}
+                      </button>
+                    ))}
+                  </div>
+                  {!isAuthenticated ? (
+                    <span className="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                      <LogIn className="h-3.5 w-3.5" aria-hidden />
+                      Entre para gerar
+                    </span>
+                  ) : (
+                    <Button
+                      onClick={handleGenerate}
+                      disabled={generating}
+                      className="h-9 rounded-full bg-zinc-900 px-5 text-xs font-bold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
+                    >
+                      {generating ? (
+                        <>
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
+                          Gerando…
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                          Gerar
+                        </>
+                      )}
+                    </Button>
                   )}
-                >
-                  {m.icon}
-                  {m.label}
-                </button>
-              ))}
-            </div>
+                </div>
+              </div>
+            </section>
 
-            {/* prompt */}
-            <textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              rows={4}
-              placeholder={
-                mode === 'imagem'
-                  ? 'Ex.: pôster minimalista de uma cidade flutuante ao entardecer, estilo aquarela...'
-                  : 'Descreva o que você quer criar. Use o menu "+" para injetar contexto real.'
-              }
-              className="mt-3 w-full resize-none rounded-2xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-violet-500/40 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+            {/* ---------------------------------------------- modo criativos */}
+            <LabsCreativesMode
+              sectionRef={{ current: null }}
+              isAuthenticated={isAuthenticated}
+              onUse={(text) => {
+                setMode('geral')
+                setPrompt(text)
+                window.scrollTo({ top: 0, behavior: 'smooth' })
+              }}
             />
 
-            {/* anexos */}
-            {(localFile || attachments.length > 0) && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {localFile && (
-                  <span className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300">
-                    <Paperclip className="h-3 w-3" aria-hidden />
-                    {localFile.name}
-                    <button
-                      type="button"
-                      aria-label={`Remover anexo ${localFile.name}`}
-                      onClick={() => setLocalFile(null)}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                )}
-                {attachments.map((a) => (
-                  <span
-                    key={a.id}
-                    className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[11px] font-bold text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
-                  >
-                    {a.name}
-                    <button
-                      type="button"
-                      aria-label={`Remover contexto ${a.name}`}
-                      onClick={() => setAttachments((prev) => prev.filter((p) => p.id !== a.id))}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
+            {/* ---------------------------------------------- recentes */}
+            <section className="mb-10">
+              <div className="mb-3 flex items-center gap-2">
+                <Clock className="h-4 w-4 text-zinc-400" aria-hidden />
+                <h2 className="text-sm font-black uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Recentes
+                </h2>
               </div>
-            )}
-
-            {/* qualidade + gerar */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5" role="group" aria-label="Qualidade">
-                {QUALITY_OPTIONS.map((q) => (
-                  <button
-                    key={q.value}
-                    type="button"
-                    aria-pressed={quality === q.value}
-                    onClick={() => setQuality(q.value)}
-                    className={cn(
-                      'rounded-full border px-3 py-1 text-[11px] font-bold transition',
-                      quality === q.value
-                        ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-950'
-                        : 'border-zinc-200 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400',
-                    )}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
-              {!isAuthenticated ? (
-                <span className="flex items-center gap-1.5 text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                  <LogIn className="h-3.5 w-3.5" aria-hidden />
-                  Entre para gerar
-                </span>
+              {recent === null ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[0, 1, 2, 3].map((i) => (
+                    <Skeleton key={i} className="h-28 rounded-2xl" />
+                  ))}
+                </div>
+              ) : recent.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-zinc-300 p-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                  {isAuthenticated
+                    ? 'Você ainda não tem canvases. Gere algo acima ou use um template da galeria.'
+                    : 'Entre na sua conta para ver seus canvases recentes.'}
+                </div>
               ) : (
-                <Button
-                  onClick={handleGenerate}
-                  disabled={generating}
-                  className="h-9 rounded-full bg-zinc-900 px-5 text-xs font-bold text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200"
-                >
-                  {generating ? (
-                    <>
-                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
-                      Gerando…
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                      Gerar
-                    </>
-                  )}
-                </Button>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {recent.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => navigate(`/labs/canvas/${c.id}`)}
+                      className="group overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
+                    >
+                      {c.thumbnail_url ? (
+                        <img
+                          src={c.thumbnail_url}
+                          alt=""
+                          className="h-24 w-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-24 w-full items-center justify-center bg-zinc-100 dark:bg-zinc-800">
+                          <Sparkles className="h-6 w-6 text-zinc-300" aria-hidden />
+                        </div>
+                      )}
+                      <div className="p-2.5">
+                        <p className="truncate text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                          {c.title}
+                        </p>
+                        <p className="mt-0.5 text-[10px] uppercase font-bold text-zinc-400">
+                          {c.media_type} · {c.status}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               )}
-            </div>
-          </div>
-        </section>
-
-        {/* ---------------------------------------------- modo criativos */}
-        <LabsCreativesMode
-          sectionRef={{ current: null }}
-          isAuthenticated={isAuthenticated}
-          onUse={(text) => {
-            setMode('geral')
-            setPrompt(text)
-            window.scrollTo({ top: 0, behavior: 'smooth' })
-          }}
-        />
-
-        {/* ---------------------------------------------- recentes */}
-        <section className="mb-10">
-          <div className="mb-3 flex items-center gap-2">
-            <Clock className="h-4 w-4 text-zinc-400" aria-hidden />
-            <h2 className="text-sm font-black uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Recentes
-            </h2>
-          </div>
-          {recent === null ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-28 rounded-2xl" />
-              ))}
-            </div>
-          ) : recent.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-zinc-300 p-6 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-              {isAuthenticated
-                ? 'Você ainda não tem canvases. Gere algo acima ou use um template da galeria.'
-                : 'Entre na sua conta para ver seus canvases recentes.'}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {recent.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => navigate(`/labs/canvas/${c.id}`)}
-                  className="group overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"
-                >
-                  {c.thumbnail_url ? (
-                    <img
-                      src={c.thumbnail_url}
-                      alt=""
-                      className="h-24 w-full object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <div className="flex h-24 w-full items-center justify-center bg-zinc-100 dark:bg-zinc-800">
-                      <Sparkles className="h-6 w-6 text-zinc-300" aria-hidden />
-                    </div>
-                  )}
-                  <div className="p-2.5">
-                    <p className="truncate text-xs font-bold text-zinc-800 dark:text-zinc-200">
-                      {c.title}
-                    </p>
-                    <p className="mt-0.5 text-[10px] uppercase font-bold text-zinc-400">
-                      {c.media_type} · {c.status}
-                    </p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
+            </section>
+          </>
+        )}
       </main>
 
       {/* ---------------------------------------------- diálogos do menu "+" */}
