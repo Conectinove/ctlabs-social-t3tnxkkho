@@ -35,7 +35,7 @@ export function AdCreativePanel({
 }: AdCreativePanelProps) {
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
 
-  const copyVariation = async (v: AdCreativeVariation, index: number) {
+  const copyVariation = async (v: AdCreativeVariation, index: number) => {
     const text = `Headline: ${v.headline}\nCorpo: ${v.body}\nCTA: ${v.cta}`
     try {
       await navigator.clipboard.writeText(text)
@@ -57,7 +57,7 @@ export function AdCreativePanel({
         <CardTitle className="flex items-center gap-2 text-sm font-black text-zinc-900 dark:text-white">
           <Sparkles className="h-4 w-4 text-[#4d0cff]" aria-hidden />
           Criativos de anúncio (3 variações)
-        </Title>
+        </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <p className="text-xs text-zinc-500 dark:text-zinc-400">

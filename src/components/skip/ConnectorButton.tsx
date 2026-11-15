@@ -10,15 +10,25 @@ import {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** Connect / reconnect / disconnect one toolkit for the signed-in user. */
+/**
+ * Connect / reconnect / disconnect one toolkit for the signed-in user.
+ * `onConnected`/`onDisconnected` are OPTIONAL conveniences fired from the
+ * button's OWN refresh (after connect/disconnect resolves) — callers must
+ * NOT rely on them for state: the button re-reads the connector list from
+ * the backend on mount and on window focus, which is the source of truth.
+ */
 export function ConnectorButton({
   toolkit,
   name,
   className,
+  onConnected,
+  onDisconnected,
 }: {
   toolkit: string
   name: string
   className?: string
+  onConnected?: () => void
+  onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -72,8 +82,10 @@ export function ConnectorButton({
       if (status === 'connected') {
         await disconnect(toolkit)
         setStatus('not_connected')
+        onDisconnected?.()
       } else {
         await connect(toolkit)
+        onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

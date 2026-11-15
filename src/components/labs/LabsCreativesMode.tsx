@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Megaphone, Loader2, Sparkles, AlertCircle, LogIn } from 'lucide-react'
+import { useState, type RefObject } from 'react'
+import { Megaphone, Loader2, Sparkles, AlertCircle, LogIn, Wand2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { generateLabsMedia } from '@/services/labs'
@@ -11,7 +11,7 @@ export interface AdCreativeVariation {
 }
 
 interface LabsCreativesModeProps {
-  sectionRef: React.RefObject<HTMLElement | null>
+  sectionRef: RefObject<HTMLElement | null>
   isAuthenticated: boolean
   onUse: (text: string, label: string) => void
 }
@@ -60,7 +60,7 @@ export function parseCreativeVariations(raw: string): AdCreativeVariation[] {
   if (!raw) return []
   const text = raw.replace(/\r/g, '')
   const blocks = text
-    .split(/(?=(?:^|\n)\s*-{0,3}\s*(?:\*\*)?(?:varia[çc][ãa]o|op[çc][ãa]o|vers[ãa]o)\s*\d/i)
+    .split(/(?:^|\n)\s*-{0,3}\s*(?:\*\*)?(?:varia[çc][ãa]o|op[çc][ãa]o|vers[ãa]o)\s*\d/i)
     .map((b) => b.trim())
     .filter(Boolean)
 
