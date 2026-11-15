@@ -21,9 +21,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Called after a connect succeeds (consent popup closed, status connected). */
   onConnected?: () => void
-  /** Called after a disconnect succeeds. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)

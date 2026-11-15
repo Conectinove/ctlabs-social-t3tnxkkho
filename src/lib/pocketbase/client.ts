@@ -5,5 +5,4 @@ pb.autoCancellation(false)
 
 export default pb
 
-// Export nomeado — 6+ serviços importam { pb }; não remover (blindagem).
 export { pb }
