@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import {
   ConnectPopupBlockedError,
@@ -21,10 +21,10 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após o status mudar (conexão, desconexão, reconexão ou refresh). */
-  onConnected?: () => void
-  /** Chamado quando o toolkit fica sem conexão. */
-  onDisconnected?: () => void
+  /** Chamado depois que a conexão com o toolkit é estabelecida. */
+  onConnected?: () => void | Promise<void>
+  /** Chamado depois que o toolkit é desconectado. */
+  onDisconnected?: () => void | Promise<void>
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -70,16 +70,6 @@ export function ConnectorButton({
     }
   }, [toolkit])
 
-  // Avisa o pai quando o estado muda — sem callback, os pais recarregam ao
-  // receber o foco da janela (montagem/foco é o estado-fonte deles).
-  const notify = useCallback(
-    (connected: boolean) => {
-      if (connected) onConnected?.()
-      else onDisconnected?.()
-    },
-    [onConnected, onDisconnected],
-  )
-
   const onClick = async () => {
     setBusy(true)
     setError(null)
@@ -88,10 +78,10 @@ export function ConnectorButton({
       if (status === 'connected') {
         await disconnect(toolkit)
         setStatus('not_connected')
-        notify(false)
+        await onDisconnected?.()
       } else {
         await connect(toolkit)
-        notify(true)
+        await onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

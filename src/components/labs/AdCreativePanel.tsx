@@ -48,7 +48,6 @@ export function AdCreativePanel({
         variant: 'destructive',
       })
     }
-    return
   }
 
   return (
@@ -109,6 +108,7 @@ export function AdCreativePanel({
                     size="sm"
                     variant="outline"
                     className="h-7 text-[11px]"
+                    aria-label={`Copiar variação ${i + 1}`}
                     onClick={() => copyVariation(v, i)}
                   >
                     {copiedIndex === i ? (
@@ -117,7 +117,6 @@ export function AdCreativePanel({
                       <Copy className="h-3 w-3" aria-hidden />
                     )}
                   </Button>
-                  <span className="sr-only">Copiar variação {i + 1}</span>
                 </div>
               </div>
             ))}

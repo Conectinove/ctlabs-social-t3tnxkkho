@@ -1,14 +1,40 @@
 import { useState, type RefObject } from 'react'
-import { Megaphone, Loader2, Sparkles, AlertCircle, LogIn, Wand2 } from 'lucide-react'
+import {
+  Megaphone,
+  Loader2,
+  Sparkles,
+  AlertCircle,
+  LogIn,
+  Wand2,
+  RefreshCw,
+  Copy,
+  Check,
+  History,
+  ChevronDown,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { toast } from '@/hooks/use-toast'
 import { generateLabsMedia } from '@/services/labs'
-
-export interface AdCreativeVariation {
-  headline: string
-  body: string
-  cta: string
-}
+import {
+  TONE_OPTIONS,
+  GOAL_OPTIONS,
+  VARIATION_LETTERS,
+  MAX_HISTORY_ENTRIES,
+  buildGenerationPrompt,
+  parseCreativeVariations,
+  toneLabelOf,
+  goalLabelOf,
+  variationUsableText,
+  variationCopyText,
+  chipClass,
+  type AdCreativeVariation,
+  type CreativeHistoryEntry,
+  type ToneValue,
+  type GoalValue,
+} from './creativesShared'
 
 interface LabsCreativesModeProps {
   sectionRef: RefObject<HTMLElement | null>
@@ -16,90 +42,39 @@ interface LabsCreativesModeProps {
   onUse: (text: string, label: string) => void
 }
 
-const VARIATION_LETTERS = ['A', 'B', 'C']
-
-const GENERATION_PROMPT = (
-  briefing: string,
-) => `Você é um copywriter sênior de anúncios digitais em português do Brasil.
-Com base no briefing abaixo, gere EXATAMENTE 3 variações de criativo de anúncio (só texto), com ângulos diferentes entre si (ex.: benefício direto, prova social, urgência/oferta).
-
-BRIEFING:
-${briefing}
-
-Responda SOMENTE no formato abaixo, sem introdução e sem conclusão:
-
-VARIAÇÃO 1
-HEADLINE: (máx. 40 caracteres)
-CORPO: (máx. 125 caracteres)
-CTA: (máx. 20 caracteres, imperativo)
-
-VARIAÇÃO 2
-HEADLINE: ...
-CORPO: ...
-CTA: ...
-
-VARIAÇÃO 3
-HEADLINE: ...
-CORPO: ...
-CTA: ...`
-
-function matchField(block: string, labels: string[]): string {
-  for (const label of labels) {
-    const re = new RegExp(`(?:^|\\n)\\s*(?:\\*\\*)?${label}(?:\\*\\*)?\\s*[:：\\-—]\\s*(.+)`, 'i')
-    const m = block.match(re)
-    if (m?.[1]) return m[1].replace(/\*\*/g, '').trim()
-  }
-  return ''
-}
-
-/**
- * Interpreta a resposta textual da IA em até 3 variações estruturadas.
- * Não inventa dados: se o texto não tiver campos reconhecíveis, retorna lista vazia.
- */
-export function parseCreativeVariations(raw: string): AdCreativeVariation[] {
-  if (!raw) return []
-  const text = raw.replace(/\r/g, '')
-  const blocks = text
-    .split(/(?:^|\n)\s*-{0,3}\s*(?:\*\*)?(?:varia[çc][ãa]o|op[çc][ãa]o|vers[ãa]o)\s*\d/i)
-    .map((b) => b.trim())
-    .filter(Boolean)
-
-  const sources = blocks.length >= 2 ? blocks.slice(0, 3) : [text]
-  const variations: AdCreativeVariation[] = []
-
-  for (const block of sources) {
-    const headline = matchField(block, ['headline', 'headlines', 't[íi]tulo'])
-    const body = matchField(block, ['corpo', 'texto do an[úu]ncio', 'body', 'descri[çc][ãa]o'])
-    const cta = matchField(block, ['cta', 'chamada para a[çc][ãa]o', 'call to action', 'bot[ãa]o'])
-    if (headline || body || cta) {
-      variations.push({ headline, body, cta })
-    }
-  }
-
-  // Fallback de interpretação: 3 primeiras linhas não vazias como headline/corpo/CTA
-  if (variations.length === 0) {
-    const lines = text
-      .split('\n')
-      .map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
-      .filter((l) => l.length > 0 && !/^(varia[çc][ãa]o|op[çc][ãa]o|vers[ãa]o)\s*\d/i.test(l))
-    if (lines.length >= 3) {
-      variations.push({ headline: lines[0], body: lines[1], cta: lines[2] })
-    }
-  }
-
-  return variations.slice(0, 3)
-}
-
 /**
  * Modo Criativos do Labs: gera 3 variações de criativo de anúncio (headline,
- * corpo e CTA) via IA, usando a mesma rota de geração de texto do Labs.
- * Em caso de falha, mostra erro honesto — nunca inventa variações.
+ * corpo e CTA) via IA, com tom de voz e objetivo escolhidos pelo usuário.
+ * Em caso de falha, mostra erro honesto com tentar de novo — nunca inventa variações.
  */
 export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCreativesModeProps) {
   const [briefing, setBriefing] = useState('')
+  const [tone, setTone] = useState<ToneValue>('profissional')
+  const [goal, setGoal] = useState<GoalValue>('vendas')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [variations, setVariations] = useState<AdCreativeVariation[]>([])
+  const [history, setHistory] = useState<CreativeHistoryEntry[]>([])
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+
+  const copyVariation = async (v: AdCreativeVariation, key: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(variationCopyText(v))
+      setCopiedKey(key)
+      setTimeout(() => setCopiedKey(null), 2000)
+      toast({
+        title: 'Variação copiada!',
+        description: `${label} está na área de transferência.`,
+      })
+    } catch {
+      toast({
+        title: 'Não foi possível copiar',
+        description: 'Seu navegador bloqueou a cópia. Selecione o texto manualmente.',
+        variant: 'destructive',
+      })
+    }
+  }
 
   const handleGenerate = async () => {
     if (!briefing.trim()) {
@@ -108,10 +83,10 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
     }
     setLoading(true)
     setError(null)
-    setVariations([])
+    const previous = variations
     try {
       const result = await generateLabsMedia({
-        prompt: GENERATION_PROMPT(briefing.trim()),
+        prompt: buildGenerationPrompt(briefing.trim(), tone, goal),
         media_type: 'geral',
         quality: 'standard',
       })
@@ -121,6 +96,20 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
           'A IA respondeu, mas o texto veio em um formato que não conseguimos interpretar. Ajuste o briefing e tente de novo.',
         )
       } else {
+        if (previous.length > 0) {
+          const entry: CreativeHistoryEntry = {
+            id: Date.now(),
+            variations: previous,
+            toneLabel: toneLabelOf(tone),
+            goalLabel: goalLabelOf(goal),
+            timeLabel: new Date().toLocaleTimeString('pt-BR', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+          }
+          setHistory((h) => [entry, ...h].slice(0, MAX_HISTORY_ENTRIES))
+          setHistoryOpen(true)
+        }
         setVariations(parsed)
       }
     } catch (err) {
@@ -145,8 +134,9 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
           <Badge className="bg-blue-600 text-[10px] font-bold text-white">IA — TEXTO</Badge>
         </div>
         <p className="mt-1 max-w-2xl text-xs text-zinc-500 dark:text-zinc-400">
-          Descreva a campanha e receba 3 variações de criativo (headline, corpo e CTA) geradas por
-          IA. Use uma delas como ponto de partida do seu anúncio.
+          Descreva a campanha, escolha o tom de voz e o objetivo e receba 3 variações de criativo
+          (headline, corpo e CTA) geradas por IA. Gere de novo quantas vezes quiser — as anteriores
+          ficam no histórico da sessão.
         </p>
       </div>
 
@@ -172,6 +162,46 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
               placeholder="Ex.: Curso online de fotografia para iniciantes, R$ 97, pagamento único, público criador de conteúdo iniciante..."
               className="w-full resize-none rounded-2xl border border-zinc-200 bg-zinc-50 p-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
             />
+
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                  Tom de voz
+                </legend>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tom de voz">
+                  {TONE_OPTIONS.map((t) => (
+                    <button
+                      key={t.value}
+                      type="button"
+                      aria-pressed={tone === t.value}
+                      onClick={() => setTone(t.value)}
+                      className={chipClass(tone === t.value)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-1.5 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                  Objetivo
+                </legend>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Objetivo">
+                  {GOAL_OPTIONS.map((g) => (
+                    <button
+                      key={g.value}
+                      type="button"
+                      aria-pressed={goal === g.value}
+                      onClick={() => setGoal(g.value)}
+                      className={chipClass(goal === g.value)}
+                    >
+                      {g.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-zinc-400">
                 Gerado via OpenAI no mesmo motor de texto do Labs — revise antes de publicar.
@@ -185,6 +215,11 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
                   <>
                     <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
                     Gerando variações…
+                  </>
+                ) : variations.length > 0 ? (
+                  <>
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    Gerar novamente
                   </>
                 ) : (
                   <>
@@ -200,7 +235,37 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
         {error && (
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
             <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>{error}</span>
+            <div className="flex-1">
+              <span>{error}</span>
+              {!loading && isAuthenticated && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleGenerate}
+                  className="mt-2 h-7 rounded-full border-rose-300 px-3 text-[11px] font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/60"
+                >
+                  <RefreshCw className="mr-1 h-3 w-3" aria-hidden />
+                  Tentar de novo
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {loading && variations.length === 0 && (
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3" aria-busy="true">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950"
+              >
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="mt-3 h-5 w-3/4" />
+                <Skeleton className="mt-2 h-3 w-full" />
+                <Skeleton className="mt-1.5 h-3 w-2/3" />
+                <Skeleton className="mt-4 h-8 w-full rounded-xl" />
+              </div>
+            ))}
           </div>
         )}
 
@@ -208,7 +273,7 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
             {variations.map((v, idx) => {
               const letter = VARIATION_LETTERS[idx] || String(idx + 1)
-              const usableText = `Criativo de anúncio (variação ${letter}):\nHEADLINE: ${v.headline}\nCORPO: ${v.body}\nCTA: ${v.cta}`
+              const copyKey = `atual-${letter}`
               return (
                 <div
                   key={letter}
@@ -234,19 +299,123 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
                       {v.cta}
                     </span>
                   )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!isAuthenticated}
-                    onClick={() => onUse(usableText, `Variação ${letter}`)}
-                    className="mt-3 w-full rounded-xl text-xs font-bold"
-                  >
-                    Usar
-                  </Button>
+                  <div className="mt-3 flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!isAuthenticated}
+                      onClick={() => onUse(variationUsableText(v, letter), `Variação ${letter}`)}
+                      className="flex-1 rounded-xl text-xs font-bold"
+                    >
+                      Usar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Copiar variação ${letter}`}
+                      onClick={() => copyVariation(v, copyKey, `Variação ${letter}`)}
+                      className="rounded-xl px-2.5"
+                    >
+                      {copiedKey === copyKey ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" aria-hidden />
+                      )}
+                    </Button>
+                  </div>
                 </div>
               )
             })}
           </div>
+        )}
+
+        {history.length > 0 && (
+          <Collapsible open={historyOpen} onOpenChange={setHistoryOpen} className="mt-4">
+            <CollapsibleTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-8 rounded-full px-3 text-[11px] font-bold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+              >
+                <History className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                Histórico da sessão ({history.length})
+                <ChevronDown
+                  className={`ml-1 h-3.5 w-3.5 transition-transform ${historyOpen ? 'rotate-180' : ''}`}
+                  aria-hidden
+                />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="mt-2 space-y-3">
+                {history.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-2xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950"
+                  >
+                    <p className="mb-2 text-[11px] font-bold text-zinc-500 dark:text-zinc-400">
+                      {entry.timeLabel} · Tom: {entry.toneLabel} · Objetivo: {entry.goalLabel}
+                    </p>
+                    <div className="space-y-1.5">
+                      {entry.variations.map((v, idx) => {
+                        const letter = VARIATION_LETTERS[idx] || String(idx + 1)
+                        const copyKey = `hist-${entry.id}-${letter}`
+                        return (
+                          <div
+                            key={letter}
+                            className="flex items-center gap-2 rounded-xl border border-zinc-200 bg-white p-2 dark:border-zinc-800 dark:bg-zinc-900"
+                          >
+                            <Badge
+                              variant="outline"
+                              className="shrink-0 text-[10px] font-black text-zinc-500 dark:text-zinc-400"
+                            >
+                              {letter}
+                            </Badge>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                                {v.headline || '—'}
+                              </p>
+                              <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
+                                {v.body || '—'}
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!isAuthenticated}
+                              onClick={() =>
+                                onUse(
+                                  variationUsableText(v, letter),
+                                  `Variação ${letter} (histórico)`,
+                                )
+                              }
+                              className="h-7 shrink-0 rounded-full px-3 text-[11px] font-bold"
+                            >
+                              Usar
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={`Copiar variação ${letter} do histórico`}
+                              onClick={() =>
+                                copyVariation(v, copyKey, `Variação ${letter} do histórico`)
+                              }
+                              className="h-7 shrink-0 rounded-full px-2"
+                            >
+                              {copiedKey === copyKey ? (
+                                <Check className="h-3 w-3 text-emerald-600" aria-hidden />
+                              ) : (
+                                <Copy className="h-3 w-3" aria-hidden />
+                              )}
+                            </Button>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         )}
       </div>
     </section>
