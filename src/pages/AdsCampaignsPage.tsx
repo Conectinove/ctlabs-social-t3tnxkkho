@@ -19,6 +19,7 @@ import {
 import type { GoogleAdsRemoteCampaign, MetaAdsRemoteCampaign } from '@/services/ads'
 import type { AdCampaign } from '@/types'
 import { CampaignReportsSection } from '@/components/ads/CampaignReportsSection'
+import { DataSourceSection } from '@/components/ads/DataSourceSection'
 import { PlatformComparison } from '@/components/ads/PlatformComparison'
 import { PerformanceReport } from '@/components/ads/PerformanceReport'
 import { CampaignsRoiDashboard } from '@/components/ads/CampaignsRoiDashboard'
@@ -400,6 +401,19 @@ export function AdsCampaignsPage() {
         remoteMetaAds={remoteMetaAds}
         isMetaAdsConnected={facebookConnected}
       />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <DataSourceSection
+          toolkit="google_analytics"
+          title="Google Analytics"
+          description="Sessões, usuários e visualizações de página dos últimos 28 dias, direto da propriedade da sua conta."
+        />
+        <DataSourceSection
+          toolkit="mailchimp"
+          title="Mailchimp"
+          description="Listas de contatos, membros e campanhas recentes da sua conta Mailchimp."
+        />
+      </div>
 
       <CampaignReportsSection campaigns={campaigns} socialColumns={socialColumns} />
 
