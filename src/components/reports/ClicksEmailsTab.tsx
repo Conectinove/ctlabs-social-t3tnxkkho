@@ -110,16 +110,26 @@ export function ClicksEmailsTab() {
           setter({ loading: false, connected: false, rows: [], failed: false })
           return
         }
-        const campaigns: GoogleAdsRemoteCampaign[] | MetaAdsRemoteCampaign[] =
+        // fetchGoogleAdsCampaigns / fetchMetaAdsCampaigns retornam { campaigns, error? }
+        const result =
           platform === 'google' ? await fetchGoogleAdsCampaigns() : await fetchMetaAdsCampaigns()
-        const rows: AdClickRow[] = (campaigns || [])
+        const campaigns = (result?.campaigns || []) as (
+          | GoogleAdsRemoteCampaign
+          | MetaAdsRemoteCampaign
+        )[]
+        const rows: AdClickRow[] = campaigns
           .map((c) => ({
             platform,
             campaign: c.name || '—',
             clicks: Number(c.clicks ?? 0),
           }))
           .filter((r) => Number.isFinite(r.clicks))
-        setter({ loading: false, connected: true, rows, failed: false })
+        setter({
+          loading: false,
+          connected: true,
+          rows,
+          failed: Boolean(result?.error) && rows.length === 0,
+        })
       } catch (err) {
         console.warn(`Erro ao carregar cliques (${platform} ads):`, err)
         setter({ loading: false, connected: false, rows: [], failed: true })

@@ -46,6 +46,21 @@ interface PostsEngagementTabProps {
   toDate?: string
 }
 
+/** Rótulos amigáveis por canal de compartilhamento (fallback: valor cru). */
+const SHARE_CHANNEL_LABELS: Record<string, string> = {
+  facebook: 'Facebook',
+  instagram: 'Instagram',
+  linkedin: 'LinkedIn',
+  whatsapp: 'WhatsApp',
+  telegram: 'Telegram',
+  x: 'X',
+  pinterest: 'Pinterest',
+  reddit: 'Reddit',
+  snapchat: 'Snapchat',
+  email: 'E-mail',
+  sms: 'SMS',
+}
+
 type SortField =
   | 'totalInteractions'
   | 'likes'
@@ -251,7 +266,7 @@ export function PostsEngagementTab({
       lines.push('(sem registros);—')
     } else {
       for (const s of shareCounts) {
-        lines.push(`${s.label};${s.count}`)
+        lines.push(`${SHARE_CHANNEL_LABELS[s.channel] ?? s.channel};${s.count}`)
       }
     }
     const csv = '\uFEFF' + lines.join('\n')
@@ -411,7 +426,7 @@ export function PostsEngagementTab({
       {/* ===== Compartilhamentos por rede (share_event real) ===== */}
       <Card className="border-violet-200 bg-violet-50/30 shadow-xs">
         <CardHeader className="p-4 pb-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <CardTitle className="text-sm font-bold text-violet-950 flex items-center gap-2">
                 <Share2 className="w-4 h-4 text-violet-600" />
@@ -421,6 +436,17 @@ export function PostsEngagementTab({
                 Cada compartilhamento de post agendado registrado no clique do botão (dados reais)
               </CardDescription>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportSharesCSV}
+              disabled={loadingShares}
+              aria-label="Exportar compartilhamentos por rede em CSV"
+              className="h-8 text-xs gap-1.5 shrink-0"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">CSV</span>
+            </Button>
           </div>
         </CardHeader>
         <CardContent className="p-4 pt-2">
@@ -441,10 +467,11 @@ export function PostsEngagementTab({
                   {shareCounts.map((s) => {
                     const max = shareCounts[0]?.count || 1
                     const pct = Math.round((s.count / max) * 100)
+                    const label = SHARE_CHANNEL_LABELS[s.channel] ?? s.channel
                     return (
                       <div key={s.channel} className="flex items-center gap-2">
                         <span className="w-20 shrink-0 text-[11px] font-medium text-zinc-700 text-right truncate">
-                          {s.label}
+                          {label}
                         </span>
                         <div className="flex-1 h-4 bg-zinc-100 rounded-full overflow-hidden">
                           <div
