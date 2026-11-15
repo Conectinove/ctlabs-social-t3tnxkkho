@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T02:04:07.718Z",
+  "generatedAt": "2026-11-15T02:15:42.840Z",
   "collections": [
     {
       "name": "users",
@@ -3401,7 +3401,7 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["ctlabs_cash"]
+          "selectValues": ["ctlabs_cash", "bundle_credit"]
         },
         {
           "name": "created",

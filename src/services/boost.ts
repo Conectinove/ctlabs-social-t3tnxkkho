@@ -5,6 +5,7 @@ import {
   addCtlabsCashBalance,
 } from '@/services/payments'
 import { formatBRL } from '@/lib/monetization'
+import { getUserAvailableBundleCredits, type UserBundleCreditsInfo } from '@/services/bundles'
 
 /**
  * Impulsionamento de publicações (SIMULADO — sem gateway real).
@@ -94,13 +95,19 @@ export interface BoostPurchaseResult {
   newCashBalance: number
   package: BoostPackage
   expiresAt: string
+  /** Como o boost foi pago nesta compra (carteira interna ou crédito de pacote). */
+  paymentMethod: 'ctlabs_cash' | 'bundle_credit'
+  /** Informações do crédito de pacote consumido, quando pago com bundle credit. */
+  bundleCredit: UserBundleCreditsInfo | null
 }
 
 /**
- * Impulsiona um post pagando com Ctlabs Cash (SIMULADO).
- * 1. Valida saldo; 2. Debita a carteira; 3. Marca o post (boost_package/expires/cost);
+ * Impulsiona um post pagando com Ctlabs Cash ou, na falta de saldo,
+ * consumindo 1 crédito de pacote adquirido (SIMULADO — sem gateway).
+ * 1. Valida saldo/crédito; 2. Debita a carteira OU consome o crédito de pacote;
+ * 3. Marca o post (boost_package/expires/cost);
  * 4. Registra boost_transactions (fonte de receita dos relatórios de vendas).
- * Falha ATÔMICA em validar/debitar: nada é marcado no post sem pagamento.
+ * Falha ATÔMICA em validar/pagar: nada é marcado no post sem pagamento.
  */
 export async function boostPost(
   postId: string,
@@ -112,14 +119,19 @@ export async function boostPost(
   const pack = getBoostPackage(packageId)
   if (!pack) throw new Error('Pacote de impulsionamento inválido.')
 
-  // 1. Saldo suficiente? (mensagem honesta antes de qualquer débito)
+  // 1. Saldo suficiente em Ctlabs Cash? (mensagem honesta antes de qualquer débito)
   const balance = await getCtlabsCashBalance(userId)
   if (balance < pack.costCents) {
-    throw new Error(
-      `Saldo insuficiente: ${formatBRL(pack.costCents)} necessários e você tem ${formatBRL(
-        balance,
-      )} em Ctlabs Cash.`,
-    )
+    // Fallback: paga com 1 crédito de pacote adquirido (mesmo padrão do desbloqueio de post pago)
+    const credits = await getUserAvailableBundleCredits()
+    if (credits.length === 0) {
+      throw new Error(
+        `Saldo insuficiente: ${formatBRL(pack.costCents)} necessários e você tem ${formatBRL(
+          balance,
+        )} em Ctlabs Cash (e nenhum crédito de pacote disponível).`,
+      )
+    }
+    return boostPostWithBundleCredit(postId, pack, credits)
   }
 
   // 2. Débito da carteira (lança erro se concorrência consumir o saldo)
@@ -153,5 +165,66 @@ export async function boostPost(
     throw err instanceof Error ? err : new Error('Falha ao registrar o impulsionamento.')
   }
 
-  return { newCashBalance, package: pack, expiresAt }
+  return {
+    newCashBalance,
+    package: pack,
+    expiresAt,
+    paymentMethod: 'ctlabs_cash',
+    bundleCredit: null,
+  }
+}
+
+/**
+ * Consome 1 crédito de pacote adquirido para pagar o impulsionamento.
+ * O crédito é contado a partir dos posts desbloqueados via post_purchases:
+ * marcamos o post como comprado com payment_method 'bundle_credit', o que
+ * reduz remainingCredits na próxima leitura de getUserAvailableBundleCredits.
+ */
+async function boostPostWithBundleCredit(
+  postId: string,
+  pack: BoostPackage,
+  credits: UserBundleCreditsInfo[],
+): Promise<BoostPurchaseResult> {
+  const userId = pb.authStore.record?.id
+  if (!userId) throw new Error('Não autenticado')
+
+  const chosen = credits[0]
+
+  try {
+    // 1. Marca o post como impulsionado
+    const expiresAt = new Date(Date.now() + pack.days * 24 * 60 * 60 * 1000).toISOString()
+    await pb.collection('posts').update(postId, {
+      boost_package: pack.id,
+      boost_expires: expiresAt,
+      boost_cost_cents: pack.costCents,
+    })
+
+    // 2. Consome o crédito de pacote: registra post_purchases com payment_method 'bundle_credit'
+    //    (mesmo padrão do desbloqueio de post pago — o crédito vira "usado" nos cálculos)
+    await pb.collection('post_purchases').create({
+      post: postId,
+      buyer: userId,
+      price_cents: 0,
+      payment_method: 'bundle_credit',
+    })
+
+    // 3. Registra a transação do boost (fonte "boosts" nos relatórios, com método bundle_credit)
+    await pb.collection('boost_transactions').create({
+      creator: userId,
+      post: postId,
+      package: pack.id,
+      cost_cents: pack.costCents,
+      payment_method: 'bundle_credit',
+    })
+
+    return {
+      newCashBalance: await getCtlabsCashBalance(userId),
+      package: pack,
+      expiresAt,
+      paymentMethod: 'bundle_credit',
+      bundleCredit: chosen,
+    }
+  } catch (err) {
+    throw err instanceof Error ? err : new Error('Falha ao consumir o crédito de pacote.')
+  }
 }

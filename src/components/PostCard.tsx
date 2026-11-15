@@ -20,6 +20,7 @@ import {
   Check,
   Star,
   Sparkles,
+  Rocket,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Post, PostBundle } from '@/types'
@@ -58,7 +59,12 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import { BoostPostDialog } from '@/components/ads/BoostPostDialog'
-import { getBoostPackage, isBoostActive, type PostBoostInfo } from '@/services/boost'
+import {
+  getBoostPackage,
+  getPostBoostInfo,
+  isBoostActive,
+  type PostBoostInfo,
+} from '@/services/boost'
 import CommentsDialog from '@/components/CommentsDialog'
 import PollCard from '@/components/PollCard'
 import ShareDialog from '@/components/ShareDialog'

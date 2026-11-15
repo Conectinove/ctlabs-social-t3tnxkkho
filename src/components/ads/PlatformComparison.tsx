@@ -3,7 +3,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import type { GoogleAdsRemoteCampaign, MetaAdsRemoteCampaign } from '@/services/ads'
+import type { AdCampaign } from '@/types'
+import { fetchRevenueByPost } from '@/services/adsRevenue'
 import { formatBRL } from '@/lib/monetization'
+import { useEffect, useState } from 'react'
 import { BarChart3, Facebook, TrendingUp } from 'lucide-react'
 
 interface PlatformComparisonProps {
@@ -11,6 +14,8 @@ interface PlatformComparisonProps {
   remoteMetaAds: MetaAdsRemoteCampaign[]
   isGoogleConnected: boolean
   isMetaConnected: boolean
+  /** Campanhas cadastradas — base da receita simulada (post vinculado → post_purchases) p/ ROAS */
+  campaigns: AdCampaign[]
 }
 
 interface PlatformTotals {
@@ -20,6 +25,11 @@ interface PlatformTotals {
   ctr: number // fração
   conversions: number
   count: number
+  /** Métricas derivadas — null quando a divisão de origem é zero ("—"). */
+  cpmCents: number | null
+  cpcCents: number | null
+  cpaCents: number | null
+  convRate: number | null
 }
 
 const EMPTY: PlatformTotals = {
@@ -29,6 +39,10 @@ const EMPTY: PlatformTotals = {
   ctr: 0,
   conversions: 0,
   count: 0,
+  cpmCents: null,
+  cpcCents: null,
+  cpaCents: null,
+  convRate: null,
 }
 
 function sumTotals<
@@ -46,6 +60,11 @@ function sumTotals<
     conversions,
     ctr: impressions > 0 ? clicks / impressions : 0,
     count: campaigns.length,
+    // Métricas derivadas — null quando a divisão de origem é zero (a UI mostra "—")
+    cpmCents: impressions > 0 ? (spentCents / impressions) * 1000 : null,
+    cpcCents: clicks > 0 ? spentCents / clicks : null,
+    cpaCents: conversions > 0 ? spentCents / conversions : null,
+    convRate: clicks > 0 ? conversions / clicks : null,
   }
 }
 
@@ -130,7 +149,22 @@ export function PlatformComparison({
     clicks: diffPct(google.clicks, meta.clicks),
     ctr: diffPct(google.ctr, meta.ctr),
     conversions: diffPct(google.conversions, meta.conversions),
+    cpm: diffPct(google.cpmCents || -1, meta.cpmCents || -1),
+    cpc: diffPct(google.cpcCents || -1, meta.cpcCents || -1),
+    cpa: diffPct(google.cpaCents || -1, meta.cpaCents || -1),
+    convRate: diffPct(google.convRate || -1, meta.convRate || -1),
   }
+  // Diff com base "ausente" (null de ambos os lados) vira null — nada para comparar
+  const noneMissing = (g: number | null, m: number | null) =>
+    g === null || m === null ? null : undefined
+  const gcpm = google.cpmCents
+  const mcpm = meta.cpmCents
+  const gcpc = google.cpcCents
+  const mcpc = meta.cpcCents
+  const gcpa = google.cpaCents
+  const mcpa = meta.cpaCents
+  const gcr = google.convRate
+  const mcr = meta.convRate
 
   return (
     <Card className="border-zinc-200 shadow-2xs">
@@ -218,6 +252,33 @@ export function PlatformComparison({
               googleValue={google.conversions.toLocaleString('pt-BR')}
               metaValue={meta.conversions.toLocaleString('pt-BR')}
               metaDiff={diffs.conversions}
+            />
+            <MetricRow
+              label="CPM (custo / mil impressões)"
+              googleValue={gcpm !== null ? formatBRL(Math.round(gcpm)) : '—'}
+              metaValue={mcpm !== null ? formatBRL(Math.round(mcpm)) : '—'}
+              metaDiff={noneMissing(gcpm, mcpm) === null ? null : diffs.cpm}
+              invertDiff
+            />
+            <MetricRow
+              label="CPC (custo por clique)"
+              googleValue={gcpc !== null ? formatBRL(Math.round(gcpc)) : '—'}
+              metaValue={mcpc !== null ? formatBRL(Math.round(mcpc)) : '—'}
+              metaDiff={noneMissing(gcpc, mcpc) === null ? null : diffs.cpc}
+              invertDiff
+            />
+            <MetricRow
+              label="CPA (custo por aquisição)"
+              googleValue={gcpa !== null ? formatBRL(Math.round(gcpa)) : '—'}
+              metaValue={mcpa !== null ? formatBRL(Math.round(mcpa)) : '—'}
+              metaDiff={noneMissing(gcpa, mcpa) === null ? null : diffs.cpa}
+              invertDiff
+            />
+            <MetricRow
+              label="Taxa de conversão (conv. ÷ cliques)"
+              googleValue={gcr !== null ? `${(gcr * 100).toFixed(2).replace('.', ',')}%` : '—'}
+              metaValue={mcr !== null ? `${(mcr * 100).toFixed(2).replace('.', ',')}%` : '—'}
+              metaDiff={noneMissing(gcr, mcr) === null ? null : diffs.convRate}
             />
             <p className="pt-3 text-[11px] text-zinc-400 text-center">
               {google.count} campanha(s) no Google · {meta.count} campanha(s) na Meta — puxadas

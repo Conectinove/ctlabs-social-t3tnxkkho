@@ -9,7 +9,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Wallet, Loader2, Rocket, AlertCircle, ExternalLink } from 'lucide-react'
+import { Wallet, Loader2, Rocket, AlertCircle, ExternalLink, Layers } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import { formatBRL } from '@/lib/monetization'
@@ -23,6 +23,7 @@ import {
   type BoostPackageId,
   type PostBoostInfo,
 } from '@/services/boost'
+import { getUserAvailableBundleCredits, type UserBundleCreditsInfo } from '@/services/bundles'
 
 interface BoostPostDialogProps {
   postId: string | null
@@ -35,6 +36,7 @@ interface BoostPostDialogProps {
 /**
  * Fluxo de "Impulsionar publicação" — pagamento SIMULADO com Ctlabs Cash
  * (créditos internos da rede; nenhum gateway real é chamado).
+ * Sem saldo suficiente, tenta pagar com 1 crédito de pacote adquirido.
  */
 export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: BoostPostDialogProps) {
   const { toast } = useToast()
@@ -44,6 +46,8 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
   const [submitting, setSubmitting] = useState(false)
   const [existing, setExisting] = useState<PostBoostInfo | null>(null)
   const [loadingExisting, setLoadingExisting] = useState(false)
+  const [bundleCredits, setBundleCredits] = useState<UserBundleCreditsInfo[]>([])
+  const [loadingCredits, setLoadingCredits] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -51,6 +55,7 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
     setSubmitting(false)
     setBalance(null)
     setExisting(null)
+    setBundleCredits([])
     if (user) {
       getCtlabsCashBalance(user.id)
         .then((b) => {
@@ -58,6 +63,17 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
         })
         .catch(() => {
           if (!cancelled) setBalance(0)
+        })
+      setLoadingCredits(true)
+      getUserAvailableBundleCredits()
+        .then((credits) => {
+          if (!cancelled) setBundleCredits(credits)
+        })
+        .catch(() => {
+          if (!cancelled) setBundleCredits([])
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingCredits(false)
         })
     } else {
       setBalance(0)
@@ -79,7 +95,9 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
   }, [open, postId, user])
 
   const chosen = useMemo(() => getBoostPackage(selected), [selected])
+  const hasBundleCredit = bundleCredits.length > 0
   const insufficient = balance !== null && chosen ? balance < chosen.costCents : false
+  const totalRemainingCredits = bundleCredits.reduce((sum, c) => sum + c.remainingCredits, 0)
 
   const handleBoost = async () => {
     if (!postId || !chosen) return
@@ -88,9 +106,12 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
       const result = await boostPost(postId, chosen.id)
       toast({
         title: 'Publicação impulsionada (simulado)',
-        description: `Pacote ${result.package.label} por ${result.package.days} dias. Debitamos ${formatBRL(
-          result.package.costCents,
-        )} do seu Ctlabs Cash.`,
+        description:
+          result.paymentMethod === 'bundle_credit'
+            ? `Pacote ${result.package.label} por ${result.package.days} dias, pago com 1 crédito do pacote "${result.bundleCredit?.bundleTitle}" (nada debitado do Ctlabs Cash).`
+            : `Pacote ${result.package.label} por ${result.package.days} dias. Debitamos ${formatBRL(
+                result.package.costCents,
+              )} do seu Ctlabs Cash.`,
       })
       onBoosted?.(postId)
       onOpenChange(false)
@@ -153,11 +174,29 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
               )}
             </div>
 
+            {/* Créditos de pacote adquirido (fallback de pagamento) */}
+            <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50/60 px-3 py-2">
+              <span className="flex items-center gap-2 text-xs font-bold text-zinc-700">
+                <Layers className="h-3.5 w-3.5 text-[#4d0cff]" aria-hidden /> Créditos de pacote
+              </span>
+              {loadingCredits ? (
+                <Skeleton className="h-4 w-20" />
+              ) : hasBundleCredit ? (
+                <span className="text-xs font-black text-zinc-900">
+                  {totalRemainingCredits} disponível{totalRemainingCredits === 1 ? '' : 'eis'}
+                  {bundleCredits[0]?.bundleTitle ? ` · ${bundleCredits[0].bundleTitle}` : ''}
+                </span>
+              ) : (
+                <span className="text-xs text-zinc-500">nenhum</span>
+              )}
+            </div>
+
             {/* Pacotes */}
             <div className="space-y-2" role="radiogroup" aria-label="Pacote de impulsionamento">
               {BOOST_PACKAGES.map((pack) => {
                 const isSelected = selected === pack.id
                 const notEnough = balance !== null && balance < pack.costCents
+                const canFallbackToCredit = notEnough && hasBundleCredit
                 return (
                   <button
                     key={pack.id}
@@ -179,7 +218,7 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
                       </span>
                     </div>
                     <p className="mt-0.5 text-[11px] text-zinc-500">{pack.description}</p>
-                    <div className="mt-1.5 flex items-center gap-1.5">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <Badge
                         variant="outline"
                         className="text-[10px] border-zinc-200 text-zinc-500"
@@ -192,9 +231,14 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
                       >
                         alcance estimado {pack.estimatedReach} (simulado)
                       </Badge>
-                      {notEnough && (
+                      {notEnough && hasBundleCredit && (
+                        <Badge className="text-[10px] border-[#4d0cff]/30 bg-[#4d0cff]/5 text-[#4d0cff]">
+                          pago com crédito de pacote
+                        </Badge>
+                      )}
+                      {notEnough && !hasBundleCredit && (
                         <Badge className="text-[10px] border-rose-200 bg-rose-50 text-rose-700">
-                          saldo insuficiente
+                          saldo e créditos insuficientes
                         </Badge>
                       )}
                     </div>
@@ -204,12 +248,27 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
             </div>
 
             {insufficient && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
+              <div
+                className={`rounded-lg px-3 py-2 text-xs flex items-start gap-2 ${
+                  hasBundleCredit
+                    ? 'border border-[#4d0cff]/30 bg-[#4d0cff]/5 text-[#4d0cff]'
+                    : 'border border-amber-200 bg-amber-50/60 text-amber-800'
+                }`}
+              >
                 <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden />
-                <span>
-                  Saldo insuficiente em Ctlabs Cash. Recarregue na aba da carteira nas configurações
-                  para pagar com créditos internos (simulado).
-                </span>
+                {hasBundleCredit ? (
+                  <span>
+                    Sem saldo suficiente em Ctlabs Cash — ao confirmar, consumimos{' '}
+                    <strong>1 crédito do pacote "{bundleCredits[0]?.bundleTitle}"</strong> para
+                    pagar o impulsionamento (simulado). Restarão {totalRemainingCredits - 1} crédito
+                    {totalRemainingCredits - 1 === 1 ? '' : 's'}.
+                  </span>
+                ) : (
+                  <span>
+                    Saldo insuficiente em Ctlabs Cash e nenhum crédito de pacote disponível.
+                    Recarregue na aba da carteira nas configurações (simulado).
+                  </span>
+                )}
               </div>
             )}
 
@@ -230,7 +289,7 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
                 <Button
                   size="sm"
                   className="bg-[#4d0cff] hover:bg-[#4d0cff]/90 text-white"
-                  disabled={submitting || insufficient || !postId}
+                  disabled={submitting || (insufficient && !hasBundleCredit) || !postId}
                   onClick={handleBoost}
                   aria-label={`Impulsionar publicação com o pacote ${chosen?.label} por ${formatBRL(chosen?.costCents || 0)} (simulado)`}
                 >
@@ -249,7 +308,7 @@ export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: Boost
 
             <p className="flex items-center gap-1 text-[10px] text-zinc-400">
               <ExternalLink className="h-3 w-3" aria-hidden /> Nenhum gateway externo é chamado — o
-              débito é no saldo interno da rede.
+              débito é no saldo interno da rede ou em crédito de pacote adquirido.
             </p>
           </>
         )}

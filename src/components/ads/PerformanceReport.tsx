@@ -2,10 +2,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { BarChart3, Download, Trophy, ArrowUpDown } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { AdCampaign } from '@/types'
 import { CAMPAIGN_PLATFORM_LABELS, CAMPAIGN_STATUS_LABELS } from '@/services/ads'
-import { getAdRevenueByCampaign } from '@/services/adsRevenue'
+import { fetchRevenueByPost } from '@/services/adsRevenue'
 import { formatBRL } from '@/lib/monetization'
 import { useAuth } from '@/contexts/AuthContext'
 
@@ -103,13 +103,13 @@ export function PerformanceReport({ campaigns, loading }: PerformanceReportProps
 
   // Receita "simulada" — soma das vendas do post vinculado (campaign.post → post_purchases)
   const postKey = campaigns.map((c) => c.id + ':' + (c.post || '')).join('|')
-  useMemo(() => {
+  useEffect(() => {
     let cancelled = false
     if (!hasLinkedPosts) {
       setRevenueByPost(new Map())
       return
     }
-    getAdRevenueByCampaign(campaigns).then((map) => {
+    fetchRevenueByPost(campaigns).then((map) => {
       if (!cancelled) setRevenueByPost(map)
     })
     return () => {
