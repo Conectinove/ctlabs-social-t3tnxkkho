@@ -9,6 +9,7 @@ import {
   Coins,
   GalleryHorizontal,
   Home,
+  LayoutDashboard,
   Layers,
   LogOut,
   Megaphone,
@@ -42,6 +43,7 @@ import ProfileAvatar from '@/components/ProfileAvatar'
 
 const navigation = [
   { label: 'Início', icon: Home, href: '/' },
+  { label: 'Meu painel', icon: LayoutDashboard, href: '/dashboard' },
   { label: 'Buscar', icon: Search, href: '/buscar' },
   { label: 'Galeria', icon: GalleryHorizontal, href: '/galeria' },
   { label: 'Notificações', icon: Bell, href: '/notificacoes' },
