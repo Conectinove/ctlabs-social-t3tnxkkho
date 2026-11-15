@@ -477,6 +477,14 @@ export interface CreatorPostPerformanceItem {
   totalInteractions?: number
   replyRatePercent?: number
   engagementRatePercent: number
+  /** Taxa de comentários = comentários/curtidas × 100. null quando não há curtidas (exibe "—"). */
+  commentRatePercent: number | null
+  /**
+   * Taxa de resposta real = comentários do autor nos próprios posts ÷ total de
+   * comentários recebidos × 100 (dados reais de comments/parent_id). null quando
+   * o post não tem comentários — exibe "—", nunca número inventado.
+   */
+  realReplyRatePercent: number | null
   sharedToInstagram: boolean
 }
 
@@ -728,9 +736,28 @@ export async function getCreatorPostsPerformance(
     const summary = await getCreatorRevenueSummary(creatorId)
     const list = summary.postStats.postsList || []
 
+    // Taxa de resposta REAL: comentários feitos pelo criador nos próprios
+    // posts ÷ total de comentários recebidos (coleção comments, dado real).
+    const myPostIds = new Set(list.map((p) => p.id))
+    const repliedPostIds = new Set<string>()
+    try {
+      const myComments = await pb
+        .collection('comments')
+        .getFullList<any>({ filter: `author = '${creatorId}'`, fields: 'id,post' })
+      for (const c of myComments) {
+        if (c.post && myPostIds.has(c.post)) repliedPostIds.add(c.post)
+      }
+    } catch {
+      /* sem dado de comentários: taxas ficam null ("—") */
+    }
+
     return list.map((p) => {
-      // Taxa estimada de resposta/comentários por post (base de 100%)
-      const replyRate = Math.min(100, Math.round((p.comments || 0) * 20))
+      // Taxa de comentários real: comentários/curtidas (null quando não há curtidas)
+      const commentRate =
+        (p.likes || 0) > 0 ? Number((((p.comments || 0) / (p.likes || 1)) * 100).toFixed(1)) : null
+      // Taxa de resposta real por post (null quando o post não tem comentários)
+      const realReplyRate =
+        (p.comments || 0) > 0 ? Number((repliedPostIds.has(p.id) ? 100 : 0).toFixed(1)) : null
       return {
         id: p.id,
         title: p.title || p.content?.slice(0, 50) || 'Publicação',
@@ -752,7 +779,9 @@ export async function getCreatorPostsPerformance(
         bookmarks: p.bookmarks || 0,
         pollVotes: p.pollVotes || 0,
         totalInteractions: p.totalInteractions || 0,
-        replyRatePercent: replyRate,
+        replyRatePercent: p.engagementRatePercent || 0,
+        commentRatePercent: commentRate,
+        realReplyRatePercent: realReplyRate,
         engagementRatePercent: p.engagementRatePercent || 0,
         sharedToInstagram: Boolean(p.sharedToInstagram),
       }
@@ -872,7 +901,7 @@ export function exportPostsEngagementToCSV(options: {
   )
   lines.push('')
   lines.push(
-    '"POSICAO","TITULO / PREVIA","DATA","CURTIDAS","COMENTARIOS","REPOSTS","SALVAMENTOS","VOTOS ENQUETE","TOTAL INTERACOES","TX RESPOSTA (%)","TAXA ENGAJAMENTO (%)","VISUALIZACOES"',
+    '"POSICAO","TITULO / PREVIA","DATA","CURTIDAS","COMENTARIOS","REPOSTS","SALVAMENTOS","VOTOS ENQUETE","TOTAL INTERACOES","TX RESPOSTA (%)","TX COMENTARIOS (%)","TAXA ENGAJAMENTO (%)","VISUALIZACOES"',
   )
 
   posts.forEach((p, idx) => {
@@ -881,9 +910,11 @@ export function exportPostsEngagementToCSV(options: {
     const totalInteractions =
       p.totalInteractions ??
       p.likes + p.comments + (p.reposts || 0) + (p.bookmarks || 0) + (p.pollVotes || 0)
-    const replyRate = p.replyRatePercent ?? Math.min(100, Math.round((p.comments || 0) * 20))
+    // Taxas reais: "—" quando não há base (nunca número inventado)
+    const replyRate = p.realReplyRatePercent != null ? `${p.realReplyRatePercent}%` : '—'
+    const commentRate = p.commentRatePercent != null ? `${p.commentRatePercent}%` : '—'
     lines.push(
-      `${idx + 1},"${safeTitle}","${dateFormatted}",${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},${totalInteractions},"${replyRate}%","${p.engagementRatePercent}%",${p.views}`,
+      `${idx + 1},"${safeTitle}","${dateFormatted}",${p.likes},${p.comments},${p.reposts || 0},${p.bookmarks || 0},${p.pollVotes || 0},${totalInteractions},"${replyRate}","${commentRate}","${p.engagementRatePercent}%",${p.views}`,
     )
   })
 

@@ -7,6 +7,8 @@ import {
   Twitter,
   Send,
   Video,
+  Mail,
+  Smartphone,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { sharePost } from '@/services/posts'
@@ -23,6 +25,8 @@ export type ShareTargetId =
   | 'threads'
   | 'pinterest'
   | 'snapchat'
+  | 'email'
+  | 'sms'
   | 'copy'
 
 export interface ShareTarget {
@@ -39,6 +43,8 @@ export const SHARE_TARGETS: ShareTarget[] = [
   { id: 'threads', label: 'Threads', icon: MessageCircle },
   { id: 'pinterest', label: 'Pinterest', icon: Link2 },
   { id: 'snapchat', label: 'Snapchat', icon: Send },
+  { id: 'email', label: 'E-mail', icon: Mail },
+  { id: 'sms', label: 'SMS', icon: Smartphone },
   { id: 'tiktok', label: 'TikTok', icon: Video },
   { id: 'instagram', label: 'Instagram', icon: Instagram },
   { id: 'facebook', label: 'Facebook', icon: Facebook },
@@ -149,6 +155,24 @@ export const shareToPinterest = (url: string, text: string) => {
 }
 
 /**
+ * E-mail: abre o cliente de e-mail do dispositivo (mailto:) com assunto,
+ * legenda e link do post já preenchidos.
+ */
+export const shareToEmail = (url: string, text: string) => {
+  const subject = text ? text.slice(0, 120) : 'Confira esta publicação no Ctlabs Social'
+  const body = text ? `${text}\n\n${url}` : url
+  window.location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+}
+
+/**
+ * SMS: abre o app de mensagens do dispositivo (sms:) com legenda e link.
+ */
+export const shareToSMS = (url: string, text: string) => {
+  const body = text ? `${text}\n\n${url}` : url
+  window.location.href = `sms:?&body=${encodeURIComponent(body)}`
+}
+
+/**
  * Snapchat não tem intent web com legenda: abre o Snapchat com o link anexado
  * e copia legenda + link para a área de transferência (padrão shareToInstagram).
  */
@@ -214,6 +238,18 @@ export const useSocialShare = () => {
         shareToThreads(url, text)
       } else if (target === 'pinterest') {
         shareToPinterest(url, text)
+      } else if (target === 'email') {
+        shareToEmail(url, text)
+        toast({
+          title: 'Abrindo seu app de e-mail...',
+          description: 'Assunto, legenda e link do post já preenchidos.',
+        })
+      } else if (target === 'sms') {
+        shareToSMS(url, text)
+        toast({
+          title: 'Abrindo seu app de mensagens (SMS)...',
+          description: 'Legenda e link do post já preenchidos.',
+        })
       } else if (target === 'snapchat') {
         const message = await shareToSnapchat(url, text)
         toast({ title: message })

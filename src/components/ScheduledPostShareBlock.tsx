@@ -9,6 +9,8 @@ import {
   Send,
   Twitter,
   Ghost,
+  Mail,
+  Smartphone,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
@@ -24,6 +26,8 @@ import {
   shareToPinterest,
   shareToReddit,
   shareToSnapchat,
+  shareToEmail,
+  shareToSMS,
 } from '@/lib/socialShare'
 import type { Post } from '@/types'
 
@@ -41,6 +45,8 @@ const DIRECT_SHARE_META = [
   { kind: 'pinterest', label: 'Pinterest', icon: Link2 },
   { kind: 'reddit', label: 'Reddit', icon: MessageCircle },
   { kind: 'snapchat', label: 'Snapchat', icon: Ghost },
+  { kind: 'email', label: 'E-mail', icon: Mail },
+  { kind: 'sms', label: 'SMS', icon: Smartphone },
 ] as const
 
 interface ScheduledPostShareBlockProps {
@@ -115,6 +121,24 @@ export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareB
         toast({
           title: `${network} aberto em nova aba`,
           description: message,
+        })
+        setCopiedKey(kind)
+        setTimeout(() => setCopiedKey(null), 2000)
+        return
+      } else if (kind === 'email') {
+        shareToEmail(url, caption)
+        toast({
+          title: 'Abrindo seu app de e-mail...',
+          description: 'Assunto, legenda e link do post já preenchidos.',
+        })
+        setCopiedKey(kind)
+        setTimeout(() => setCopiedKey(null), 2000)
+        return
+      } else if (kind === 'sms') {
+        shareToSMS(url, caption)
+        toast({
+          title: 'Abrindo seu app de mensagens (SMS)...',
+          description: 'Legenda e link do post já preenchidos.',
         })
         setCopiedKey(kind)
         setTimeout(() => setCopiedKey(null), 2000)

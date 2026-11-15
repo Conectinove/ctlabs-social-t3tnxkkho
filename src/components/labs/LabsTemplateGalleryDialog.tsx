@@ -32,6 +32,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   bastidor: 'Bastidores',
   colaboracao: 'Colaboração',
   tendencia: 'Tendência',
+  comemorativo: 'Comemorativo',
 }
 
 const categoryLabelOf = (slug: string) => CATEGORY_LABELS[slug] ?? slug
@@ -63,7 +64,7 @@ export function LabsTemplateGalleryDialog({
     if (!open) return
     let cancelled = false
     setLoading(true)
-    getLabsTemplates({ limit: 100 })
+    getLabsTemplates({ limit: 500 }) // 1 página única: hoje há ~160 templates
       .then((list) => {
         if (cancelled) return
         setTemplates(list)

@@ -15,6 +15,8 @@ import {
   Sparkles,
   Bookmark,
   MousePointerClick,
+  Percent,
+  Reply,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import { CreatorPostPerformanceItem, exportPostsPerformanceToCSV } from '@/services/salesReports'
@@ -36,6 +38,8 @@ type SortField =
   | 'date'
   | 'bookmarks'
   | 'ctr'
+  | 'commentRate'
+  | 'replyRate'
 
 export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   posts,
@@ -85,6 +89,14 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
         case 'bookmarks':
           valA = a.bookmarks || 0
           valB = b.bookmarks || 0
+          break
+        case 'commentRate':
+          valA = a.commentRatePercent ?? -1
+          valB = b.commentRatePercent ?? -1
+          break
+        case 'replyRate':
+          valA = a.realReplyRatePercent ?? -1
+          valB = b.realReplyRatePercent ?? -1
           break
         case 'ctr':
           // CTR não é computável (sem impressões na coleção posts) — sempre 0.
@@ -306,6 +318,24 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
             >
               CTR —
             </Button>
+            <Button
+              variant={sortField === 'commentRate' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('commentRate')}
+              title="Comentários por curtida × 100 — sem curtidas exibe '—'"
+            >
+              Taxa de comentários {sortField === 'commentRate' && (sortAsc ? '↑' : '↓')}
+            </Button>
+            <Button
+              variant={sortField === 'replyRate' ? 'default' : 'outline'}
+              size="sm"
+              className="h-7 text-xs"
+              onClick={() => handleSort('replyRate')}
+              title="Posts com comentários que o criador respondeu — sem comentários exibe '—'"
+            >
+              Taxa de resposta {sortField === 'replyRate' && (sortAsc ? '↑' : '↓')}
+            </Button>
           </div>
 
           {/* Tabela de Posts */}
@@ -384,6 +414,22 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
                       >
                         <Bookmark className="w-3.5 h-3.5 text-amber-500" />
                         {post.bookmarks || 0}
+                      </span>
+                      <span
+                        className="flex items-center gap-1"
+                        title="Taxa de comentários (comentários/curtidas × 100)"
+                      >
+                        <Percent className="w-3.5 h-3.5 text-sky-500" />
+                        {post.commentRatePercent != null ? `${post.commentRatePercent}% com.` : '—'}
+                      </span>
+                      <span
+                        className="flex items-center gap-1"
+                        title="Taxa de resposta (comentários respondidos pelo criador)"
+                      >
+                        <Reply className="w-3.5 h-3.5 text-emerald-500" />
+                        {post.realReplyRatePercent != null
+                          ? `${post.realReplyRatePercent}% resp.`
+                          : '—'}
                       </span>
                       <span
                         className="flex items-center gap-1"
