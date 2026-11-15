@@ -18,6 +18,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { toast } from '@/hooks/use-toast'
 import { generateLabsMedia } from '@/services/labs'
+import { saveCreativeResult, markCreativeVariationUsed } from '@/services/labsCreatives'
+import { CreativeReportSection } from './CreativeReportSection'
 import {
   TONE_OPTIONS,
   GOAL_OPTIONS,
@@ -57,6 +59,8 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
   const [history, setHistory] = useState<CreativeHistoryEntry[]>([])
   const [historyOpen, setHistoryOpen] = useState(false)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const [lastSavedId, setLastSavedId] = useState<string | null>(null)
+  const [reportKey, setReportKey] = useState(0)
 
   const copyVariation = async (v: AdCreativeVariation, key: string, label: string) => {
     try {
@@ -74,6 +78,12 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
         variant: 'destructive',
       })
     }
+  }
+
+  // Marca a variação como usada no lote persistido (relatório de desempenho)
+  const markUsed = (letter: string) => {
+    if (!lastSavedId) return
+    markCreativeVariationUsed(lastSavedId, letter, true)
   }
 
   const handleGenerate = async () => {
@@ -96,6 +106,29 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
           'A IA respondeu, mas o texto veio em um formato que não conseguimos interpretar. Ajuste o briefing e tente de novo.',
         )
       } else {
+        // Persiste o lote gerado (labs_creatives_results) — tolerante a falha,
+        // nunca derruba a exibição das variações.
+        const saved = await saveCreativeResult({
+          briefing: briefing.trim(),
+          tone,
+          goal,
+          variations: parsed.map((v, idx) => ({
+            letter: VARIATION_LETTERS[idx] || String(idx + 1),
+            headline: v.headline || '',
+            body: v.body || '',
+            cta: v.cta || '',
+          })),
+        })
+        if (saved) {
+          setLastSavedId(saved.id)
+          setReportKey((k) => k + 1)
+        } else {
+          toast({
+            title: 'Criativos gerados, mas não registrados',
+            description:
+              'Não conseguimos salvar este lote no histórico (o relatório pode ficar desatualizado). Tente gerar novamente mais tarde.',
+          })
+        }
         if (previous.length > 0) {
           const entry: CreativeHistoryEntry = {
             id: Date.now(),
@@ -304,7 +337,10 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
                       size="sm"
                       variant="outline"
                       disabled={!isAuthenticated}
-                      onClick={() => onUse(variationUsableText(v, letter), `Variação ${letter}`)}
+                      onClick={() => {
+                        markUsed(letter)
+                        onUse(variationUsableText(v, letter), `Variação ${letter}`)
+                      }}
                       className="flex-1 rounded-xl text-xs font-bold"
                     >
                       Usar
@@ -388,6 +424,7 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
                                   `Variação ${letter} (histórico)`,
                                 )
                               }
+                              data-history="true"
                               className="h-7 shrink-0 rounded-full px-3 text-[11px] font-bold"
                             >
                               Usar
@@ -417,6 +454,9 @@ export function LabsCreativesMode({ sectionRef, isAuthenticated, onUse }: LabsCr
             </CollapsibleContent>
           </Collapsible>
         )}
+
+        {/* Relatório de desempenho dos criativos (lotes persistidos) */}
+        {isAuthenticated && <CreativeReportSection refreshKey={reportKey} />}
       </div>
     </section>
   )

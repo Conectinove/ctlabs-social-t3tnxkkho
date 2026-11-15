@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Facebook, Instagram, Linkedin, Link2, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useToast } from '@/hooks/use-toast'
-import { listConnectors, type ConnectorState } from '@/lib/skipConnectors'
+import { listConnectors, type ConnectorStatus } from '@/lib/skipConnectors'
 import {
   copyToClipboard,
   shareToFacebook,
@@ -31,7 +31,7 @@ interface ScheduledPostShareBlockProps {
  */
 export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareBlockProps) {
   const { toast } = useToast()
-  const [states, setStates] = useState<Record<string, ConnectorState | 'loading'>>({})
+  const [states, setStates] = useState<Record<string, ConnectorStatus | 'loading'>>({})
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -39,17 +39,17 @@ export function ScheduledPostShareBlock({ post, className }: ScheduledPostShareB
     listConnectors()
       .then((list) => {
         if (cancelled) return
-        const next: Record<string, ConnectorState | 'loading'> = {}
+        const next: Record<string, ConnectorStatus | 'loading'> = {}
         for (const meta of NETWORK_META) {
           const found = list.find((c) => c.toolkit === meta.toolkit)
-          next[meta.toolkit] = found?.status || 'disconnected'
+          next[meta.toolkit] = found?.status || 'not_connected'
         }
         setStates(next)
       })
       .catch(() => {
         if (!cancelled) {
-          const next: Record<string, ConnectorState | 'loading'> = {}
-          for (const meta of NETWORK_META) next[meta.toolkit] = 'disconnected'
+          const next: Record<string, ConnectorStatus | 'loading'> = {}
+          for (const meta of NETWORK_META) next[meta.toolkit] = 'not_connected'
           setStates(next)
         }
       })

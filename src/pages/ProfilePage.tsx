@@ -63,6 +63,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import PostCard from '@/components/PostCard'
+import { ScheduledPostShareBlock } from '@/components/ScheduledPostShareBlock'
 import CreatorSubscriptionCard from '@/components/CreatorSubscriptionCard'
 import CreatorSubscriptionDialog from '@/components/CreatorSubscriptionDialog'
 import EditSubscriptionSettingsDialog from '@/components/EditSubscriptionSettingsDialog'
@@ -837,6 +838,9 @@ export default function ProfilePage() {
                     className="rounded-3xl border border-zinc-200 bg-white overflow-hidden shadow-xs"
                   >
                     <PostCard post={post} onMetricsChange={handlePostMetricsChange} />
+                    <div className="border-t border-zinc-100 p-3 dark:border-zinc-800">
+                      <ScheduledPostShareBlock post={post} />
+                    </div>
                   </div>
                 ))}
               </div>

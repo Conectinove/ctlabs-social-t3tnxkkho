@@ -29,6 +29,7 @@ import {
   Check,
   Zap,
   Megaphone,
+  LayoutGrid,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -535,6 +536,11 @@ export default function LabsPage() {
       setSkillsDialogOpen(true)
       return
     }
+    if (item === 'templates') {
+      setTemplateGalleryKey((k) => k + 1)
+      setTemplateGalleryOpen(true)
+      return
+    }
     if (item === 'styles') {
       setStylesDialogOpen(true)
       return
@@ -635,6 +641,50 @@ export default function LabsPage() {
       description: `"${title}" foi adicionado como contexto narrativo na caixa de prompt.`,
     })
     window.scrollTo({ top: 120, behavior: 'smooth' })
+  }
+
+  // Galeria de templates: "Usar template" cria o canvas já preenchido com o prompt
+  const handleUseTemplate = async (template: LabsTemplate) => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    const prompt = (template.prompt_template || '').trim()
+    if (!prompt) {
+      toast({
+        title: 'Template sem conteúdo',
+        description: `"${template.title || 'Template'}" não tem prompt para preencher o canvas.`,
+        variant: 'destructive',
+      })
+      return
+    }
+    try {
+      const created = await createLabsCanvas({
+        title: template.title || undefined,
+        prompt,
+        media_type:
+          template.media_type === 'geral' ||
+          template.media_type === 'video' ||
+          template.media_type === 'imagem' ||
+          template.media_type === 'audio' ||
+          template.media_type === '3d'
+            ? template.media_type
+            : 'geral',
+        quality: 'standard',
+        status: 'rascunho',
+      })
+      toast({
+        title: 'Canvas criado com template!',
+        description: `"${created.title}" está pronto para edição.`,
+      })
+      navigate(`/labs/canvas/${created.id}`)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao criar canvas do template',
+        description: err?.message || 'Tente novamente.',
+        variant: 'destructive',
+      })
+    }
   }
 
   // Modo Criativos: "Usar" numa variação injeta o texto completo no prompt central
@@ -867,6 +917,12 @@ export default function LabsPage() {
         onUseStyle={handleStyleUse}
       />
       <LabsHelpDialog open={helpDialogOpen} onOpenChange={setHelpDialogOpen} />
+      <LabsTemplateGalleryDialog
+        key={templateGalleryKey}
+        open={templateGalleryOpen}
+        onOpenChange={setTemplateGalleryOpen}
+        onUseTemplate={handleUseTemplate}
+      />
 
       {/* Modal Seletor de Arquivos do Google Drive */}
       <Dialog open={gdriveDialogOpen} onOpenChange={setGdriveDialogOpen}>
@@ -1462,6 +1518,13 @@ export default function LabsPage() {
                     >
                       <Sliders className="h-4 w-4 text-zinc-600 dark:text-zinc-300" />
                       Habilidades
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handlePlusMenuItem('templates')}
+                      className="cursor-pointer gap-2.5 text-xs font-medium"
+                    >
+                      <LayoutGrid className="h-4 w-4 text-violet-600" />
+                      Galeria de templates
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => handlePlusMenuItem('bible')}
