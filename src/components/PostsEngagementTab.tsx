@@ -190,7 +190,7 @@ export function PostsEngagementTab({
     )
   }, [filteredPosts])
 
-  // Destaques: Top 3 posts com mais interações
+  // Destaques: Top 5 posts com mais interações (medalhas 🥇🥈🥉🥉🥉, padrão da aba Vídeos)
   const topPosts = useMemo(() => {
     const list = [...filteredPosts]
     list.sort((a, b) => {
@@ -202,8 +202,12 @@ export function PostsEngagementTab({
         a.likes + a.comments + (a.reposts || 0) + (a.bookmarks || 0) + (a.pollVotes || 0)
       return bInt - aInt
     })
-    return list.slice(0, 3)
+    return list.slice(0, 5)
   }, [filteredPosts])
+
+  // Medalha por posição: 1º ouro, 2º prata, 3º ao 5º bronze (fora do hook para
+  // não recriar o array a cada render)
+  const TOP_MEDALS = ['🥇', '🥈', '🥉', '🥉', '🥉']
 
   const handleExportCSV = () => {
     exportPostsEngagementToCSV({
@@ -305,7 +309,7 @@ export function PostsEngagementTab({
             </div>
           </CardHeader>
           <CardContent className="p-4 pt-2">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
               {topPosts.map((p, idx) => {
                 const totalInt =
                   p.totalInteractions ??
@@ -318,7 +322,7 @@ export function PostsEngagementTab({
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1.5">
                         <span className="text-[10px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
-                          #{idx + 1} Mais Engajado
+                          <span aria-hidden="true">{TOP_MEDALS[idx]}</span> #{idx + 1} Mais Engajado
                         </span>
                         <span className="text-[10px] text-zinc-400">
                           {p.created ? new Date(p.created).toLocaleDateString('pt-BR') : ''}

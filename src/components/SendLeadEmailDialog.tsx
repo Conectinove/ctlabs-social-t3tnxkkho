@@ -140,11 +140,16 @@ export function SendLeadEmailDialog({
     setSending(true)
     try {
       // Chamada real via Skip Connectors (conta do próprio usuário conectada).
-      const res = await execute(SEND_TOOL[platform], {
-        recipient_email: recipient.trim(),
-        subject: subject.trim(),
-        body: body.trim(),
-      })
+      const res = await execute(
+        SEND_TOOL[platform],
+        platform === 'outlook'
+          ? { to: recipient.trim(), subject: subject.trim(), body: body.trim() }
+          : {
+              recipient_email: recipient.trim(),
+              subject: subject.trim(),
+              body: body.trim(),
+            },
+      )
 
       if (!res.successful) {
         throw new Error(
