@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 
+import { useToast } from '@/hooks/use-toast'
+
 import {
   ConnectPopupBlockedError,
   connect,
@@ -10,16 +12,6 @@ import {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-interface ConnectorButtonProps {
-  toolkit: string
-  name: string
-  className?: string
-  // Chamados após connect/disconnect bem-sucedido (padrão usado em diálogos
-  // que reagem à mudança de status, como o envio de e-mail a leads do CRM).
-  onConnected?: () => void
-  onDisconnected?: () => void
-}
-
 /** Connect / reconnect / disconnect one toolkit for the signed-in user. */
 export function ConnectorButton({
   toolkit,
@@ -27,7 +19,13 @@ export function ConnectorButton({
   className,
   onConnected,
   onDisconnected,
-}: ConnectorButtonProps) {
+}: {
+  toolkit: string
+  name: string
+  className?: string
+  onConnected?: () => void
+  onDisconnected?: () => void
+}) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -72,6 +70,8 @@ export function ConnectorButton({
     }
   }, [toolkit])
 
+  const { toast } = useToast()
+
   const onClick = async () => {
     setBusy(true)
     setError(null)
@@ -83,8 +83,8 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        // connect() only sends the browser to the consent screen; the return
-        // (and the status refresh) happens on the focus listener above.
+        // The consent window returns to this page and the focus effect above
+        // refreshes the status in place; only a clean reconnect counts.
         onConnected?.()
       }
     } catch (e: unknown) {
