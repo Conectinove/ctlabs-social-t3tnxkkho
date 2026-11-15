@@ -1,0 +1,303 @@
+// Helper module for PostsPerformanceTab period comparison (últimos 30 dias vs. 30 anteriores)
+// Uses only data already loaded by getCreatorPostsPerformance — no new backend calls.
+import { CreatorPostPerformanceItem, exportPostsPerformanceToCSV } from '@/services/salesReports'
+
+export interface PeriodWindow {
+  label: string
+  start: Date
+  end: Date
+  posts: CreatorPostPerformanceItem[]
+  totals: PeriodTotals
+}
+
+export interface PeriodTotals {
+  posts: number
+  views: number
+  likes: number
+  comments: number
+  shares: number
+  revenueCents: number
+  engagementRatePercent: number
+}
+
+export interface MetricVariation {
+  key: 'views' | 'likes' | 'comments' | 'shares' | 'revenue' | 'engagement'
+  label: string
+  current: number
+  previous: number
+  variationPercent: number | null // null = sem base comparável no período anterior
+  format: 'number' | 'percent' | 'currency'
+}
+
+export const DEFAULT_WINDOW_DAYS = 30
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function startOfDay(d: Date): Date {
+  const copy = new Date(d)
+  copy.setHours(0, 0, 0, 0)
+  return copy
+}
+
+function inWindow(post: CreatorPostPerformanceItem, start: Date, end: Date): boolean {
+  if (!post.created) return false
+  const t = new Date(post.created).getTime()
+  return t >= start.getTime() && t < end.getTime()
+}
+
+function computeTotals(posts: CreatorPostPerformanceItem[]): PeriodTotals {
+  let views = 0
+  let likes = 0
+  let comments = 0
+  let shares = 0
+  let revenueCents = 0
+
+  for (const p of posts) {
+    views += p.views || 0
+    likes += p.likes || 0
+    comments += p.comments || 0
+    shares += p.sharesCount || 0
+    revenueCents += p.revenueCents || 0
+  }
+
+  const engagementRatePercent =
+    views > 0 ? Number((((likes + comments + shares) / views) * 100).toFixed(1)) : 0
+
+  return {
+    posts: posts.length,
+    views,
+    likes,
+    comments,
+    shares,
+    revenueCents,
+    engagementRatePercent,
+  }
+}
+
+function variationPercent(current: number, previous: number): number | null {
+  if (previous <= 0) return null
+  return Number((((current - previous) / previous) * 100).toFixed(1))
+}
+
+export function buildPeriodComparison(
+  posts: CreatorPostPerformanceItem[],
+  windowDays: number = DEFAULT_WINDOW_DAYS,
+): { current: PeriodWindow; previous: PeriodWindow; variations: MetricVariation[] } {
+  const now = new Date()
+  const currentStart = startOfDay(new Date(now.getTime() - (windowDays - 1) * DAY_MS))
+  const currentEnd = new Date(startOfDay(now).getTime() + DAY_MS)
+  const previousStart = new Date(currentStart.getTime() - windowDays * DAY_MS)
+
+  const currentPosts = posts.filter((p) => inWindow(p, currentStart, currentEnd))
+  const previousPosts = posts.filter((p) => inWindow(p, previousStart, currentStart))
+
+  return {
+    current: {
+      label: `Últimos ${windowDays} dias`,
+      start: currentStart,
+      end: currentEnd,
+      posts: currentPosts,
+      totals: computeTotals(currentPosts),
+    },
+    previous: {
+      label: `${windowDays} dias anteriores`,
+      start: previousStart,
+      end: currentStart,
+      posts: previousPosts,
+      totals: computeTotals(previousPosts),
+    },
+  }
+}
+
+export function buildMetricVariations(
+  current: PeriodTotals,
+  previous: PeriodTotals,
+): MetricVariation[] {
+  return [
+    {
+      key: 'views',
+      label: 'Visualizações',
+      current: current.views,
+      previous: previous.views,
+      variationPercent: variationPercent(current.views, previous.views),
+      format: 'number',
+    },
+    {
+      key: 'likes',
+      label: 'Curtidas',
+      current: current.likes,
+      previous: previous.likes,
+      variationPercent: variationPercent(current.likes, previous.likes),
+      format: 'number',
+    },
+    {
+      key: 'comments',
+      label: 'Comentários',
+      current: current.comments,
+      previous: previous.comments,
+      variationPercent: variationPercent(current.comments, previous.comments),
+      format: 'number',
+    },
+    {
+      key: 'shares',
+      label: 'Compartilhamentos',
+      current: current.shares,
+      previous: previous.shares,
+      variationPercent: variationPercent(current.shares, previous.shares),
+      format: 'number',
+    },
+    {
+      key: 'revenue',
+      label: 'Receita',
+      current: current.revenueCents,
+      previous: previous.revenueCents,
+      variationPercent: variationPercent(current.revenueCents, previous.revenueCents),
+      format: 'currency',
+    },
+    {
+      key: 'engagement',
+      label: 'Taxa de engajamento',
+      current: current.engagementRatePercent,
+      previous: previous.engagementRatePercent,
+      variationPercent: variationPercent(
+        current.engagementRatePercent,
+        previous.engagementRatePercent,
+      ),
+      format: 'percent',
+    },
+  ]
+}
+
+export interface PeriodPerformanceSummary {
+  windowDays: number
+  current: PeriodWindow
+  previous: PeriodWindow
+  variations: MetricVariation[]
+  bestPosts: CreatorPostPerformanceItem[]
+  worstPosts: CreatorPostPerformanceItem[]
+}
+
+/** Melhores/piores por taxa de engajamento dentro do período atual (mín. 1 view para engajar). */
+export function buildPeriodPerformanceSummary(
+  posts: CreatorPostPerformanceItem[],
+  windowDays: number = DEFAULT_WINDOW_DAYS,
+  limit = 5,
+): PeriodPerformanceSummary {
+  const { current, previous } = buildPeriodComparison(posts, windowDays)
+  const variations = buildMetricVariations(current.totals, previous.totals)
+
+  const rankable = current.posts.filter((p) => (p.views || 0) > 0)
+  const ranked = [...rankable].sort((a, b) => {
+    if (b.engagementRatePercent !== a.engagementRatePercent) {
+      return b.engagementRatePercent - a.engagementRatePercent
+    }
+    return (b.views || 0) - (a.views || 0)
+  })
+
+  return {
+    windowDays,
+    current: { ...current, label: `Últimos ${windowDays} dias` },
+    previous: { ...previous, label: `${windowDays} dias anteriores` },
+    variations,
+    bestPosts: ranked.slice(0, limit),
+    worstPosts: [...ranked].reverse().slice(0, limit),
+  }
+}
+
+function formatMetricValue(value: number, format: MetricVariation['format']): string {
+  if (format === 'currency') return formatBRLFromCents(value)
+  if (format === 'percent') return `${value}%`
+  return String(value)
+}
+
+function formatBRLFromCents(cents: number): string {
+  return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+export function formatVariationPercent(variationPercent: number | null): string {
+  if (variationPercent === null) return '—'
+  const sign = variationPercent > 0 ? '+' : ''
+  return `${sign}${variationPercent}%`
+}
+
+export interface PeriodPerformanceCSVInput {
+  summary: PeriodPerformanceSummary
+  filename?: string
+}
+
+/** Exporta o resumo consolidado + comparação de períodos + melhores/piores posts em CSV (com BOM p/ Excel). */
+export function exportPeriodPerformanceToCSV({
+  summary,
+  filename = 'relatorio-desempenho-periodo',
+}: PeriodPerformanceCSVInput): void {
+  const escapeCSV = (value: string | number | null | undefined): string => {
+    if (value === null || value === undefined) return ''
+    const str = String(value)
+    if (/[";\n]/.test(str)) return `"${str.replace(/"/g, '""')}"`
+    return str
+  }
+
+  const lines: string[] = []
+  const { current, previous, variations, bestPosts, worstPosts, windowDays } = summary
+
+  lines.push('Relatorio de desempenho por periodo')
+  lines.push(`Janela;Ultimos ${windowDays} dias vs ${windowDays} dias anteriores`)
+  lines.push(
+    `Periodo atual;${current.start.toLocaleDateString('pt-BR')} a ${current.end.toLocaleDateString('pt-BR')}`,
+  )
+  lines.push(
+    `Periodo anterior;${previous.start.toLocaleDateString('pt-BR')} a ${previous.end.toLocaleDateString('pt-BR')}`,
+  )
+  lines.push('')
+  lines.push('Metrica;Periodo atual;Periodo anterior;Variacao (%)')
+  for (const v of variations) {
+    lines.push(
+      [
+        v.label,
+        formatMetricValue(v.current, v.format),
+        formatMetricValue(v.previous, v.format),
+        v.variationPercent === null ? '' : formatVariationPercent(v.variationPercent),
+      ].join(';'),
+    )
+  }
+  lines.push('')
+
+  const postRows = (heading: string, list: CreatorPostPerformanceItem[]) => {
+    lines.push(heading)
+    lines.push('Titulo;Data;Views;Curtidas;Comentarios;Taxa engajamento (%);Receita (BRL)')
+    if (list.length === 0) {
+      lines.push('(sem posts com views no periodo)')
+      return
+    }
+    for (const p of list) {
+      lines.push(
+        [
+          p.title || '(sem titulo)',
+          p.created ? new Date(p.created).toLocaleDateString('pt-BR') : '',
+          p.views || 0,
+          p.likes || 0,
+          p.comments || 0,
+          p.engagementRatePercent,
+          (p.revenueCents || 0) / 100,
+        ].join(';'),
+      )
+    }
+    lines.push('')
+  }
+
+  postRows('Melhores posts do periodo', bestPosts)
+  postRows('Piores posts do periodo', worstPosts)
+
+  const csv = '\uFEFF' + lines.join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${filename}.csv`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
+}
+
+// reexport para o painel usar o export existente da tabela detalhada
+export { exportPostsPerformanceToCSV }

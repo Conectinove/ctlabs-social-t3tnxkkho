@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import { CreatorPostPerformanceItem, exportPostsPerformanceToCSV } from '@/services/salesReports'
+import PerformanceSummaryPanel from '@/components/reports/PerformanceSummaryPanel'
 
 interface PostsPerformanceTabProps {
   posts: CreatorPostPerformanceItem[]
@@ -129,6 +130,9 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Resumo consolidado: comparativo de período + melhores/piores + CSV */}
+      <PerformanceSummaryPanel posts={posts} />
+
       {/* Top 3 Destaques */}
       {top3Posts.length > 0 && (
         <div className="space-y-2">

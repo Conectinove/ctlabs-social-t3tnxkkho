@@ -21,9 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Called after the toolkit connects (or reconnects) successfully. */
+  /** Chamado após uma conexão bem-sucedida (o status passou a ser "connected"). */
   onConnected?: () => void
-  /** Called after the toolkit disconnects successfully. */
+  /** Chamado após uma desconexão bem-sucedida. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -81,8 +81,8 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        setStatus('connected')
-        onConnected?.()
+        const stillBlocked = blockedUrl !== null
+        if (!stillBlocked) onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

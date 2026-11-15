@@ -59,6 +59,19 @@ export const shareToTwitter = (url: string, text: string) => {
   )
 }
 
+/**
+ * X (Twitter): abre o intent de tweet com a mensagem completa (legenda + link).
+ * Segue o mesmo padrão de shareToWhatsApp/shareToTelegram.
+ */
+export const shareToX = (url: string, text: string) => {
+  const message = text ? `${text}\n\n${url}` : url
+  window.open(
+    `https://twitter.com/intent/tweet?text=${encodeURIComponent(message)}`,
+    '_blank',
+    'noopener,noreferrer,width=600,height=480',
+  )
+}
+
 export const shareToTelegram = (url: string, text: string) => {
   window.open(
     `https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text || '')}`,
