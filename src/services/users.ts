@@ -1,16 +1,38 @@
 import pb from '@/lib/pocketbase/client'
 import { User, Follow } from '@/types'
 
+/**
+ * Detecta o erro de autocancelamento do SDK do PocketBase (ClientResponseError
+ * com isAbort/status 0), disparado quando duas requisições idênticas partem do
+ * mesmo client em paralelo (ex.: getUsers concorrentes em um Promise.all ou
+ * remontagem rápida da página).
+ */
+const isAutoCancelled = (err: unknown): boolean => {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { isAbort?: boolean; status?: number; message?: string }
+  if (e.isAbort) return true
+  return e.status === 0 && /abort/i.test(e.message || '')
+}
+
 export const getUsers = async (options?: { filter?: string; limit?: number; sort?: string }) => {
-  const result = await pb.collection('users').getList<User>(1, options?.limit || 30, {
-    filter: options?.filter || '',
-    sort: options?.sort || '-created',
-  })
-  return result.items
+  try {
+    // requestKey: null desativa o dedup/autocancel do SDK para esta chamada:
+    // chamadas idênticas em paralelo (perfil, busca, conversas) não se cancelam.
+    const result = await pb.collection('users').getList<User>(1, options?.limit || 30, {
+      filter: options?.filter || '',
+      sort: options?.sort || '-created',
+      requestKey: null,
+    })
+    return result.items
+  } catch (err) {
+    // Cancelamento por navegação nunca deve estourar como erro de runtime.
+    if (isAutoCancelled(err)) return []
+    throw err
+  }
 }
 
 export const getUserById = async (id: string) => {
-  return await pb.collection('users').getOne<User>(id)
+  return await pb.collection('users').getOne<User>(id, { requestKey: null })
 }
 
 export const checkIsFollowing = async (userId: string) => {
