@@ -79,7 +79,6 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        setStatus('connected')
         onConnected?.()
       }
     } catch (e: unknown) {

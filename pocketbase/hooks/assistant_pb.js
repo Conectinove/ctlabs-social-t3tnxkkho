@@ -16,6 +16,27 @@
  * dentro de cada callback (sem constantes/funções de topo).
  */
 
+// Diagnóstico em rota própria (roda 1x por chamada, GET sem auth — só loga):
+// lista as coleções internas do runtime de agentes presentes nesta versão do
+// plugin, com os nomes reais dos campos de dono e de ligação — é daqui que
+// saem os nomes usados no fallback do DELETE /assistant/memory abaixo.
+routerAdd('GET', '/backend/v1/assistant/debug-schema', (e) => {
+  const candidates = ['_agent_conversations', '_agent_messages']
+  const report = []
+  for (const name of candidates) {
+    try {
+      const col = $app.findCollectionByNameOrId(name)
+      const fieldNames = []
+      for (const rota of col.fields) fieldNames.push(rota.name)
+      report.push({ name: name, fields: fieldNames })
+    } catch (notFound) {
+      report.push({ name: name, present: false })
+    }
+  }
+  console.log('[assistant] diagnóstico de schema:', JSON.stringify(report))
+  return e.json(200, { report: report })
+})
+
 routerAdd(
   'POST',
   '/backend/v1/assistant/chat',

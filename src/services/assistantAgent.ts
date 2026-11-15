@@ -14,7 +14,8 @@ export interface AssistantConversation {
 }
 
 export interface AssistantMessage {
-  role: 'user' | 'assistant'
+  /** O audit trail do agente também traz 'tool' (linhas intermediárias). */
+  role: 'user' | 'assistant' | 'tool'
   content: string
   created_at?: string
 }
@@ -44,9 +45,13 @@ const toConversation = (v: unknown): AssistantConversation | null => {
 
 const toMessage = (v: unknown): AssistantMessage | null => {
   if (!isRecord(v)) return null
+  // O audit trail traz linhas intermediárias (role "tool" e assistentes com
+  // tool_calls e conteúdo vazio) — elas NÃO são balões de conversa e o painel
+  // de histórico não deve desenhá-las.
   const role = v.role === 'user' || v.role === 'assistant' ? v.role : null
   if (!role) return null
   const content = typeof v.content === 'string' ? v.content : ''
+  if (role === 'assistant' && !content.trim()) return null
   return {
     role,
     content,
@@ -72,9 +77,29 @@ export const listAssistantConversations = async (limit = 20): Promise<AssistantC
   return raw.map(toConversation).filter((c): c is AssistantConversation => c !== null)
 }
 
+/** Extrai a mensagem de erro real do corpo devolvido pelo hook, se houver. */
+const realErrorMessage = (err: unknown): string | null => {
+  if (err && typeof err === 'object' && 'response' in err) {
+    const body = (err as { response?: unknown }).response
+    if (isRecord(body)) {
+      if (typeof body.error === 'string' && body.error.trim()) return body.error
+      if (typeof body.message === 'string' && body.message.trim()) return body.message
+    }
+  }
+  return null
+}
+
 /** Apaga TODA a memória do agente para o usuário autenticado (rota real do hook). */
 export const clearAssistantMemory = async (): Promise<AssistantMemorySummary> => {
-  const res: unknown = await pb.send('/backend/v1/assistant/memory', { method: 'DELETE' })
+  let res: unknown
+  try {
+    res = await pb.send('/backend/v1/assistant/memory', { method: 'DELETE' })
+  } catch (err) {
+    // O ClientResponseError do SDK não traz o nosso campo "error" no .message
+    // (só lê data.message) — desenrola o corpo real para a UI mostrar o erro
+    // honesto do backend (501 do plugin, 503 sem OpenAI etc.), nunca um genérico.
+    throw new Error(realErrorMessage(err) ?? 'O backend não confirmou a limpeza da memória.')
+  }
   if (!isRecord(res) || res.ok !== true) {
     throw new Error('O backend não confirmou a limpeza da memória.')
   }
