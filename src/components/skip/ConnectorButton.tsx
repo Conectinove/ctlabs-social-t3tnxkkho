@@ -21,7 +21,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após uma conexão bem-sucedida. */
+  /** Chamado após uma conexão bem-sucedida (status volta como 'connected'). */
   onConnected?: () => void
   /** Chamado após uma desconexão bem-sucedida. */
   onDisconnected?: () => void
@@ -81,6 +81,8 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
+        // connect() redireciona o navegador para o consentimento; se voltar
+        // para a mesma página, o refresh por 'focus' acima revalida o status.
         onConnected?.()
       }
     } catch (e: unknown) {
