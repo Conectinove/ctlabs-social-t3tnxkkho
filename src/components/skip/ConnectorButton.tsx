@@ -79,9 +79,6 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        // The consent screen navigated away and back: call it here — the
-        // focus refresh restores the status, but the callback should not
-        // depend on the window regaining focus.
         onConnected?.()
       }
     } catch (e: unknown) {

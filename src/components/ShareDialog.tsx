@@ -7,6 +7,7 @@ import {
   Instagram,
   Linkedin,
   Loader2,
+  Send,
   Sparkles,
 } from 'lucide-react'
 import { Post } from '@/types'

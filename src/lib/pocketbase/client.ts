@@ -5,5 +5,4 @@ pb.autoCancellation(false)
 
 export default pb
 
-// Named export also available — 6+ services import { pb }.
 export { pb }
