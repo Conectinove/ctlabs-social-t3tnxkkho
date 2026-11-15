@@ -109,6 +109,7 @@ export default function PostCard({
 
   const [commentsOpen, setCommentsOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
+  const [publishViaOpen, setPublishViaOpen] = useState(false)
   const [translated, setTranslated] = useState(false)
   const [purchased, setPurchased] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
