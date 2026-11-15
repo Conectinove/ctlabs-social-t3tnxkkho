@@ -58,6 +58,7 @@ import { AbTestTab, exportAbTestToCSV } from '@/components/AbTestTab'
 import { SubscribersReportTab } from '@/components/SubscribersReportTab'
 import { ScheduledReportsTab } from '@/components/reports/ScheduledReportsTab'
 import { ClicksEmailsTab } from '@/components/reports/ClicksEmailsTab'
+import AbPostsTab from '@/components/reports/AbPostsTab'
 import CreatePostDialog from '@/components/CreatePostDialog'
 import { Subscription } from '@/types'
 import pb from '@/lib/pocketbase/client'
@@ -80,6 +81,7 @@ export function SalesReportsPage() {
     | 'engagement'
     | 'videos'
     | 'ab'
+    | 'ab-posts'
     | 'schedules'
     | 'cliques-emails'
   >('daily')
@@ -573,6 +575,7 @@ export function SalesReportsPage() {
               | 'engagement'
               | 'videos'
               | 'ab'
+              | 'ab-posts'
               | 'schedules'
               | 'cliques-emails',
           )
@@ -657,6 +660,13 @@ export function SalesReportsPage() {
             >
               <FlaskConical className="w-4 h-4 shrink-0" />
               <span>A/B</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="ab-posts"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-purple-600 data-[state=active]:text-purple-700"
+            >
+              <FlaskConical className="w-4 h-4 shrink-0" />
+              <span>A/B Posts</span>
             </TabsTrigger>
             <TabsTrigger
               value="schedules"
@@ -1507,6 +1517,11 @@ export function SalesReportsPage() {
                       : 'Período Personalizado'
             }
           />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: TESTE A/B DE POSTS ===================== */}
+        <TabsContent value="ab-posts" className="space-y-6 mt-0">
+          <AbPostsTab />
         </TabsContent>
 
         {/* ===================== CONTEÚDO: AGENDAMENTOS ===================== */}

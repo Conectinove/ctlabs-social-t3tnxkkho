@@ -28,6 +28,8 @@ import {
 } from 'lucide-react'
 import { ScheduleCalendarView } from './ScheduleCalendarView'
 import { ScheduledPrintView } from './ScheduledPrintView'
+import { analyzeBestTimes, formatHour, MIN_POSTS_FOR_SUGGESTION } from '@/hooks/useBestTimes'
+import { Lightbulb, History } from 'lucide-react'
 
 const WEEKDAY_LABELS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -69,6 +71,7 @@ export function ScheduledReportsTab() {
   const [view, setView] = useState<'lista' | 'calendario'>('lista')
   const [scheduledPosts, setScheduledPosts] = useState<Post[]>([])
   const [syncing, setSyncing] = useState(false)
+  const [publishedHistory, setPublishedHistory] = useState<Post[]>([])
 
   useEffect(() => {
     let cancelled = false
@@ -87,6 +90,13 @@ export function ScheduledReportsTab() {
           fields: 'id,title,content,type,created,scheduled_at,status,author',
         })
         if (!cancelled) setScheduledPosts(records || [])
+        const publishedRecords = await pb.collection('posts').getFullList<Post>({
+          filter: `author='${user.id}' && scheduled_at=''`,
+          sort: '-created',
+          fields: 'id,created,likes_count,comments_count,shares_count,bookmarks_count,scheduled_at',
+          requestKey: null,
+        })
+        if (!cancelled) setPublishedHistory(publishedRecords || [])
       } catch (err) {
         console.warn('Erro ao carregar posts agendados:', err)
         if (!cancelled) setFailed(true)
@@ -309,6 +319,8 @@ export function ScheduledReportsTab() {
     )
   }
 
+  const bestTimesAnalysis = useMemo(() => analyzeBestTimes(publishedHistory), [publishedHistory])
+
   return (
     <div className="space-y-4">
       {/* Cards resumo */}
@@ -432,6 +444,70 @@ export function ScheduledReportsTab() {
           <DistributionBarsCard title="Distribuição por hora do dia" bars={hourBars} />
         </>
       )}
+
+      {/* Previsão de melhores dias/horários — agrega o engajamento real do histórico publicado */}
+      <Card className="border shadow-sm">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Lightbulb className="w-4 h-4 text-emerald-600" />
+            Melhores dias e horários (baseado no histórico)
+          </CardTitle>
+          <CardDescription className="text-[11px]">
+            Engajamento médio (curtidas + comentários + compartilhamentos + salvamentos) das suas
+            publicações já publicadas
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {!bestTimesAnalysis.hasEnoughHistory ? (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground py-2">
+              <History className="w-3.5 h-3.5 shrink-0" />
+              Histórico insuficiente: {bestTimesAnalysis.totalPosts} de {MIN_POSTS_FOR_SUGGESTION}{' '}
+              posts publicados necessários para prever horários com base real.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-2">
+                {bestTimesAnalysis.bestDay && (
+                  <Badge variant="secondary" className="text-[11px] gap-1">
+                    📅 Melhor dia:{' '}
+                    {
+                      ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][
+                        bestTimesAnalysis.bestDay.dayOfWeek
+                      ]
+                    }
+                  </Badge>
+                )}
+                {bestTimesAnalysis.bestHour && (
+                  <Badge variant="secondary" className="text-[11px] gap-1">
+                    ⏰ Melhor horário: {formatHour(bestTimesAnalysis.bestHour.hour)}
+                  </Badge>
+                )}
+                <Badge variant="outline" className="text-[11px]">
+                  {bestTimesAnalysis.totalPosts} posts analisados
+                </Badge>
+              </div>
+              {bestTimesAnalysis.bestSlots.length > 0 && (
+                <ul className="text-xs text-muted-foreground space-y-0.5">
+                  {bestTimesAnalysis.bestSlots.map((slot) => (
+                    <li key={`${slot.dayOfWeek}-${slot.hour}`}>
+                      <span className="font-semibold text-foreground">
+                        {
+                          ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'][
+                            slot.dayOfWeek
+                          ]
+                        }{' '}
+                        às {formatHour(slot.hour)}
+                      </span>{' '}
+                      — engajamento médio de {Math.round(slot.score)} por post ({slot.sampleCount}{' '}
+                      posts nesse horário)
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="flex justify-end gap-2">
         <Button

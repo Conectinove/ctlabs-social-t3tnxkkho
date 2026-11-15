@@ -41,6 +41,13 @@ import ProfileAvatar from '@/components/ProfileAvatar'
 import AudioPlayer from '@/components/AudioPlayer'
 import CreateBundleDialog from '@/components/CreateBundleDialog'
 import { cn } from '@/lib/utils'
+import {
+  useBestTimes,
+  formatHour,
+  WEEKDAY_LABELS,
+  MIN_POSTS_FOR_SUGGESTION,
+} from '@/hooks/useBestTimes'
+import { Clock3, Lightbulb } from 'lucide-react'
 
 const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'text', label: 'Texto', icon: Send },
@@ -91,6 +98,7 @@ export default function CreatePostDialog({
   initialData?: CreatePostInitialData | null
 }) {
   const { user } = useAuth()
+  const { analysis: bestTimes, loading: loadingBestTimes } = useBestTimes(user?.id)
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
   const [type, setType] = useState<PostType>('text')
@@ -1073,6 +1081,58 @@ export default function CreatePostDialog({
                 post ficará visível apenas para você com o selo{' '}
                 <span className="font-bold">🕒 Agendado</span>.
               </p>
+
+              {/* Previsão de melhores horários — baseada no histórico real */}
+              {loadingBestTimes ? (
+                <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                  <Clock3 className="h-3.5 w-3.5 animate-spin" />
+                  Analisando seu histórico…
+                </p>
+              ) : bestTimes && bestTimes.hasEnoughHistory ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-1.5">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800">
+                    <Lightbulb className="h-3.5 w-3.5" />
+                    Melhores horários do seu histórico ({bestTimes.totalPosts} posts analisados)
+                  </p>
+                  {bestTimes.bestSlots.length > 0 ? (
+                    <ul className="space-y-0.5">
+                      {bestTimes.bestSlots.map((slot) => (
+                        <li
+                          key={`${slot.dayOfWeek}-${slot.hour}`}
+                          className="text-[11px] text-emerald-900"
+                        >
+                          <span className="font-bold">
+                            {WEEKDAY_LABELS[slot.dayOfWeek]} às {formatHour(slot.hour)}
+                          </span>{' '}
+                          — engajamento médio de {Math.round(slot.score)} por post
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    bestTimes.bestDay &&
+                    bestTimes.bestHour && (
+                      <p className="text-[11px] text-emerald-900">
+                        Seus publicações de{' '}
+                        <span className="font-bold">
+                          {WEEKDAY_LABELS[bestTimes.bestDay.dayOfWeek]}
+                        </span>{' '}
+                        têm o melhor engajamento médio, e o horário mais forte é{' '}
+                        <span className="font-bold">{formatHour(bestTimes.bestHour.hour)}</span>.
+                      </p>
+                    )
+                  )}
+                  <p className="text-[10px] text-emerald-700">
+                    Calculado a partir de curtidas, comentários, compartilhamentos e salvamentos das
+                    suas publicações passadas.
+                  </p>
+                </div>
+              ) : bestTimes ? (
+                <p className="text-[10px] text-zinc-500">
+                  📊 Histórico insuficiente para prever horários: publique mais{' '}
+                  {Math.max(0, MIN_POSTS_FOR_SUGGESTION - bestTimes.totalPosts)} post(s) para
+                  receber sugestões baseadas no seu engajamento real.
+                </p>
+              ) : null}
             </div>
           )}
         </div>

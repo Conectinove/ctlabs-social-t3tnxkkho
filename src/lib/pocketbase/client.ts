@@ -5,5 +5,5 @@ pb.autoCancellation(false)
 
 export default pb
 
-// Export nomeado: 6+ serviços importam { pb } — manter os dois formatos.
+// Export nomeado — 6+ serviços importam { pb }; não remover (blindagem).
 export { pb }
