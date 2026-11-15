@@ -17,6 +17,7 @@ import {
   BarChart3,
   FileText,
   FlaskConical,
+  CalendarClock,
 } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -55,6 +56,7 @@ import { SalesFunnelTab } from '@/components/SalesFunnelTab'
 import { ViewsReportsTab } from '@/components/ViewsReportsTab'
 import { AbTestTab, exportAbTestToCSV } from '@/components/AbTestTab'
 import { SubscribersReportTab } from '@/components/SubscribersReportTab'
+import { ScheduledReportsTab } from '@/components/reports/ScheduledReportsTab'
 import CreatePostDialog from '@/components/CreatePostDialog'
 import { Subscription } from '@/types'
 import pb from '@/lib/pocketbase/client'
@@ -64,7 +66,7 @@ export function SalesReportsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
 
-  // Tab: 'daily' | 'monthly' | 'dashboard' | 'subscribers' | 'funnel' | 'views' | 'ranking' | 'posts' | 'engagement' | 'videos' | 'ab'
+  // Tab: 'daily' | 'monthly' | 'dashboard' | 'subscribers' | 'funnel' | 'views' | 'ranking' | 'posts' | 'engagement' | 'videos' | 'ab' | 'schedules'
   const [activeTab, setActiveTab] = useState<
     | 'daily'
     | 'monthly'
@@ -77,6 +79,7 @@ export function SalesReportsPage() {
     | 'engagement'
     | 'videos'
     | 'ab'
+    | 'schedules'
   >('daily')
 
   // Controle do modal de criação de post focado em vídeo
@@ -650,6 +653,13 @@ export function SalesReportsPage() {
             >
               <FlaskConical className="w-4 h-4 shrink-0" />
               <span>A/B</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="schedules"
+              className="text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 py-2 px-2.5 text-amber-600 data-[state=active]:text-amber-700"
+            >
+              <CalendarClock className="w-4 h-4 shrink-0" />
+              <span>Agendamentos</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1486,6 +1496,11 @@ export function SalesReportsPage() {
                       : 'Período Personalizado'
             }
           />
+        </TabsContent>
+
+        {/* ===================== CONTEÚDO: AGENDAMENTOS ===================== */}
+        <TabsContent value="schedules" className="space-y-6 mt-0">
+          <ScheduledReportsTab />
         </TabsContent>
       </Tabs>
 

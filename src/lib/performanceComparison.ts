@@ -16,6 +16,10 @@ export interface PeriodTotals {
   ctrPercent: number | null
   revenueCents: number
   engagementRatePercent: number
+  /** Comentários por curtida × 100 (null quando não há curtidas no período). */
+  commentRatePercent: number | null
+  /** % dos posts com comentários que o criador respondeu (null sem base). */
+  replyRatePercent: number | null
 }
 
 export type MetricVariationKey =
@@ -29,6 +33,8 @@ export type MetricVariationKey =
   | 'ctr'
   | 'revenue'
   | 'engagement'
+  | 'commentRate'
+  | 'replyRate'
 
 export interface MetricVariation {
   key: MetricVariationKey
@@ -72,6 +78,7 @@ function computeTotals(posts: CreatorPostPerformanceItem[]): PeriodTotals {
   let shares = 0
   let bookmarks = 0
   let revenueCents = 0
+  let answeredPosts = 0
 
   for (const p of posts) {
     views += p.views || 0
@@ -81,10 +88,20 @@ function computeTotals(posts: CreatorPostPerformanceItem[]): PeriodTotals {
     // Salvamentos = dado real, agregado de saved_posts (bookmarks em creator.ts)
     bookmarks += p.bookmarks || 0
     revenueCents += p.revenueCents || 0
+    if ((p.comments || 0) > 0 && p.realReplyRatePercent != null) answeredPosts += 1
   }
 
   const engagementRatePercent =
     views > 0 ? Number((((likes + comments + shares) / views) * 100).toFixed(1)) : 0
+
+  // Taxa de comentários consolidada: comentários ÷ curtidas × 100 ("—" sem curtidas).
+  const commentRatePercent = likes > 0 ? Number(((comments / likes) * 100).toFixed(1)) : null
+
+  // Taxa de resposta consolidada: posts com comentários respondidos ÷ posts com
+  // comentários × 100 ("—" quando nenhum post do período tem comentários).
+  const postsWithComments = posts.filter((p) => (p.comments || 0) > 0).length
+  const replyRatePercent =
+    postsWithComments > 0 ? Number(((answeredPosts / postsWithComments) * 100).toFixed(1)) : null
 
   return {
     posts: posts.length,
@@ -98,6 +115,8 @@ function computeTotals(posts: CreatorPostPerformanceItem[]): PeriodTotals {
     ctrPercent: null,
     revenueCents,
     engagementRatePercent,
+    commentRatePercent,
+    replyRatePercent,
   }
 }
 
@@ -229,6 +248,22 @@ export function buildMetricVariations(
         current.engagementRatePercent,
         previous.engagementRatePercent,
       ),
+      format: 'percent',
+    },
+    {
+      key: 'commentRate',
+      label: 'Taxa de comentários',
+      current: current.commentRatePercent,
+      previous: previous.commentRatePercent,
+      variationPercent: variationPercent(current.commentRatePercent, previous.commentRatePercent),
+      format: 'percent',
+    },
+    {
+      key: 'replyRate',
+      label: 'Taxa de resposta',
+      current: current.replyRatePercent,
+      previous: previous.replyRatePercent,
+      variationPercent: variationPercent(current.replyRatePercent, previous.replyRatePercent),
       format: 'percent',
     },
   ]
