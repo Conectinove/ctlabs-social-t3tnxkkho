@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  type CampaignReportSocialColumn,
   getCreatorFacebookInfo,
   getCreatorInstagramInfo,
   getCreatorLinkedInInfo,
@@ -15,6 +14,7 @@ import {
   fetchMetaAdsCampaigns,
   getCampaigns,
   deleteCampaign,
+  type CampaignReportSocialColumn,
 } from '@/services/ads'
 import type { GoogleAdsRemoteCampaign, MetaAdsRemoteCampaign } from '@/services/ads'
 import type { AdCampaign } from '@/types'

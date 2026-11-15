@@ -21,9 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Called after this user's status becomes connected (refresh or click). */
+  /** Chamado sempre que o toolkit passa a ficar conectado (inclusive no primeiro carregamento). */
   onConnected?: () => void
-  /** Called after this user's status stops being connected. */
+  /** Chamado quando um toolkit conectado é desconectado. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -31,21 +31,6 @@ export function ConnectorButton({
   const [error, setError] = useState<string | null>(null)
   // The consent page, when the browser blocked opening it: offered as a link.
   const [blockedUrl, setBlockedUrl] = useState<string | null>(null)
-
-  // Report status TRANSITIONS through the optional callbacks: the page holding
-  // them reacts (loads the platform's campaigns, clears stale data…). The first
-  // resolved status is the mount state, already loaded by the page itself.
-  const prevStatusRef = useRef<ConnectorStatus | null>(null)
-  const applyStatus = (next: ConnectorStatus | null) => setStatus(next)
-
-  useEffect(() => {
-    const prev = prevStatusRef.current
-    prevStatusRef.current = status
-    if (prev === null) return
-    if (onConnected && status === 'connected' && prev !== 'connected') onConnected()
-    if (onDisconnected && prev === 'connected' && status !== 'connected') onDisconnected()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status])
 
   useEffect(() => {
     let cancelled = false
@@ -55,7 +40,7 @@ export function ConnectorButton({
     setError(null)
     listConnectors()
       .then((all) => {
-        if (!cancelled) applyStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
+        if (!cancelled) setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(errorText(e))
@@ -92,7 +77,7 @@ export function ConnectorButton({
     try {
       if (status === 'connected') {
         await disconnect(toolkit)
-        applyStatus('not_connected')
+        setStatus('not_connected')
       } else {
         await connect(toolkit)
       }
@@ -113,6 +98,17 @@ export function ConnectorButton({
       : status === 'expired'
         ? `Reconectar ${name}`
         : `Conectar ${name}`
+
+  // Notifica a página dona quando o status muda (conexão, desconexão ou retorno
+  // do foco da janela de consentimento), para que ela recarregue seus dados.
+  const prevStatus = useRef<ConnectorStatus | null>(null)
+  useEffect(() => {
+    const prev = prevStatus.current
+    prevStatus.current = status
+    if (prev === status) return
+    if (status === 'connected') onConnected?.()
+    else if (status === 'not_connected' && prev === 'connected') onDisconnected?.()
+  }, [status, onConnected, onDisconnected])
 
   return (
     <div className={className}>
