@@ -32,6 +32,8 @@ const SUGGESTIONS = [
   'Receita por origem',
   'O que está agendado para publicar?',
   'Posts salvos: quantos e de quem?',
+  'Marque a tarefa "revisar copy" como concluída',
+  'Mude o lead Ana Souza para Em negociação',
 ]
 
 const WELCOME: AssistantMessage = {
@@ -242,7 +244,8 @@ export function LabsAssistantTab({
                 </span>
               </h2>
               <p className="truncate text-[11px] text-zinc-500 dark:text-zinc-400">
-                Análises no banco real (contar, listar, cruzar) · redação de posts e campanhas
+                Análises no banco real (contar, listar, cruzar) · redação de posts e campanhas ·
+                ações no CRM (com confirmação antes de gravar)
               </p>
             </div>
           </div>
@@ -495,7 +498,8 @@ export function LabsAssistantTab({
           <p className="mt-2 flex items-center gap-1 text-[10px] text-zinc-400">
             <Sparkles className="h-3 w-3" aria-hidden />
             O assistente executa análises no banco real (posts, leads, receita, comunidades) — onde
-            não há dado, responde "—".
+            não há dado, responde "—". Também grava no CRM (concluir tarefa, atualizar status do
+            lead), sempre pedindo sua confirmação antes.
           </p>
         </div>
       </section>

@@ -28,17 +28,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible'
-import {
-  LayoutTemplate,
-  Zap,
-  ChevronDown,
-  ChevronUp,
-} from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { LayoutTemplate, Zap, ChevronDown, ChevronUp } from 'lucide-react'
 import { LabsTemplateGalleryDialog } from '@/components/labs/LabsTemplateGalleryDialog'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -779,7 +770,7 @@ export default function CreatePostDialog({
             <span className="flex items-center gap-1 text-[11px] font-bold text-violet-800">
               <Zap className="h-3.5 w-3.5" />
               Modo rápido · 2 passos
-           span>
+            </span>
             <Button
               type="button"
               variant="outline"
@@ -806,7 +797,10 @@ export default function CreatePostDialog({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setQuickMode(false)}
+              onClick={() => {
+                setQuickMode(false)
+                setAdvancedOpen(true)
+              }}
               className="h-7 gap-1.5 rounded-full text-xs font-bold text-violet-600 hover:bg-violet-100"
               aria-label="Mostrar todas as opções (modo completo)"
             >
@@ -1179,431 +1173,457 @@ export default function CreatePostDialog({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            setIsExclusive(!isExclusive)
-            if (!isExclusive) setIsPaid(false)
-          }}
-          className={cn(
-            'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
-            isExclusive
-              ? 'border-[#4d0cff] bg-violet-50'
-              : 'border-zinc-200 hover:border-[#4d0cff]/40',
-          )}
-        >
-          <span
-            className={cn(
-              'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
-              isExclusive ? 'bg-[#4d0cff] text-white' : 'bg-zinc-100 text-zinc-500',
-            )}
-          >
-            <Crown className="h-4 w-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-black">Exclusivo para assinantes</span>
-            <span className="block text-xs text-zinc-500">
-              Só quem assina o Ctlabs Premium consegue ler o conteúdo completo.
-            </span>
-          </span>
-          <span
-            className={cn(
-              'grid h-6 w-11 items-center rounded-full px-0.5 transition',
-              isExclusive ? 'bg-[#4d0cff]' : 'bg-zinc-200',
-            )}
-          >
-            <span
-              className={cn(
-                'h-5 w-5 rounded-full bg-white shadow transition',
-                isExclusive && 'translate-x-5',
-              )}
-            />
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setIsPaid(!isPaid)
-            if (!isPaid) setIsExclusive(false)
-          }}
-          className={cn(
-            'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
-            isPaid ? 'border-[#4d0cff] bg-violet-50' : 'border-zinc-200 hover:border-[#4d0cff]/40',
-          )}
-        >
-          <span
-            className={cn(
-              'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
-              isPaid ? 'bg-[#4d0cff] text-white' : 'bg-zinc-100 text-zinc-500',
-            )}
-          >
-            <ShoppingBag className="h-4 w-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-black">Post pago</span>
-            <span className="block text-xs text-zinc-500">
-              Venda este conteúdo avulso — quem comprar desbloqueia o post.
-            </span>
-          </span>
-          <span
-            className={cn(
-              'grid h-6 w-11 items-center rounded-full px-0.5 transition',
-              isPaid ? 'bg-[#4d0cff]' : 'bg-zinc-200',
-            )}
-          >
-            <span
-              className={cn(
-                'h-5 w-5 rounded-full bg-white shadow transition',
-                isPaid && 'translate-x-5',
-              )}
-            />
-          </span>
-        </button>
-
-        {isPaid && (
-          <div className="space-y-2 rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-[#4d0cff]">
-              <ShoppingBag className="h-4 w-4" />
-              Preço do post pago
-            </p>
-            <Input
-              value={price}
-              onChange={(e) => setPrice(e.target.value.replace(/[^\d,.]/g, ''))}
-              placeholder="19,90"
-              inputMode="decimal"
-            />
-            <div className="flex items-center justify-between pt-1">
-              <p className="text-[11px] text-zinc-500">
-                Valor em reais que o leitor pagará (simulado) para desbloquear este conteúdo.
-              </p>
-              <button
-                type="button"
-                onClick={() => setCreateBundleOpen(true)}
-                className="text-[11px] font-black text-[#4d0cff] hover:underline"
-              >
-                + Montar Pacote/Combo
-              </button>
-            </div>
-          </div>
-        )}
-
-        {livePost && (
-          <div className="space-y-3 rounded-2xl border border-red-100 bg-red-50/60 p-4">
-            <p className="flex items-center gap-2 text-sm font-bold text-red-600">
-              <Radio className="h-4 w-4" />
-              Adicionar transmissão ao vivo
-            </p>
-            <Input
-              value={streamTitle}
-              onChange={(e) => setStreamTitle(e.target.value)}
-              placeholder="Título do stream"
-            />
-            <Input
-              type="url"
-              value={streamUrl}
-              onChange={(e) => setStreamUrl(e.target.value)}
-              placeholder="https://link-do-stream.com"
-            />
-          </div>
-        )}
-
-        {/* Post Patrocinado */}
-        <button
-          type="button"
-          onClick={() => setIsSponsored(!isSponsored)}
-          className={cn(
-            'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
-            isSponsored
-              ? 'border-emerald-500 bg-emerald-50/70'
-              : 'border-zinc-200 hover:border-emerald-400/50',
-          )}
-        >
-          <span
-            className={cn(
-              'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
-              isSponsored ? 'bg-emerald-600 text-white' : 'bg-zinc-100 text-zinc-500',
-            )}
-          >
-            <Sparkles className="h-4 w-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2 text-sm font-black text-zinc-900">
-              Post Patrocinado / Parceria
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                +{formatBRL(SPONSORED_POST_FEE_CENTS)}
+        {/* Opções avançadas (exclusivo/pago/patrocinado/agendamento) recolhidas no modo rápido */}
+        <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="space-y-3">
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between rounded-2xl border border-zinc-200 bg-zinc-50/60 px-3 py-2 text-left text-xs font-bold text-zinc-700 transition hover:border-[#4d0cff]/40"
+              aria-expanded={advancedOpen}
+            >
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[#4d0cff]" />
+                Opções avançadas — exclusivo, pago, patrocinado e agendamento
               </span>
-            </span>
-            <span className="block text-xs text-zinc-500">
-              Identifique publicidade ou parceria com marca no card do post.
-            </span>
-          </span>
-          <span
-            className={cn(
-              'grid h-6 w-11 items-center rounded-full px-0.5 transition',
-              isSponsored ? 'bg-emerald-600' : 'bg-zinc-200',
-            )}
-          >
-            <span
-              className={cn(
-                'h-5 w-5 rounded-full bg-white shadow transition',
-                isSponsored && 'translate-x-5',
+              {advancedOpen ? (
+                <ChevronUp className="h-4 w-4 text-zinc-500" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-zinc-500" />
               )}
-            />
-          </span>
-        </button>
-
-        {isSponsored && (
-          <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
-            <p className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-              <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-              Nome do Patrocinador ou Marca Parceira
-            </p>
-            <Input
-              value={sponsorName}
-              onChange={(e) => setSponsorName(e.target.value)}
-              placeholder="Ex: Nike, Spotify, Loja Exemplo..."
-              maxLength={80}
-              className="bg-white border-emerald-200 focus-visible:ring-emerald-500"
-            />
-            <p className="text-[11px] text-emerald-700">
-              O post exibirá o selo público de <span className="font-bold">Patrocinado</span> e
-              creditará {formatBRL(SPONSORED_POST_FEE_CENTS)} (simulado) nas métricas da sua conta
-              de criador.
-            </p>
-          </div>
-        )}
-
-        {/* Agendamento de Publicação */}
-        <div className="rounded-2xl border border-zinc-200 p-3 space-y-3 bg-zinc-50/50">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  'grid h-8 w-8 place-items-center rounded-xl transition',
-                  isScheduled ? 'bg-amber-500 text-white' : 'bg-zinc-200 text-zinc-600',
-                )}
-              >
-                <Calendar className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-xs font-bold text-zinc-900">Agendar publicação</p>
-                <p className="text-[11px] text-zinc-500">
-                  Defina a data e hora em que este post será liberado no feed.
-                </p>
-              </div>
-            </div>
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="space-y-3">
             <button
               type="button"
               onClick={() => {
-                const next = !isScheduled
-                setIsScheduled(next)
-                if (next && !scheduledDates.some((d) => d)) {
-                  // Sugestão padrão: 1 hora à frente
-                  const defaultDate = new Date(Date.now() + 60 * 60 * 1000)
-                  const localIso = new Date(
-                    defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000,
-                  )
-                    .toISOString()
-                    .slice(0, 16)
-                  setScheduledDates([localIso])
-                }
+                setIsExclusive(!isExclusive)
+                if (!isExclusive) setIsPaid(false)
               }}
               className={cn(
-                'grid h-6 w-11 items-center rounded-full px-0.5 transition',
-                isScheduled ? 'bg-amber-500' : 'bg-zinc-200',
+                'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
+                isExclusive
+                  ? 'border-[#4d0cff] bg-violet-50'
+                  : 'border-zinc-200 hover:border-[#4d0cff]/40',
               )}
             >
               <span
                 className={cn(
-                  'h-5 w-5 rounded-full bg-white shadow transition',
-                  isScheduled && 'translate-x-5',
+                  'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
+                  isExclusive ? 'bg-[#4d0cff] text-white' : 'bg-zinc-100 text-zinc-500',
                 )}
-              />
-            </button>
-          </div>
-
-          {isScheduled && (
-            <div className="space-y-2 pt-1 border-t border-zinc-200/60">
-              <label className="text-[11px] font-bold text-zinc-700 flex items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 text-amber-600" />
-                Datas e horários da publicação
-              </label>
-              {scheduledDates.map((date, index) => (
-                <div key={index} className="flex items-center gap-1.5">
-                  <Input
-                    type="datetime-local"
-                    value={date}
-                    onChange={(e) =>
-                      setScheduledDates((prev) =>
-                        prev.map((d, i) => (i === index ? e.target.value : d)),
-                      )
-                    }
-                    min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-                      .toISOString()
-                      .slice(0, 16)}
-                    className="text-xs bg-white"
-                  />
-                  {scheduledDates.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setScheduledDates((prev) => prev.filter((_, i) => i !== index))
-                      }
-                      aria-label="Remover esta data"
-                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-200 text-zinc-500 transition hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() => setScheduledDates((prev) => [...prev, ''])}
-                className="flex items-center gap-1 text-[11px] font-bold text-[#4d0cff] hover:underline"
               >
-                <Plus className="h-3.5 w-3.5" />
-                Adicionar outra data (agendamento em massa)
-              </button>
-              <p className="text-[10px] text-amber-700 font-medium">
-                🕒 Com várias datas, um post é criado para cada uma. Enquanto estiver agendado, o
-                post ficará visível apenas para você com o selo{' '}
-                <span className="font-bold">🕒 Agendado</span>.
-              </p>
+                <Crown className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-black">Exclusivo para assinantes</span>
+                <span className="block text-xs text-zinc-500">
+                  Só quem assina o Ctlabs Premium consegue ler o conteúdo completo.
+                </span>
+              </span>
+              <span
+                className={cn(
+                  'grid h-6 w-11 items-center rounded-full px-0.5 transition',
+                  isExclusive ? 'bg-[#4d0cff]' : 'bg-zinc-200',
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-5 w-5 rounded-full bg-white shadow transition',
+                    isExclusive && 'translate-x-5',
+                  )}
+                />
+              </span>
+            </button>
 
-              {/* Agendamento em massa a partir de template da galeria Labs */}
-              <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-2.5 space-y-2">
+            <button
+              type="button"
+              onClick={() => {
+                setIsPaid(!isPaid)
+                if (!isPaid) setIsExclusive(false)
+              }}
+              className={cn(
+                'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
+                isPaid
+                  ? 'border-[#4d0cff] bg-violet-50'
+                  : 'border-zinc-200 hover:border-[#4d0cff]/40',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
+                  isPaid ? 'bg-[#4d0cff] text-white' : 'bg-zinc-100 text-zinc-500',
+                )}
+              >
+                <ShoppingBag className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-black">Post pago</span>
+                <span className="block text-xs text-zinc-500">
+                  Venda este conteúdo avulso — quem comprar desbloqueia o post.
+                </span>
+              </span>
+              <span
+                className={cn(
+                  'grid h-6 w-11 items-center rounded-full px-0.5 transition',
+                  isPaid ? 'bg-[#4d0cff]' : 'bg-zinc-200',
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-5 w-5 rounded-full bg-white shadow transition',
+                    isPaid && 'translate-x-5',
+                  )}
+                />
+              </span>
+            </button>
+
+            {isPaid && (
+              <div className="space-y-2 rounded-2xl border border-violet-100 bg-violet-50/50 p-4">
+                <p className="flex items-center gap-2 text-sm font-bold text-[#4d0cff]">
+                  <ShoppingBag className="h-4 w-4" />
+                  Preço do post pago
+                </p>
+                <Input
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value.replace(/[^\d,.]/g, ''))}
+                  placeholder="19,90"
+                  inputMode="decimal"
+                />
+                <div className="flex items-center justify-between pt-1">
+                  <p className="text-[11px] text-zinc-500">
+                    Valor em reais que o leitor pagará (simulado) para desbloquear este conteúdo.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setCreateBundleOpen(true)}
+                    className="text-[11px] font-black text-[#4d0cff] hover:underline"
+                  >
+                    + Montar Pacote/Combo
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {livePost && (
+              <div className="space-y-3 rounded-2xl border border-red-100 bg-red-50/60 p-4">
+                <p className="flex items-center gap-2 text-sm font-bold text-red-600">
+                  <Radio className="h-4 w-4" />
+                  Adicionar transmissão ao vivo
+                </p>
+                <Input
+                  value={streamTitle}
+                  onChange={(e) => setStreamTitle(e.target.value)}
+                  placeholder="Título do stream"
+                />
+                <Input
+                  type="url"
+                  value={streamUrl}
+                  onChange={(e) => setStreamUrl(e.target.value)}
+                  placeholder="https://link-do-stream.com"
+                />
+              </div>
+            )}
+
+            {/* Post Patrocinado */}
+            <button
+              type="button"
+              onClick={() => setIsSponsored(!isSponsored)}
+              className={cn(
+                'flex items-center gap-3 rounded-2xl border p-3 text-left transition',
+                isSponsored
+                  ? 'border-emerald-500 bg-emerald-50/70'
+                  : 'border-zinc-200 hover:border-emerald-400/50',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid h-9 w-9 shrink-0 place-items-center rounded-xl',
+                  isSponsored ? 'bg-emerald-600 text-white' : 'bg-zinc-100 text-zinc-500',
+                )}
+              >
+                <Sparkles className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-sm font-black text-zinc-900">
+                  Post Patrocinado / Parceria
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                    +{formatBRL(SPONSORED_POST_FEE_CENTS)}
+                  </span>
+                </span>
+                <span className="block text-xs text-zinc-500">
+                  Identifique publicidade ou parceria com marca no card do post.
+                </span>
+              </span>
+              <span
+                className={cn(
+                  'grid h-6 w-11 items-center rounded-full px-0.5 transition',
+                  isSponsored ? 'bg-emerald-600' : 'bg-zinc-200',
+                )}
+              >
+                <span
+                  className={cn(
+                    'h-5 w-5 rounded-full bg-white shadow transition',
+                    isSponsored && 'translate-x-5',
+                  )}
+                />
+              </span>
+            </button>
+
+            {isSponsored && (
+              <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+                <p className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                  <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                  Nome do Patrocinador ou Marca Parceira
+                </p>
+                <Input
+                  value={sponsorName}
+                  onChange={(e) => setSponsorName(e.target.value)}
+                  placeholder="Ex: Nike, Spotify, Loja Exemplo..."
+                  maxLength={80}
+                  className="bg-white border-emerald-200 focus-visible:ring-emerald-500"
+                />
+                <p className="text-[11px] text-emerald-700">
+                  O post exibirá o selo público de <span className="font-bold">Patrocinado</span> e
+                  creditará {formatBRL(SPONSORED_POST_FEE_CENTS)} (simulado) nas métricas da sua
+                  conta de criador.
+                </p>
+              </div>
+            )}
+
+            {/* Agendamento de Publicação */}
+            <div className="rounded-2xl border border-zinc-200 p-3 space-y-3 bg-zinc-50/50">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={cn(
+                      'grid h-8 w-8 place-items-center rounded-xl transition',
+                      isScheduled ? 'bg-amber-500 text-white' : 'bg-zinc-200 text-zinc-600',
+                    )}
+                  >
+                    <Calendar className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold text-zinc-900">Agendar publicação</p>
+                    <p className="text-[11px] text-zinc-500">
+                      Defina a data e hora em que este post será liberado no feed.
+                    </p>
+                  </div>
+                </div>
                 <button
                   type="button"
-                  onClick={toggleBulkTemplateMode}
-                  className="flex items-center gap-1.5 text-[11px] font-bold text-violet-800 hover:underline"
+                  onClick={() => {
+                    const next = !isScheduled
+                    setIsScheduled(next)
+                    if (next && !scheduledDates.some((d) => d)) {
+                      // Sugestão padrão: 1 hora à frente
+                      const defaultDate = new Date(Date.now() + 60 * 60 * 1000)
+                      const localIso = new Date(
+                        defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000,
+                      )
+                        .toISOString()
+                        .slice(0, 16)
+                      setScheduledDates([localIso])
+                    }
+                  }}
+                  className={cn(
+                    'grid h-6 w-11 items-center rounded-full px-0.5 transition',
+                    isScheduled ? 'bg-amber-500' : 'bg-zinc-200',
+                  )}
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {bulkTemplateMode
-                    ? 'Ocultar agendamento em massa por template'
-                    : 'Agendar em massa a partir de um template'}
-                </button>
-
-                {bulkTemplateMode && (
-                  <div className="space-y-2">
-                    {loadingTemplates ? (
-                      <p className="flex items-center gap-1.5 text-[11px] text-violet-600">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Carregando templates da galeria…
-                      </p>
-                    ) : bulkTemplates.length === 0 ? (
-                      <p className="text-[11px] text-violet-700">
-                        Nenhum template da galeria Labs disponível no momento.
-                      </p>
-                    ) : (
-                      <>
-                        <select
-                          value={bulkTemplateId}
-                          onChange={(e) => applyBulkTemplate(e.target.value)}
-                          className="w-full rounded-lg border border-violet-200 bg-white px-2 py-1.5 text-xs font-medium text-zinc-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                        >
-                          <option value="">Escolha um template da galeria…</option>
-                          {bulkTemplates.map((t) => (
-                            <option key={t.id} value={t.id}>
-                              {t.title}
-                            </option>
-                          ))}
-                        </select>
-                        <div className="flex items-center gap-2">
-                          <label className="text-[11px] font-bold text-violet-800">
-                            Nº de posts:
-                          </label>
-                          <Input
-                            type="number"
-                            min={1}
-                            max={30}
-                            value={bulkCount}
-                            onChange={(e) => setBulkCount(Number(e.target.value))}
-                            className="h-7 w-20 text-xs bg-white"
-                          />
-                        </div>
-                        {bestTimes && !bestTimes.hasEnoughHistory && (
-                          <p className="text-[10px] font-medium text-amber-700">
-                            📊 Histórico insuficiente para prever os melhores horários — os posts
-                            serão distribuídos em dias consecutivos, no mesmo horário escolhido.
-                          </p>
-                        )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={!bulkTemplateId || loading}
-                          onClick={distributeBulkBestTimes}
-                          className="gap-1.5 h-7 text-xs bg-violet-600 hover:bg-violet-700 text-white"
-                        >
-                          <Clock3 className="h-3.5 w-3.5" />
-                          Distribuir nos melhores horários
-                        </Button>
-                        <p className="text-[10px] text-violet-700">
-                          Preenche as datas acima com{' '}
-                          {Math.max(1, Math.min(30, Math.floor(bulkCount) || 1))} agendamentos — um
-                          post agendado será criado para cada data ao publicar.
-                        </p>
-                      </>
+                  <span
+                    className={cn(
+                      'h-5 w-5 rounded-full bg-white shadow transition',
+                      isScheduled && 'translate-x-5',
                     )}
-                  </div>
-                )}
+                  />
+                </button>
               </div>
 
-              {/* Previsão de melhores horários — baseada no histórico real */}
-              {loadingBestTimes ? (
-                <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
-                  <Clock3 className="h-3.5 w-3.5 animate-spin" />
-                  Analisando seu histórico…
-                </p>
-              ) : bestTimes && bestTimes.hasEnoughHistory ? (
-                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-1.5">
-                  <p className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800">
-                    <Lightbulb className="h-3.5 w-3.5" />
-                    Melhores horários do seu histórico ({bestTimes.totalPosts} posts analisados)
-                  </p>
-                  {bestTimes.bestSlots.length > 0 ? (
-                    <ul className="space-y-0.5">
-                      {bestTimes.bestSlots.map((slot) => (
-                        <li
-                          key={`${slot.dayOfWeek}-${slot.hour}`}
-                          className="text-[11px] text-emerald-900"
+              {isScheduled && (
+                <div className="space-y-2 pt-1 border-t border-zinc-200/60">
+                  <label className="text-[11px] font-bold text-zinc-700 flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-amber-600" />
+                    Datas e horários da publicação
+                  </label>
+                  {scheduledDates.map((date, index) => (
+                    <div key={index} className="flex items-center gap-1.5">
+                      <Input
+                        type="datetime-local"
+                        value={date}
+                        onChange={(e) =>
+                          setScheduledDates((prev) =>
+                            prev.map((d, i) => (i === index ? e.target.value : d)),
+                          )
+                        }
+                        min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+                          .toISOString()
+                          .slice(0, 16)}
+                        className="text-xs bg-white"
+                      />
+                      {scheduledDates.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScheduledDates((prev) => prev.filter((_, i) => i !== index))
+                          }
+                          aria-label="Remover esta data"
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-zinc-200 text-zinc-500 transition hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-800"
                         >
-                          <span className="font-bold">
-                            {WEEKDAY_LABELS[slot.dayOfWeek]} às {formatHour(slot.hour)}
-                          </span>{' '}
-                          — engajamento médio de {Math.round(slot.score)} por post
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    bestTimes.bestDay &&
-                    bestTimes.bestHour && (
-                      <p className="text-[11px] text-emerald-900">
-                        Seus publicações de{' '}
-                        <span className="font-bold">
-                          {WEEKDAY_LABELS[bestTimes.bestDay.dayOfWeek]}
-                        </span>{' '}
-                        têm o melhor engajamento médio, e o horário mais forte é{' '}
-                        <span className="font-bold">{formatHour(bestTimes.bestHour.hour)}</span>.
-                      </p>
-                    )
-                  )}
-                  <p className="text-[10px] text-emerald-700">
-                    Calculado a partir de curtidas, comentários, compartilhamentos e salvamentos das
-                    suas publicações passadas.
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => setScheduledDates((prev) => [...prev, ''])}
+                    className="flex items-center gap-1 text-[11px] font-bold text-[#4d0cff] hover:underline"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Adicionar outra data (agendamento em massa)
+                  </button>
+                  <p className="text-[10px] text-amber-700 font-medium">
+                    🕒 Com várias datas, um post é criado para cada uma. Enquanto estiver agendado,
+                    o post ficará visível apenas para você com o selo{' '}
+                    <span className="font-bold">🕒 Agendado</span>.
                   </p>
+
+                  {/* Agendamento em massa a partir de template da galeria Labs */}
+                  <div className="rounded-xl border border-violet-200 bg-violet-50/60 p-2.5 space-y-2">
+                    <button
+                      type="button"
+                      onClick={toggleBulkTemplateMode}
+                      className="flex items-center gap-1.5 text-[11px] font-bold text-violet-800 hover:underline"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      {bulkTemplateMode
+                        ? 'Ocultar agendamento em massa por template'
+                        : 'Agendar em massa a partir de um template'}
+                    </button>
+
+                    {bulkTemplateMode && (
+                      <div className="space-y-2">
+                        {loadingTemplates ? (
+                          <p className="flex items-center gap-1.5 text-[11px] text-violet-600">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            Carregando templates da galeria…
+                          </p>
+                        ) : bulkTemplates.length === 0 ? (
+                          <p className="text-[11px] text-violet-700">
+                            Nenhum template da galeria Labs disponível no momento.
+                          </p>
+                        ) : (
+                          <>
+                            <select
+                              value={bulkTemplateId}
+                              onChange={(e) => applyBulkTemplate(e.target.value)}
+                              className="w-full rounded-lg border border-violet-200 bg-white px-2 py-1.5 text-xs font-medium text-zinc-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                            >
+                              <option value="">Escolha um template da galeria…</option>
+                              {bulkTemplates.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.title}
+                                </option>
+                              ))}
+                            </select>
+                            <div className="flex items-center gap-2">
+                              <label className="text-[11px] font-bold text-violet-800">
+                                Nº de posts:
+                              </label>
+                              <Input
+                                type="number"
+                                min={1}
+                                max={30}
+                                value={bulkCount}
+                                onChange={(e) => setBulkCount(Number(e.target.value))}
+                                className="h-7 w-20 text-xs bg-white"
+                              />
+                            </div>
+                            {bestTimes && !bestTimes.hasEnoughHistory && (
+                              <p className="text-[10px] font-medium text-amber-700">
+                                📊 Histórico insuficiente para prever os melhores horários — os
+                                posts serão distribuídos em dias consecutivos, no mesmo horário
+                                escolhido.
+                              </p>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={!bulkTemplateId || loading}
+                              onClick={distributeBulkBestTimes}
+                              className="gap-1.5 h-7 text-xs bg-violet-600 hover:bg-violet-700 text-white"
+                            >
+                              <Clock3 className="h-3.5 w-3.5" />
+                              Distribuir nos melhores horários
+                            </Button>
+                            <p className="text-[10px] text-violet-700">
+                              Preenche as datas acima com{' '}
+                              {Math.max(1, Math.min(30, Math.floor(bulkCount) || 1))} agendamentos —
+                              um post agendado será criado para cada data ao publicar.
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Previsão de melhores horários — baseada no histórico real */}
+                  {loadingBestTimes ? (
+                    <p className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+                      <Clock3 className="h-3.5 w-3.5 animate-spin" />
+                      Analisando seu histórico…
+                    </p>
+                  ) : bestTimes && bestTimes.hasEnoughHistory ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-1.5">
+                      <p className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-800">
+                        <Lightbulb className="h-3.5 w-3.5" />
+                        Melhores horários do seu histórico ({bestTimes.totalPosts} posts analisados)
+                      </p>
+                      {bestTimes.bestSlots.length > 0 ? (
+                        <ul className="space-y-0.5">
+                          {bestTimes.bestSlots.map((slot) => (
+                            <li
+                              key={`${slot.dayOfWeek}-${slot.hour}`}
+                              className="text-[11px] text-emerald-900"
+                            >
+                              <span className="font-bold">
+                                {WEEKDAY_LABELS[slot.dayOfWeek]} às {formatHour(slot.hour)}
+                              </span>{' '}
+                              — engajamento médio de {Math.round(slot.score)} por post
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        bestTimes.bestDay &&
+                        bestTimes.bestHour && (
+                          <p className="text-[11px] text-emerald-900">
+                            Seus publicações de{' '}
+                            <span className="font-bold">
+                              {WEEKDAY_LABELS[bestTimes.bestDay.dayOfWeek]}
+                            </span>{' '}
+                            têm o melhor engajamento médio, e o horário mais forte é{' '}
+                            <span className="font-bold">{formatHour(bestTimes.bestHour.hour)}</span>
+                            .
+                          </p>
+                        )
+                      )}
+                      <p className="text-[10px] text-emerald-700">
+                        Calculado a partir de curtidas, comentários, compartilhamentos e salvamentos
+                        das suas publicações passadas.
+                      </p>
+                    </div>
+                  ) : bestTimes ? (
+                    <p className="text-[10px] text-zinc-500">
+                      📊 Histórico insuficiente para prever horários: publique mais{' '}
+                      {Math.max(0, MIN_POSTS_FOR_SUGGESTION - bestTimes.totalPosts)} post(s) para
+                      receber sugestões baseadas no seu engajamento real.
+                    </p>
+                  ) : null}
                 </div>
-              ) : bestTimes ? (
-                <p className="text-[10px] text-zinc-500">
-                  📊 Histórico insuficiente para prever horários: publique mais{' '}
-                  {Math.max(0, MIN_POSTS_FOR_SUGGESTION - bestTimes.totalPosts)} post(s) para
-                  receber sugestões baseadas no seu engajamento real.
-                </p>
-              ) : null}
+              )}
             </div>
-          )}
-        </div>
+          </CollapsibleContent>
+        </Collapsible>
 
         <div className="flex items-center justify-between border-t pt-4">
           <div className="flex gap-1">
@@ -1724,6 +1744,22 @@ export default function CreatePostDialog({
         bestTimes={bestTimes}
         scheduledSlots={scheduledDates}
         onApplyPlan={applyAiPlan}
+      />
+      <LabsTemplateGalleryDialog
+        open={templateGalleryOpen}
+        onOpenChange={setTemplateGalleryOpen}
+        onUseTemplate={(template) => {
+          // Garante que o applyBulkTemplate encontre o template escolhido.
+          if (!bulkTemplates.some((t) => t.id === template.id)) {
+            setBulkTemplates((prev) => [...prev, template])
+          }
+          setBulkTemplateId(template.id)
+          applyBulkTemplate(template.id)
+          toast({
+            title: 'Template aplicado',
+            description: `“${template.title}” preenchido no texto da publicação.`,
+          })
+        }}
       />
     </Dialog>
   )
