@@ -9,6 +9,7 @@ export type SalesSourceKey =
   | 'event_attendees'
   | 'group_payments'
   | 'instagram'
+  | 'boosts'
 
 export interface SalesSourceBreakdownItem {
   count: number
@@ -115,6 +116,12 @@ export const ALL_SALES_SOURCES: {
     description: 'Vendas atribuídas a posts compartilhados no Instagram',
     badgeColor: 'bg-pink-500/15 text-pink-600 dark:text-pink-400 border-pink-500/30',
   },
+  {
+    key: 'boosts',
+    label: 'Boosts',
+    description: 'Impulsionamento de publicações pago com Ctlabs Cash (simulado)',
+    badgeColor: 'bg-[#4d0cff]/15 text-[#4d0cff] dark:text-violet-400 border-[#4d0cff]/30',
+  },
 ]
 
 export const DEFAULT_SOURCE_KEYS: SalesSourceKey[] = ALL_SALES_SOURCES.map((s) => s.key)
@@ -139,6 +146,7 @@ export function normalizeBreakdown(
     },
     group_payments: { count: 0, total_cents: 0, label: 'Acesso a Grupos Pagos (simuladas)' },
     instagram: { count: 0, total_cents: 0, label: 'Vendas Atribuídas ao Instagram (simuladas)' },
+    boosts: { count: 0, total_cents: 0, label: 'Impulsionamento de Publicações (simuladas)' },
   }
 
   if (!raw) return base

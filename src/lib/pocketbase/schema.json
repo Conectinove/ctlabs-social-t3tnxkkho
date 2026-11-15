@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T01:29:56.653Z",
+  "generatedAt": "2026-11-15T02:04:07.718Z",
   "collections": [
     {
       "name": "users",
@@ -541,6 +541,25 @@
         {
           "name": "shared_to_instagram",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "boost_package",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["starter", "alcance", "dominio"]
+        },
+        {
+          "name": "boost_expires",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "boost_cost_cents",
+          "type": "number",
           "required": false,
           "system": false
         }
@@ -3338,6 +3357,72 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_ad_campaign_reports_creator ON ad_campaign_reports (creator)"]
+    },
+    {
+      "name": "boost_transactions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && creator = @request.auth.id",
+        "view": "@request.auth.id != '' && creator = @request.auth.id",
+        "create": "@request.auth.id != '' && @request.body.creator = @request.auth.id",
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "creator",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "post",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "posts"
+        },
+        {
+          "name": "package",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["starter", "alcance", "dominio"]
+        },
+        {
+          "name": "cost_cents",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "payment_method",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["ctlabs_cash"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_boost_tx_creator ON boost_transactions (creator)",
+        "CREATE INDEX idx_boost_tx_post ON boost_transactions (post)",
+        "CREATE INDEX idx_boost_tx_created ON boost_transactions (created)"
+      ]
     }
   ]
 }

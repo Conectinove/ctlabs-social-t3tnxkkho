@@ -1,0 +1,261 @@
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Wallet, Loader2, Rocket, AlertCircle, ExternalLink } from 'lucide-react'
+import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/contexts/AuthContext'
+import { formatBRL } from '@/lib/monetization'
+import { getCtlabsCashBalance } from '@/services/payments'
+import {
+  BOOST_PACKAGES,
+  boostPost,
+  getBoostPackage,
+  isBoostActive,
+  getPostBoostInfo,
+  type BoostPackageId,
+  type PostBoostInfo,
+} from '@/services/boost'
+
+interface BoostPostDialogProps {
+  postId: string | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Avisa o feed que o post mudou de estado (selo Impulsionado). */
+  onBoosted?: (postId: string) => void
+}
+
+/**
+ * Fluxo de "Impulsionar publicação" — pagamento SIMULADO com Ctlabs Cash
+ * (créditos internos da rede; nenhum gateway real é chamado).
+ */
+export function BoostPostDialog({ postId, open, onOpenChange, onBoosted }: BoostPostDialogProps) {
+  const { toast } = useToast()
+  const { user } = useAuth()
+  const [balance, setBalance] = useState<number | null>(null)
+  const [selected, setSelected] = useState<BoostPackageId>('alcance')
+  const [submitting, setSubmitting] = useState(false)
+  const [existing, setExisting] = useState<PostBoostInfo | null>(null)
+  const [loadingExisting, setLoadingExisting] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setSubmitting(false)
+    setBalance(null)
+    setExisting(null)
+    if (user) {
+      getCtlabsCashBalance(user.id)
+        .then((b) => {
+          if (!cancelled) setBalance(b)
+        })
+        .catch(() => {
+          if (!cancelled) setBalance(0)
+        })
+    } else {
+      setBalance(0)
+    }
+    if (postId) {
+      setLoadingExisting(true)
+      getPostBoostInfo(postId)
+        .then((info) => {
+          if (!cancelled) setExisting(info)
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!cancelled) setLoadingExisting(false)
+        })
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [open, postId, user])
+
+  const chosen = useMemo(() => getBoostPackage(selected), [selected])
+  const insufficient = balance !== null && chosen ? balance < chosen.costCents : false
+
+  const handleBoost = async () => {
+    if (!postId || !chosen) return
+    setSubmitting(true)
+    try {
+      const result = await boostPost(postId, chosen.id)
+      toast({
+        title: 'Publicação impulsionada (simulado)',
+        description: `Pacote ${result.package.label} por ${result.package.days} dias. Debitamos ${formatBRL(
+          result.package.costCents,
+        )} do seu Ctlabs Cash.`,
+      })
+      onBoosted?.(postId)
+      onOpenChange(false)
+    } catch (err) {
+      toast({
+        title: 'Não foi possível impulsionar',
+        description: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const activeBoost = existing && isBoostActive(existing) ? existing : null
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !submitting && onOpenChange(o)}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2 text-base font-black text-zinc-900">
+            <Rocket className="h-4 w-4 text-[#4d0cff]" aria-hidden />
+            Impulsionar publicação
+          </DialogTitle>
+          <DialogDescription>
+            Pagamento <strong>simulado</strong> com saldo interno — nenhum valor real é cobrado.
+          </DialogDescription>
+        </DialogHeader>
+
+        {loadingExisting ? (
+          <div className="space-y-2 py-2">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-24 w-full" />
+          </div>
+        ) : (
+          <>
+            {activeBoost && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-800 flex items-start gap-2">
+                <Rocket className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden />
+                <span>
+                  Este post já está impulsionado ({getBoostPackage(activeBoost.packageId)?.label})
+                  até{' '}
+                  {activeBoost.expiresAt
+                    ? new Date(activeBoost.expiresAt).toLocaleDateString('pt-BR')
+                    : '—'}
+                  . Um novo impulsionamento substitui o atual.
+                </span>
+              </div>
+            )}
+
+            {/* Saldo disponível */}
+            <div className="flex items-center justify-between rounded-lg border border-zinc-200 bg-zinc-50/60 px-3 py-2">
+              <span className="flex items-center gap-2 text-xs font-bold text-zinc-700">
+                <Wallet className="h-3.5 w-3.5 text-amber-600" aria-hidden /> Ctlabs Cash
+              </span>
+              {balance === null ? (
+                <Skeleton className="h-4 w-20" />
+              ) : (
+                <span className="text-xs font-black text-zinc-900">{formatBRL(balance)}</span>
+              )}
+            </div>
+
+            {/* Pacotes */}
+            <div className="space-y-2" role="radiogroup" aria-label="Pacote de impulsionamento">
+              {BOOST_PACKAGES.map((pack) => {
+                const isSelected = selected === pack.id
+                const notEnough = balance !== null && balance < pack.costCents
+                return (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isSelected}
+                    disabled={submitting}
+                    onClick={() => setSelected(pack.id)}
+                    className={`w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4d0cff] ${
+                      isSelected
+                        ? 'border-[#4d0cff] bg-[#4d0cff]/5 ring-1 ring-[#4d0cff]'
+                        : 'border-zinc-200 hover:border-zinc-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-black text-zinc-900">{pack.label}</span>
+                      <span className="text-sm font-black text-[#4d0cff]">
+                        {formatBRL(pack.costCents)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-zinc-500">{pack.description}</p>
+                    <div className="mt-1.5 flex items-center gap-1.5">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] border-zinc-200 text-zinc-500"
+                      >
+                        {pack.days} dias
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] border-zinc-200 text-zinc-500"
+                      >
+                        alcance estimado {pack.estimatedReach} (simulado)
+                      </Badge>
+                      {notEnough && (
+                        <Badge className="text-[10px] border-rose-200 bg-rose-50 text-rose-700">
+                          saldo insuficiente
+                        </Badge>
+                      )}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+
+            {insufficient && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs text-amber-800 flex items-start gap-2">
+                <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" aria-hidden />
+                <span>
+                  Saldo insuficiente em Ctlabs Cash. Recarregue na aba da carteira nas configurações
+                  para pagar com créditos internos (simulado).
+                </span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <p className="text-[10px] leading-tight text-zinc-400">
+                A cobrança é em créditos internos (simulada) e a transação entra nos relatórios de
+                vendas como fonte "Boosts".
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onOpenChange(false)}
+                  disabled={submitting}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  size="sm"
+                  className="bg-[#4d0cff] hover:bg-[#4d0cff]/90 text-white"
+                  disabled={submitting || insufficient || !postId}
+                  onClick={handleBoost}
+                  aria-label={`Impulsionar publicação com o pacote ${chosen?.label} por ${formatBRL(chosen?.costCents || 0)} (simulado)`}
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Processando…
+                    </>
+                  ) : (
+                    <>
+                      <Rocket className="h-3.5 w-3.5" aria-hidden /> Impulsionar
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+
+            <p className="flex items-center gap-1 text-[10px] text-zinc-400">
+              <ExternalLink className="h-3 w-3" aria-hidden /> Nenhum gateway externo é chamado — o
+              débito é no saldo interno da rede.
+            </p>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export default BoostPostDialog

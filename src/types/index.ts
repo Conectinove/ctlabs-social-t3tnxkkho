@@ -120,6 +120,9 @@ export interface Post {
   views_count?: number
   is_sponsored?: boolean
   sponsor_name?: string
+  boost_package?: 'starter' | 'alcance' | 'dominio' | null
+  boost_expires?: string | null
+  boost_cost_cents?: number | null
   sponsor_amount_cents?: number
   /** dados de enquete enriquecidos no cliente (não persistidos no post) */
   pollResults?: Record<number, number>

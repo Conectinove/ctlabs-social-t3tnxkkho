@@ -57,6 +57,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
+import { BoostPostDialog } from '@/components/ads/BoostPostDialog'
+import { getBoostPackage, isBoostActive, type PostBoostInfo } from '@/services/boost'
 import CommentsDialog from '@/components/CommentsDialog'
 import PollCard from '@/components/PollCard'
 import ShareDialog from '@/components/ShareDialog'
@@ -131,6 +133,20 @@ export default function PostCard({
   const [isCreatorSubscriber, setIsCreatorSubscriber] = useState(false)
   const [unlockingWithSubscription, setUnlockingWithSubscription] = useState(false)
 
+  // Impulsionamento (SIMULADO — Ctlabs Cash)
+  const [boostOpen, setBoostOpen] = useState(false)
+  const [boostInfo, setBoostInfo] = useState<PostBoostInfo | null>(
+    post.boost_package
+      ? {
+          packageId: post.boost_package as PostBoostInfo['packageId'],
+          expiresAt: post.boost_expires || null,
+          costCents: post.boost_cost_cents || 0,
+        }
+      : null,
+  )
+  const boostActive = isBoostActive(boostInfo)
+  const boostPack = getBoostPackage(boostInfo?.packageId)
+
   const image = postImageUrl(post)
   const isOwnPost = user?.id === author?.id
   const isExclusive = Boolean(post.is_exclusive) && !isOwnPost && !user?.is_premium
@@ -165,6 +181,11 @@ export default function PostCard({
         .then(setFollowing)
         .catch(() => {})
     }
+    if (isOwnPost) {
+      getPostBoostInfo(post.id)
+        .then(setBoostInfo)
+        .catch(() => {})
+    }
     if (post.is_paid) {
       hasPurchasedPost(post.id)
         .then(setPurchased)
@@ -183,7 +204,7 @@ export default function PostCard({
         }
       }
     }
-  }, [post.id, author?.id, user?.id, post.is_paid, isAuthorFollowed])
+  }, [post.id, author?.id, user?.id, post.is_paid, isAuthorFollowed, isOwnPost])
 
   // Escuta eventos globais para sincronizar em tempo real entre cards
   useEffect(() => {
@@ -319,6 +340,11 @@ export default function PostCard({
   const share = () => {
     if (!requireAuth()) return
     setShareOpen(true)
+  }
+
+  const openBoostDialog = () => {
+    if (!requireAuth()) return
+    setBoostOpen(true)
   }
 
   const handleUnlockWithSubscription = async () => {
@@ -644,6 +670,23 @@ export default function PostCard({
           <span className="mb-2 inline-flex items-center gap-1 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-[#4d0cff]">
             <ShoppingBag className="h-3 w-3" />
             {isPaidPost ? `Post pago · ${formatBRL(post.price_cents || 0)}` : 'Adquirido'}
+          </span>
+        )}
+
+        {boostActive && (
+          <span
+            className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-amber-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-amber-800 shadow-2xs"
+            title={
+              boostPack
+                ? `Impulsionado — pacote ${boostPack.label} até ${boostInfo?.expiresAt ? new Date(boostInfo.expiresAt).toLocaleDateString('pt-BR') : '—'} (simulado)`
+                : 'Publicação impulsionada (simulado)'
+            }
+          >
+            <Rocket className="h-3 w-3 text-amber-600" />
+            <span>Impulsionado</span>
+            {boostPack && (
+              <span className="font-bold normal-case text-amber-700">· {boostPack.label}</span>
+            )}
           </span>
         )}
 
@@ -995,6 +1038,26 @@ export default function PostCard({
           >
             <Send className="h-5 w-5 -rotate-45 stroke-[1.8] stroke-zinc-700 transition group-hover:scale-110 group-hover:stroke-[#4d0cff]" />
           </button>
+
+          {/* Impulsionar — apenas o autor do post (pagamento SIMULADO com Ctlabs Cash) */}
+          {isOwnPost && (
+            <button
+              type="button"
+              onClick={openBoostDialog}
+              className="group flex items-center gap-1.5 text-xs font-semibold text-zinc-600 transition hover:text-amber-600"
+              title="Impulsionar publicação (simulado)"
+              aria-label="Impulsionar publicação com Ctlabs Cash (simulado)"
+            >
+              <Rocket
+                className={cn(
+                  'h-5 w-5 stroke-[1.8] transition group-hover:scale-110',
+                  boostActive
+                    ? 'fill-amber-400 stroke-amber-600'
+                    : 'stroke-zinc-700 group-hover:stroke-amber-600',
+                )}
+              />
+            </button>
+          )}
         </footer>
       </div>
 
@@ -1017,6 +1080,27 @@ export default function PostCard({
         open={shareOpen}
         onOpenChange={setShareOpen}
         onShared={(count) => onMetricsChange?.(post.id, { shares_count: count })}
+      />
+
+      {/* Impulsionar publicação (pagamento SIMULADO com Ctlabs Cash) */}
+      <BoostPostDialog
+        postId={post.id}
+        open={boostOpen}
+        onOpenChange={setBoostOpen}
+        onBoosted={() => {
+          // Re-reads the boost fields so the "Impulsionado" badge shows immediately
+          getPostBoostInfo(post.id)
+            .then((info) => {
+              setBoostInfo(info)
+              if (info && isBoostActive(info)) {
+                toast({
+                  title: 'Selo Impulsionado aplicado (simulado)',
+                  description: 'Sua publicação aparece em destaque no feed até o fim do pacote.',
+                })
+              }
+            })
+            .catch(() => undefined)
+        }}
       />
 
       <BundleCheckoutDialog
