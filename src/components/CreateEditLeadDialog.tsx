@@ -26,7 +26,7 @@ import {
   CRM_STATUS_LABELS,
   CRM_SOURCE_LABELS,
 } from '@/services/crm'
-import { CrmLead, CrmLeadStatus, CrmLeadSource } from '@/types'
+import { CrmLead, CrmLeadStatus, CrmLeadSource, CrmLeadFollowupStatus } from '@/types'
 import { FOLLOWUP_STATUS_OPTIONS } from '@/services/crm'
 import { UserPlus, UserCheck, Loader2, Sparkles } from 'lucide-react'
 
@@ -55,7 +55,7 @@ export function CreateEditLeadDialog({
   const [followupEnabled, setFollowupEnabled] = useState<boolean>(false)
   const [followupIntervalDays, setFollowupIntervalDays] = useState<number>(3)
   const [followupMaxTouches, setFollowupMaxTouches] = useState<number>(3)
-  const [followupStatus, setFollowupStatus] = useState<string>('active')
+  const [followupStatus, setFollowupStatus] = useState<CrmLeadFollowupStatus>('ativa')
   const [saving, setSaving] = useState<boolean>(false)
 
   useEffect(() => {
@@ -70,7 +70,7 @@ export function CreateEditLeadDialog({
         setFollowupEnabled(lead.followup_enabled || false)
         setFollowupIntervalDays(lead.followup_interval_days ?? 3)
         setFollowupMaxTouches(lead.followup_max_touches ?? 3)
-        setFollowupStatus(lead.followup_status || 'active')
+        setFollowupStatus(lead.followup_status || 'ativa')
       } else {
         setName('')
         setEmail('')
@@ -81,7 +81,7 @@ export function CreateEditLeadDialog({
         setFollowupEnabled(false)
         setFollowupIntervalDays(3)
         setFollowupMaxTouches(3)
-        setFollowupStatus('active')
+        setFollowupStatus('ativa')
       }
     }
   }, [open, lead])
@@ -114,7 +114,7 @@ export function CreateEditLeadDialog({
             followup_enabled: followupEnabled,
             followup_interval_days: followupIntervalDays,
             followup_max_touches: followupMaxTouches,
-            followup_status: followupEnabled ? followupStatus : 'paused',
+            followup_status: followupEnabled ? followupStatus : 'pausada',
           },
           previousStatus,
         )
@@ -139,7 +139,7 @@ export function CreateEditLeadDialog({
           followup_enabled: followupEnabled,
           followup_interval_days: followupIntervalDays,
           followup_max_touches: followupMaxTouches,
-          followup_status: followupEnabled ? followupStatus : 'paused',
+          followup_status: followupEnabled ? followupStatus : 'pausada',
         }
         const created = await createLead(payload)
 

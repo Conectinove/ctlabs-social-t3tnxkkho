@@ -43,6 +43,11 @@ export const CRM_FOLLOWUP_STATUS_LABELS: Record<CrmLeadFollowupStatus, string> =
   concluida: 'Concluída',
 }
 
+/** Opções do seletor de status da sequência (mesmos valores do enum) */
+export const FOLLOWUP_STATUS_OPTIONS: Array<{ value: CrmLeadFollowupStatus; label: string }> = (
+  Object.entries(CRM_FOLLOWUP_STATUS_LABELS) as Array<[CrmLeadFollowupStatus, string]>
+).map(([value, label]) => ({ value, label }))
+
 export interface CreateTaskInput {
   lead?: string
   title: string

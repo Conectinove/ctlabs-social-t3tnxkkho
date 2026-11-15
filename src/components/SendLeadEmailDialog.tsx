@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { listConnectors, execute } from '@/lib/skipConnectors'
-import { markLeadContacted, recordFollowupTouchSent } from '@/services/crm'
+import { markLeadContacted, recordFollowupTouch } from '@/services/crm'
 import { recordEmailSend } from '@/services/engagementTracking'
 import { CrmLead } from '@/types'
 import { Mail, Send, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
@@ -162,7 +162,7 @@ export function SendLeadEmailDialog({
       if (lead) {
         await markLeadContacted(lead.id)
         // Conta o toque da sequência de follow-up (se o lead tiver uma ativa).
-        await recordFollowupTouchSent(lead)
+        await recordFollowupTouch(lead)
       }
 
       // Registra o envio real no log de e-mails (não bloqueia o fluxo se falhar).
