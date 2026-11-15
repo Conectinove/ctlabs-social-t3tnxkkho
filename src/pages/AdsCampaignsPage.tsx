@@ -415,7 +415,24 @@ export function AdsCampaignsPage() {
         />
       </div>
 
-      <CampaignReportsSection campaigns={campaigns} socialColumns={socialColumns} />
+      <CampaignReportsSection
+        campaigns={campaigns}
+        socialColumns={socialColumns}
+        dataSourceSection={
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 pb-1">
+            <DataSourceSection
+              toolkit="google_analytics"
+              title="Google Analytics"
+              description="Sessões, usuários e visualizações de página dos últimos 28 dias, direto da propriedade da sua conta."
+            />
+            <DataSourceSection
+              toolkit="mailchimp"
+              title="Mailchimp"
+              description="Listas de contatos, membros e campanhas recentes da sua conta Mailchimp."
+            />
+          </div>
+        }
+      />
 
       {/* Campanhas cadastradas no Ctlabs Social */}
       <Card className="border-zinc-200 shadow-2xs">

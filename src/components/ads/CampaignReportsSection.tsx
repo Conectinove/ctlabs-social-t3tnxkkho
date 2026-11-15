@@ -34,6 +34,8 @@ interface CampaignReportsSectionProps {
   campaigns: AdCampaign[]
   /** Colunas das redes sociais (status de conexão + seguidores reais) */
   socialColumns: CampaignReportSocialColumn[]
+  /** Seção "Fontes de dados" (Google Analytics + Mailchimp) embutida nos relatórios */
+  dataSourceSection?: React.ReactNode
 }
 
 const inputClass =
@@ -44,7 +46,11 @@ const inputClass =
  * cria relatório por período/métricas/campanhas, salva com nome, lista os
  * salvos, reabre e exporta CSV com BOM UTF-8 (incluindo colunas sociais).
  */
-export function CampaignReportsSection({ campaigns, socialColumns }: CampaignReportsSectionProps) {
+export function CampaignReportsSection({
+  campaigns,
+  socialColumns,
+  dataSourceSection,
+}: CampaignReportsSectionProps) {
   const { toast } = useToast()
 
   const [reports, setReports] = useState<AdReportRecord[]>([])
@@ -183,6 +189,9 @@ export function CampaignReportsSection({ campaigns, socialColumns }: CampaignRep
       </CardHeader>
 
       <CardContent className="p-4 space-y-5">
+        {/* Fontes de dados reais (Google Analytics + Mailchimp) via conector */}
+        {dataSourceSection}
+
         {/* Formulário de criação */}
         <div className="rounded-xl border border-zinc-200 bg-zinc-50/60 p-4 space-y-3">
           <div className="grid sm:grid-cols-3 gap-3">
