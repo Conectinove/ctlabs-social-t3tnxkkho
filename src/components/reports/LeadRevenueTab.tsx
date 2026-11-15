@@ -267,41 +267,45 @@ export function LeadRevenueTab() {
               </CardTitle>
             </CardHeader>
             <CardContent className="max-h-96 overflow-y-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-xs text-zinc-500 border-b">
-                    <th className="py-2 pr-2 font-medium">Lead</th>
-                    <th className="py-2 pr-2 font-medium">Status</th>
-                    <th className="py-2 pr-2 font-medium">Receita (simulada)</th>
-                    <th className="py-2 font-medium">Conversão</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summary.rows.map((row: LeadRevenueRow) => (
-                    <tr key={row.leadId} className="border-b border-zinc-50 last:border-0">
-                      <td className="py-2 pr-2">
-                        <p className="font-medium text-zinc-900 truncate max-w-40">{row.name}</p>
-                        <p className="text-xs text-zinc-500 truncate max-w-40">{row.email}</p>
-                      </td>
-                      <td className="py-2 pr-2">
-                        <Badge variant="outline" className="text-[10px]">
-                          {statusLabelOf(row.status as CrmLeadStatus) || '—'}
-                        </Badge>
-                      </td>
-                      <td className="py-2 pr-2 font-medium">
-                        {row.revenueCents === null ? (
-                          <span className="text-zinc-400">—</span>
-                        ) : (
-                          <span className="text-emerald-600">{moneyOrDash(row.revenueCents)}</span>
-                        )}
-                      </td>
-                      <td className="py-2 text-xs text-zinc-500">
-                        {dateOrDash(row.conversionDate)}
-                      </td>
+              <div className="-mx-4 px-4 overflow-x-auto sm:mx-0 sm:px-0">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead>
+                    <tr className="text-left text-xs text-zinc-500 border-b">
+                      <th className="py-2 pr-2 font-medium">Lead</th>
+                      <th className="py-2 pr-2 font-medium">Status</th>
+                      <th className="py-2 pr-2 font-medium">Receita (simulada)</th>
+                      <th className="py-2 font-medium">Conversão</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {summary.rows.map((row: LeadRevenueRow) => (
+                      <tr key={row.leadId} className="border-b border-zinc-50 last:border-0">
+                        <td className="py-2 pr-2">
+                          <p className="font-medium text-zinc-900 truncate max-w-40">{row.name}</p>
+                          <p className="text-xs text-zinc-500 truncate max-w-40">{row.email}</p>
+                        </td>
+                        <td className="py-2 pr-2">
+                          <Badge variant="outline" className="text-[10px]">
+                            {statusLabelOf(row.status as CrmLeadStatus) || '—'}
+                          </Badge>
+                        </td>
+                        <td className="py-2 pr-2 font-medium">
+                          {row.revenueCents === null ? (
+                            <span className="text-zinc-400">—</span>
+                          ) : (
+                            <span className="text-emerald-600">
+                              {moneyOrDash(row.revenueCents)}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 text-xs text-zinc-500">
+                          {dateOrDash(row.conversionDate)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </CardContent>
           </Card>
         </div>

@@ -225,7 +225,7 @@ export default function ConversationsPage() {
 
   if (!user && !loading)
     return (
-      <div className="mx-auto min-h-screen w-full max-w-[900px] border-x">
+      <div className="mx-auto min-h-screen w-full max-w-[900px] sm:border-x">
         <PageHeader title="Conversas" />
         <EmptyState
           icon={MessageCircle}
@@ -241,7 +241,7 @@ export default function ConversationsPage() {
     )
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[940px] border-x border-zinc-200 bg-white">
+    <div className="mx-auto min-h-screen w-full max-w-[940px] sm:border-x border-zinc-200 bg-white">
       <PageHeader title="Conversas" subtitle="Mensagens privadas individuais" />
       {loading ? (
         <div className="grid h-72 place-items-center">

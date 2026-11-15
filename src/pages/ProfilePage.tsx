@@ -63,6 +63,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import PostCard from '@/components/PostCard'
+import CreatePostDialog from '@/components/CreatePostDialog'
 import { ScheduledPostShareBlock } from '@/components/ScheduledPostShareBlock'
 import CreatorSubscriptionCard from '@/components/CreatorSubscriptionCard'
 import CreatorSubscriptionDialog from '@/components/CreatorSubscriptionDialog'
@@ -96,6 +97,8 @@ export default function ProfilePage() {
   const [blockActionLoading, setBlockActionLoading] = useState(false)
   const [reportProfileOpen, setReportProfileOpen] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [composeOpen, setComposeOpen] = useState(false)
+  const [editingPost, setEditingPost] = useState<Post | null>(null)
 
   // Assinatura de criador
   const [isSubscribedToCreator, setIsSubscribedToCreator] = useState(false)
@@ -292,6 +295,11 @@ export default function ProfilePage() {
         return p
       }),
     )
+  }
+
+  const handleEditPost = (post: Post) => {
+    setEditingPost(post)
+    setComposeOpen(true)
   }
 
   if (loading)
@@ -837,7 +845,11 @@ export default function ProfilePage() {
                     key={post.id}
                     className="rounded-3xl border border-zinc-200 bg-white overflow-hidden shadow-xs"
                   >
-                    <PostCard post={post} onMetricsChange={handlePostMetricsChange} />
+                    <PostCard
+                      post={post}
+                      onMetricsChange={handlePostMetricsChange}
+                      onEdit={handleEditPost}
+                    />
                     <div className="border-t border-zinc-100 p-3 dark:border-zinc-800">
                       <ScheduledPostShareBlock post={post} />
                     </div>
@@ -873,7 +885,11 @@ export default function ProfilePage() {
                   key={post.id}
                   className="rounded-3xl border border-zinc-200 bg-white overflow-hidden shadow-xs"
                 >
-                  <PostCard post={post} onMetricsChange={handlePostMetricsChange} />
+                  <PostCard
+                    post={post}
+                    onMetricsChange={handlePostMetricsChange}
+                    onEdit={handleEditPost}
+                  />
                 </div>
               ))}
             </div>
@@ -900,6 +916,20 @@ export default function ProfilePage() {
           {own && <CreatorStats userId={profile.id} />}
         </div>
       </div>
+
+      {own && (
+        <CreatePostDialog
+          open={composeOpen}
+          onOpenChange={(next) => {
+            setComposeOpen(next)
+            if (!next) setEditingPost(null)
+          }}
+          initialData={editingPost ? { editPost: editingPost } : undefined}
+          onCreated={(updated) =>
+            setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+          }
+        />
+      )}
 
       {/* MODAL DE ASSINATURA (estilo do primeiro print com fotos borradas e checkout simulado) */}
       <CreatorSubscriptionDialog

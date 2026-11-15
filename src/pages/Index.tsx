@@ -54,6 +54,7 @@ const Index = () => {
   const [networkError, setNetworkError] = useState<string | null>(null)
   const [retrying, setRetrying] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
+  const [editingPost, setEditingPost] = useState<Post | null>(null)
   const [recContext, setRecContext] = useState<RecommendationContext>({
     followingIds: [],
     joinedCommunityIds: [],
@@ -154,6 +155,14 @@ const Index = () => {
   }, [activeTab, posts, followingIds])
 
   const openComposer = () => (user ? setComposeOpen(true) : openAuth('login'))
+  const openEditPost = (post: Post) => {
+    if (!user) {
+      openAuth('login')
+      return
+    }
+    setEditingPost(post)
+    setComposeOpen(true)
+  }
   const updatePost = (id: string, patch: Partial<Post> & { is_hidden_by_block?: boolean }) => {
     if (patch.is_hidden_by_block) {
       setPosts((prev) => prev.filter((p) => p.id !== id))
@@ -313,6 +322,7 @@ const Index = () => {
               activeTab === 'for-you' ? getRecommendationReason(post, recContext) : null
             }
             onMutedTopic={() => load()}
+            onEdit={openEditPost}
           />
         ))}
 
@@ -486,8 +496,17 @@ const Index = () => {
 
       <CreatePostDialog
         open={composeOpen}
-        onOpenChange={setComposeOpen}
-        onCreated={(post) => setPosts((prev) => [post, ...prev])}
+        onOpenChange={(next) => {
+          setComposeOpen(next)
+          if (!next) setEditingPost(null)
+        }}
+        initialData={editingPost ? { editPost: editingPost } : undefined}
+        onCreated={(post) =>
+          setPosts((prev) => {
+            const exists = prev.some((p) => p.id === post.id)
+            return exists ? prev.map((p) => (p.id === post.id ? post : p)) : [post, ...prev]
+          })
+        }
       />
     </div>
   )

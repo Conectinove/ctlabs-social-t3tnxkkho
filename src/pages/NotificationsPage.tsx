@@ -234,7 +234,7 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[720px] border-x border-zinc-200">
+    <div className="mx-auto min-h-screen w-full max-w-[720px] sm:border-x border-zinc-200">
       <PageHeader
         title="Notificações"
         subtitle={

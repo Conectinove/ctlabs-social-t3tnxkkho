@@ -6,6 +6,7 @@ import {
   Flag,
   HandCoins,
   MoreVertical,
+  PencilLine,
   Pin,
   Repeat2,
   ShieldAlert,
@@ -109,6 +110,7 @@ export function PostMenu({
   onPostDeleted,
   onMutedTopic,
   onHideAuthor,
+  onEdit,
 }: {
   post: Post
   onBlocked?: (userId: string) => void
@@ -118,6 +120,7 @@ export function PostMenu({
   onPostDeleted?: (postId: string) => void
   onMutedTopic?: (topic: string) => void
   onHideAuthor?: (authorId: string) => void
+  onEdit?: (post: Post) => void
 }) {
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
@@ -337,6 +340,16 @@ export function PostMenu({
                 Cancelar agendamento
               </DropdownMenuItem>
             </>
+          )}
+
+          {isOwnPost && onEdit && (
+            <DropdownMenuItem
+              className="cursor-pointer font-semibold text-[#4d0cff] focus:text-[#4d0cff]"
+              onSelect={() => onEdit(post)}
+            >
+              <PencilLine className="mr-2 h-4 w-4 text-[#4d0cff]" />
+              Editar
+            </DropdownMenuItem>
           )}
 
           {isOwnPost && (

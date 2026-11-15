@@ -51,7 +51,7 @@ import {
 import { Clock3, Lightbulb } from 'lucide-react'
 import { RichTextToolbar } from '@/components/RichTextToolbar'
 import { PencilLine } from 'lucide-react'
-import { getFileUrl } from '@/lib/media'
+import { fileUrl } from '@/lib/media'
 
 const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'text', label: 'Texto', icon: Send },
@@ -193,7 +193,7 @@ export default function CreatePostDialog({
       if (initialData.editPost) {
         const post = initialData.editPost
         setEditingPost(post)
-        setType(post.type || 'text')
+        setType((post.type as PostType) || 'text')
         setContent(post.content || '')
         if (post.title) setTitle(post.title)
         if (post.is_sponsored) {
@@ -210,7 +210,9 @@ export default function CreatePostDialog({
         if (post.poll_options?.length) {
           setPollOptions(post.poll_options)
           setPollOptionPreviews(
-            (post.poll_option_images || []).map((img) => (img ? getFileUrl(post, img) : '')),
+            (post.poll_option_images || []).map((img) =>
+              img ? fileUrl('posts', post.id, img) : '',
+            ),
           )
         }
         if (post.stream_title) setStreamTitle(post.stream_title)

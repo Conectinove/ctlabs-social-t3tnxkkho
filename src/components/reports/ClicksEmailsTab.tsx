@@ -222,8 +222,8 @@ export function ClicksEmailsTab() {
               e-mail") e ele aparecerá aqui.
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <table className="w-full min-w-[560px] text-xs">
                 <thead>
                   <tr className="text-left text-muted-foreground border-b">
                     <th className="py-2 pr-3 font-semibold">Destinatário</th>
@@ -291,8 +291,8 @@ export function ClicksEmailsTab() {
           ) : adRows.length === 0 ? (
             <p className="text-xs text-muted-foreground py-4 text-center">—</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
+            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <table className="w-full min-w-[420px] text-xs">
                 <thead>
                   <tr className="text-left text-muted-foreground border-b">
                     <th className="py-2 pr-3 font-semibold">Plataforma</th>

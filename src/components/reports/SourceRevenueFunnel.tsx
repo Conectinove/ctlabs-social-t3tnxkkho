@@ -136,8 +136,8 @@ export function SourceRevenueFunnel({ rows, onExportCSV }: SourceRevenueFunnelPr
         )}
 
         {/* Tabela complementar (todas as origens, inclusive sem receita) */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[520px] text-sm">
             <thead>
               <tr className="text-left text-xs text-zinc-500 border-b">
                 <th className="py-2 pr-2 font-medium">Origem</th>

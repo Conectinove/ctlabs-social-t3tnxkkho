@@ -316,7 +316,7 @@ export function CrmPage() {
 
         {/* Barra de Busca & Filtros */}
         {activeTab === 'lista' && (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             <div
               className="flex items-center gap-1 bg-zinc-100 p-1 rounded-xl w-fit"
               role="group"
@@ -345,7 +345,7 @@ export function CrmPage() {
                 <span>Kanban</span>
               </button>
             </div>
-            <div className="relative min-w-[200px]">
+            <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:flex-1">
               <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
               <Input
                 placeholder="Buscar por nome, e-mail..."

@@ -25,6 +25,7 @@ import {
 import { useNavigate } from 'react-router-dom'
 import { Post, PostBundle } from '@/types'
 import { avatarUrl, postAudioUrl, postImageUrl, postVideoUrl, timeAgo } from '@/lib/media'
+import { renderMarkdownContent } from '@/lib/markdown'
 import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, toggleLike } from '@/services/posts'
 import {
@@ -72,12 +73,7 @@ import ProfileAvatar from '@/components/ProfileAvatar'
 import { PostMenu } from '@/components/PostExtras'
 import AudioPlayer from '@/components/AudioPlayer'
 import VipBadge from '@/components/VipBadge'
-import {
-  extractFirstUrl,
-  parseLinkMetadata,
-  renderFormattedContent,
-  LinkPreviewCard,
-} from '@/components/LinkPreviewCard'
+import { extractFirstUrl, parseLinkMetadata, LinkPreviewCard } from '@/components/LinkPreviewCard'
 
 export default function PostCard({
   post,
@@ -86,6 +82,7 @@ export default function PostCard({
   onFollowToggleChange,
   recommendationReason,
   onMutedTopic,
+  onEdit,
 }: {
   post: Post
   onMetricsChange?: (id: string, patch: Partial<Post>) => void
@@ -93,6 +90,7 @@ export default function PostCard({
   onFollowToggleChange?: (authorId: string, isFollowing: boolean) => void
   recommendationReason?: string | null
   onMutedTopic?: (topic: string) => void
+  onEdit?: (post: Post) => void
 }) {
   const author = post.expand?.author
   const { user } = useAuth()
@@ -594,6 +592,14 @@ export default function PostCard({
 
             <span className="text-zinc-400 text-xs">·</span>
             <span className="text-xs font-medium text-zinc-500">{timeAgo(post.created)}</span>
+            {post.edited && (
+              <span
+                className="text-[11px] italic text-zinc-400"
+                title="Esta publicação foi editada pelo autor"
+              >
+                · editado
+              </span>
+            )}
           </div>
 
           {post.expand?.community && (
@@ -644,6 +650,7 @@ export default function PostCard({
             onPinToggled={(pId, isPinned) => {
               onMetricsChange?.(pId, { pinned: isPinned })
             }}
+            onEdit={onEdit}
             onPostUpdated={(updated) => {
               onMetricsChange?.(updated.id, updated)
             }}
@@ -804,7 +811,7 @@ export default function PostCard({
                 </h3>
                 <div className="whitespace-pre-wrap text-[15px] leading-7 text-zinc-700">
                   <p>
-                    {renderFormattedContent(
+                    {renderMarkdownContent(
                       articleExpanded
                         ? post.content
                         : (post.content?.length || 0) > 300
@@ -836,7 +843,7 @@ export default function PostCard({
             ) : post.content ? (
               <div className="whitespace-pre-wrap text-[15px] leading-6 text-zinc-900">
                 <p>
-                  {renderFormattedContent(post.content, (handle) => navigate(`/perfil/${handle}`))}
+                  {renderMarkdownContent(post.content, (handle) => navigate(`/perfil/${handle}`))}
                 </p>
                 {translated && <p className="mt-1 text-xs text-zinc-500 italic">Tradução ativa</p>}
               </div>
