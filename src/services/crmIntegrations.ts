@@ -3,8 +3,39 @@ import { execute, listConnectors } from '@/lib/skipConnectors'
 import { CRM_SOURCE_LABELS, CRM_STATUS_LABELS } from '@/services/crm'
 import { CrmLead } from '@/types'
 
-/** Plataformas de CRM suportadas na exportação de leads */
+/** Plataformas de CRM com exportação direta via conector */
 export type CrmPlatformId = 'hubspot' | 'pipedrive' | 'zoho'
+
+/**
+ * Destinos de CRM/base de contatos SEM toolkit de conector no plano atual:
+ * a exportação é um CSV pronto para importação manual (caminho honesto —
+ * nenhuma integração automática é simulada).
+ */
+export type CrmImportTargetId = 'notion' | 'airtable' | 'monday' | 'zendesk'
+export type CrmLogPlatformId = CrmPlatformId | CrmImportTargetId
+
+export interface CrmImportTargetMeta {
+  id: CrmImportTargetId
+  name: string
+  hint: string
+}
+
+export const CRM_IMPORT_TARGETS: CrmImportTargetMeta[] = [
+  { id: 'notion', name: 'Notion', hint: 'Importe o CSV como banco de dados (Merge with CSV).' },
+  { id: 'airtable', name: 'Airtable', hint: 'Crie uma base e importe o CSV como tabela.' },
+  { id: 'monday', name: 'Monday.com', hint: 'Importe o CSV como novo board (Import data > CSV).' },
+  { id: 'zendesk', name: 'Zendesk', hint: 'Importe o CSV em Customers (importação em massa).' },
+]
+
+export const CRM_PLATFORM_LABELS: Record<CrmLogPlatformId, string> = {
+  hubspot: 'HubSpot',
+  pipedrive: 'Pipedrive',
+  zoho: 'Zoho CRM',
+  notion: 'Notion (CSV)',
+  airtable: 'Airtable (CSV)',
+  monday: 'Monday.com (CSV)',
+  zendesk: 'Zendesk (CSV)',
+}
 
 export interface CrmPlatformMeta {
   id: CrmPlatformId
@@ -62,7 +93,7 @@ export function buildLeadsCsv(leads: CrmLead[]): string {
 
 /** Registra a exportação na coleção crm_sync_log */
 export async function logCrmSync(entry: {
-  platform: CrmPlatformId
+  platform: CrmLogPlatformId
   status: 'sucesso' | 'erro'
   leads_exported: number
   leads_total: number
@@ -223,6 +254,37 @@ export async function exportLeadsToPlatform(
   } catch (err) {
     console.warn('Falha ao registrar crm_sync_log:', err)
   }
-
   return { exported, failed, error: firstError }
+}
+
+/**
+ * Baixa o CSV de leads formatado para importação manual no destino
+ * (Notion/Airtable/Monday/Zendesk) e registra o evento no crm_sync_log.
+ * Não há chamada de API ao destino — o rótulo na UI é honesto sobre isso.
+ */
+export async function downloadLeadsForImport(
+  target: CrmImportTargetId,
+  leads: CrmLead[],
+): Promise<number> {
+  const csv = buildLeadsCsv(leads)
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `ctlabs-leads-${target}-${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+  try {
+    await logCrmSync({
+      platform: target,
+      status: 'sucesso',
+      leads_exported: leads.length,
+      leads_total: leads.length,
+    })
+  } catch (err) {
+    console.warn('Falha ao registrar crm_sync_log:', err)
+  }
+  return leads.length
 }
