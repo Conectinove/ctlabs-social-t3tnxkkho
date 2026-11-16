@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   TrendingUp,
   Download,
@@ -77,26 +78,42 @@ import { LeadRevenueTab } from '@/components/reports/LeadRevenueTab'
 export function SalesReportsPage() {
   const { toast } = useToast()
   const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  // Tab: 'daily' | 'monthly' | 'dashboard' | 'subscribers' | 'funnel' | 'views' | 'ranking' | 'posts' | 'engagement' | 'videos' | 'ab' | 'schedules'
-  const [activeTab, setActiveTab] = useState<
-    | 'daily'
-    | 'monthly'
-    | 'dashboard'
-    | 'subscribers'
-    | 'funnel'
-    | 'views'
-    | 'ranking'
-    | 'posts'
-    | 'engagement'
-    | 'videos'
-    | 'ab'
-    | 'ab-posts'
-    | 'schedules'
-    | 'cliques-emails'
-    | 'leads'
-    | 'receita'
-  >('daily')
+  // Deep-link ?aba= (o Dashboard navega para /relatorios?aba=...): estado inicial
+  // válido cai na aba; inválido abre no padrão. Trocar de aba atualiza a URL.
+  const INITIAL_TABS = [
+    'daily',
+    'monthly',
+    'dashboard',
+    'subscribers',
+    'funnel',
+    'views',
+    'ranking',
+    'posts',
+    'engagement',
+    'videos',
+    'ab',
+    'ab-posts',
+    'schedules',
+    'cliques-emails',
+    'leads',
+    'receita',
+  ] as const
+  type Tab = (typeof INITIAL_TABS)[number]
+
+  const [activeTab, setActiveTabState] = useState<Tab>(() => {
+    const fromUrl = searchParams.get('aba')
+    return (INITIAL_TABS as readonly string[]).includes(fromUrl ?? '') ? (fromUrl as Tab) : 'daily'
+  })
+
+  const setActiveTab = useCallback(
+    (tab: Tab) => {
+      setActiveTabState(tab)
+      setSearchParams({ aba: tab }, { replace: true })
+    },
+    [setSearchParams],
+  )
 
   // Controle do modal de criação de post focado em vídeo
   const [createVideoDialogOpen, setCreateVideoDialogOpen] = useState<boolean>(false)
@@ -571,31 +588,7 @@ export function SalesReportsPage() {
       </Card>
 
       {/* Abas: Diário, Mensal, Dashboard, Funil de Vendas, Visualizações, Ranking e Posts */}
-      <Tabs
-        value={activeTab}
-        onValueChange={(v) =>
-          setActiveTab(
-            v as
-              | 'daily'
-              | 'monthly'
-              | 'dashboard'
-              | 'subscribers'
-              | 'funnel'
-              | 'views'
-              | 'ranking'
-              | 'posts'
-              | 'engagement'
-              | 'videos'
-              | 'ab'
-              | 'ab-posts'
-              | 'schedules'
-              | 'cliques-emails'
-              | 'leads'
-              | 'receita',
-          )
-        }
-        className="space-y-6"
-      >
+      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as Tab)} className="space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b pb-3">
           <TabsList className="grid grid-cols-2 sm:grid-cols-5 lg:flex lg:flex-wrap w-full lg:w-auto h-auto p-1 gap-1 bg-zinc-100 rounded-xl">
             <TabsTrigger

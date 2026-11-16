@@ -22,6 +22,7 @@ type DashboardData = {
   avgEngagement: number | null
   leadsTotal: number
   leadsNew: number
+  leadsConversion: number | null
   revenueCents: number | null
   scheduled: { id: string; when: string }[]
 }
@@ -31,6 +32,7 @@ const EMPTY: DashboardData = {
   avgEngagement: null,
   leadsTotal: 0,
   leadsNew: 0,
+  leadsConversion: null,
   revenueCents: null,
   scheduled: [],
 }
@@ -83,11 +85,17 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
     return !Number.isNaN(ms) && now - ms <= 30 * DAY_MS
   }).length
 
+  // Taxa de conversão real do CRM: leads que chegaram em "ganho" (status do schema)
+  const leadsWon = leads.filter((l) => l.status === 'ganho').length
+  const leadsConversion =
+    leads.length > 0 ? Math.round((leadsWon / leads.length) * 1000) / 10 : null
+
   return {
     published: published.length,
     avgEngagement,
     leadsTotal: leads.length,
     leadsNew,
+    leadsConversion,
     revenueCents: revenue ? revenue.totalRevenueCents : null,
     scheduled: scheduledPosts
       .sort((a, b) => new Date(a.scheduled_at!).getTime() - new Date(b.scheduled_at!).getTime())
@@ -175,17 +183,23 @@ const DashboardPage = () => {
           icon={Users}
           title="Leads"
           value={dash(d.leadsTotal)}
-          detail={`Novos nos últimos 30 dias: ${d.leadsNew}`}
+          detail={
+            d.leadsConversion === null
+              ? `Novos nos últimos 30 dias: ${d.leadsNew}`
+              : `Taxa de conversão: ${d.leadsConversion}% · Novos (30d): ${d.leadsNew}`
+          }
+          hint={d.leadsConversion === null ? undefined : 'Leads marcados como ganho no CRM'}
         />
         <DashCard
-          to="/relatorios"
+          to="/relatorios?aba=receita"
           icon={Wallet}
-          title="Receita (simulada)"
+          title="Receita"
           value={d.revenueCents === null ? '—' : formatBRL(d.revenueCents)}
-          detail="Receita simulada, como no restante do portal"
+          detail="Somada de assinaturas, dicas, pedidos e vendas reais"
+          hint="Fonte: 7 coleções de vendas do banco"
         />
         <DashCard
-          to="/relatorios"
+          to="/relatorios?aba=schedules"
           icon={CalendarClock}
           title="Agendados"
           value={dash(d.scheduled.length)}

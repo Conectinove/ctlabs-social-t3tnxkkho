@@ -783,6 +783,17 @@ export default function CreatePostDialog({
               type="button"
               variant="outline"
               size="sm"
+              onClick={() => setAiHelpOpen(true)}
+              className="h-7 gap-1.5 rounded-full border-violet-200 bg-white text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
+              aria-label="Gerar o texto do post com IA"
+            >
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              Gerar texto com IA
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setTemplateGalleryOpen(true)}
               className="h-7 gap-1.5 rounded-full border-violet-200 bg-white text-xs font-bold text-violet-700 hover:border-violet-400 hover:text-violet-800"
               aria-label="Escolher template da galeria Labs"

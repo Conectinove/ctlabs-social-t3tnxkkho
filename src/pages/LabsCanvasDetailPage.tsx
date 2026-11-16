@@ -16,6 +16,8 @@ import {
 } from 'lucide-react'
 import { CanvasAiEditPanel } from '@/components/labs/CanvasAiEditPanel'
 import { LabsImageStudioPanel } from '@/components/labs/LabsImageStudioPanel'
+import { ConnectorButton } from '@/components/skip/ConnectorButton'
+import { listConnectors } from '@/lib/skipConnectors'
 import CreatePostDialog, { CreatePostInitialData } from '@/components/CreatePostDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -38,11 +40,33 @@ export default function LabsCanvasDetailPage() {
   const [prompt, setPrompt] = useState('')
   const [postDialogOpen, setPostDialogOpen] = useState(false)
   const [postInitialData, setPostInitialData] = useState<CreatePostInitialData | null>(null)
+  const [openAiReady, setOpenAiReady] = useState(false)
 
   useEffect(() => {
     if (!id) return
     loadCanvas(id)
   }, [id])
+
+  // Status real da OpenAI do usuário (para o painel honesto do estúdio).
+  useEffect(() => {
+    let cancelled = false
+    const check = () =>
+      listConnectors()
+        .then((all) => {
+          if (!cancelled)
+            setOpenAiReady(all.find((c) => c.toolkit === 'openai')?.status === 'connected')
+        })
+        .catch(() => {
+          // Sem resposta: o painel segue com o convite honesto.
+        })
+    void check()
+    const onFocus = () => void check()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      cancelled = true
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [])
 
   const loadCanvas = async (canvasId: string) => {
     setLoading(true)
@@ -358,6 +382,43 @@ export default function LabsCanvasDetailPage() {
               </div>
             </div>
           )}
+
+          {/* Painel honesto do estúdio: o que o estúdio faz e o que não está disponível */}
+          <div className="rounded-2xl border border-zinc-200 bg-zinc-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <div className="flex items-start gap-3">
+              <Info className="h-5 w-5 text-[#4d0cff] shrink-0 mt-0.5" />
+              <div className="text-xs text-zinc-700 dark:text-zinc-300">
+                <p className="font-bold text-zinc-900 dark:text-white">O que este estúdio faz</p>
+                <p className="mt-0.5">
+                  <b>Disponível:</b> gerar, regenerar e variar <b>imagens</b> via OpenAI (DALL-E 3),
+                  refinar prompts com IA e gerar <b>textos</b> (GPT-4o) — tudo real, via conector.
+                </p>
+                <p className="mt-0.5">
+                  <b>Não disponível nesta plataforma:</b> geração de <b>vídeo</b> e{' '}
+                  <b>edição de áudio</b>. Canvas desses formatos ficam apenas em fila demonstrativa,
+                  sem render.
+                </p>
+                {!openAiReady && (
+                  <div className="mt-2 rounded-xl border border-amber-300/60 bg-amber-50 p-2.5 dark:border-amber-500/30 dark:bg-amber-950/30">
+                    <p className="font-bold text-amber-800 dark:text-amber-200">
+                      OpenAI não conectada
+                    </p>
+                    <p className="mt-0.5 text-amber-700 dark:text-amber-300">
+                      Conecte a OpenAI para gerar de verdade — nada é simulado.
+                    </p>
+                    <div className="mt-2">
+                      <ConnectorButton
+                        toolkit="openai"
+                        name="OpenAI"
+                        onConnected={() => setOpenAiReady(true)}
+                        onDisconnected={() => setOpenAiReady(false)}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
 
           {/* Aviso Honesto de Conector ou Modo Demonstrativo */}
           {['video', 'audio', '3d'].includes(canvas.media_type) ? (
