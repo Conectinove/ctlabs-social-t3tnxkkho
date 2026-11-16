@@ -21,9 +21,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Opcional: chamado após connect bem-sucedido (status volta 'connected'). */
   onConnected?: () => void
-  /** Opcional: chamado após disconnect bem-sucedido. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -81,14 +79,7 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        // A janela de consentimento pode ter voltado por focus (refresh acima);
-        // chamamos onConnected só quando o status confirma 'connected'.
-        try {
-          const all = await listConnectors()
-          if (all.find((c) => c.toolkit === toolkit)?.status === 'connected') onConnected?.()
-        } catch {
-          // sem confirmação: o refresh por focus cobre a UI
-        }
+        onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

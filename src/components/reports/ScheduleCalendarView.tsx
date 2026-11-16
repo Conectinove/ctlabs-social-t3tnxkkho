@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -179,9 +180,14 @@ export function ScheduleCalendarView({ posts }: ScheduleCalendarViewProps) {
             ) : (
               <div className="divide-y">
                 {selectedPosts.map((p) => (
-                  <div key={p.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                  <Link
+                    key={p.id}
+                    to={`/post/${p.id}`}
+                    title="Abrir publicação"
+                    className="py-2 flex items-center justify-between gap-2 text-xs hover:bg-muted/40 rounded px-1 -mx-1 transition-colors"
+                  >
                     <div className="min-w-0">
-                      <p className="font-medium text-foreground truncate max-w-xs">
+                      <p className="font-medium text-foreground truncate max-w-xs hover:text-primary">
                         {p.title || p.content?.slice(0, 50) || '(sem título)'}
                       </p>
                       <p className="text-[10px] text-muted-foreground">{p.type || 'post'}</p>
@@ -193,7 +199,7 @@ export function ScheduleCalendarView({ posts }: ScheduleCalendarViewProps) {
                         minute: '2-digit',
                       })}
                     </Badge>
-                  </div>
+                  </Link>
                 ))}
               </div>
             )}

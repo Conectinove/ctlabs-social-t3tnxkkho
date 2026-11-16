@@ -5,8 +5,13 @@ import { Card, CardContent } from '@/components/ui/card'
 import { pb } from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { getLeadRevenueSummary } from '@/services/leadRevenue'
-
-const DAY_MS = 24 * 60 * 60 * 1000
+import PeriodFilter, {
+  periodWindow,
+  inPeriod,
+  DAY_MS,
+  type PeriodDays,
+  type PeriodWindow,
+} from '@/components/reports/PeriodFilter'
 
 type PostRow = {
   id: string
@@ -18,24 +23,13 @@ type PostRow = {
 }
 
 type DashboardData = {
-  published: number
-  avgEngagement: number | null
-  leadsTotal: number
-  leadsNew: number
-  leadsConversion: number | null
-  revenueCents: number | null
-  scheduled: { id: string; when: string }[]
+  posts: PostRow[]
+  leads: { id: string; status: string; created: string }[]
+  /** Vendas reais das 7 coleções: {valor, data} por linha de venda. */
+  sales: { cents: number; created: string }[]
 }
 
-const EMPTY: DashboardData = {
-  published: 0,
-  avgEngagement: null,
-  leadsTotal: 0,
-  leadsNew: 0,
-  leadsConversion: null,
-  revenueCents: null,
-  scheduled: [],
-}
+const EMPTY: DashboardData = { posts: [], leads: [], sales: [] }
 
 function formatBRL(cents: number): string {
   return (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -52,8 +46,12 @@ function formatDateTime(value: string): string {
   })
 }
 
+/**
+ * Carrega UMA VEZ as linhas cruas (posts, leads e vendas reais das 7
+ * coleções) — o recorte por período é feito no cliente, sem refetch:
+ * trocar 7/30/90/Tudo é instantâneo e usa as datas reais das coleções.
+ */
 async function loadDashboard(userId: string): Promise<DashboardData> {
-  const now = Date.now()
   const [postsRes, leads, revenue] = await Promise.all([
     pb.collection('posts').getList<PostRow>(1, 200, {
       filter: `author='${userId}'`,
@@ -67,12 +65,27 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
     getLeadRevenueSummary().catch(() => null),
   ])
 
-  const posts = postsRes.items
-  const scheduledPosts = posts.filter(
+  // Receita real por janela: usa exatamente as vendas que o getLeadRevenueSummary
+  // já carrega (subscriptions, post_purchases, bundle_purchases, tips, orders,
+  // event_attendees, group_payments) com as datas de criação de cada venda.
+  const sales = (revenue?.rows ?? [])
+    .filter((r) => r.revenueCents !== null && r.revenueCents > 0)
+    .map((r) => ({ cents: r.revenueCents as number, created: r.conversionDate || '' }))
+
+  return { posts: postsRes.items, leads, sales }
+}
+
+/** Métricas recalculadas para a janela escolhida — "—" quando sem dado. */
+function computeMetrics(raw: DashboardData, w: PeriodWindow) {
+  const now = Date.now()
+  const scheduled = raw.posts.filter(
     (p) => p.scheduled_at && new Date(p.scheduled_at).getTime() > now,
   )
-  const published = posts.filter((p) => !scheduledPosts.includes(p))
-  const engagements = published.map(
+  const published = raw.posts.filter((p) => !scheduled.includes(p))
+
+  // Posts: publicados no período (data de criação do registro).
+  const publishedInPeriod = published.filter((p) => inPeriod(p.created, w))
+  const engagements = publishedInPeriod.map(
     (p) => (p.likes_count || 0) + (p.comments_count || 0) + (p.reposts_count || 0),
   )
   const avgEngagement =
@@ -80,27 +93,35 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
       ? Math.round(engagements.reduce((a, b) => a + b, 0) / engagements.length)
       : null
 
-  const leadsNew = leads.filter((l) => {
-    const ms = new Date(l.created).getTime()
-    return !Number.isNaN(ms) && now - ms <= 30 * DAY_MS
-  }).length
-
-  // Taxa de conversão real do CRM: leads que chegaram em "ganho" (status do schema)
-  const leadsWon = leads.filter((l) => l.status === 'ganho').length
+  // Leads: criados no período (data de criação do registro).
+  const leadsInPeriod = raw.leads.filter((l) => inPeriod(l.created, w))
+  const leadsWon = leadsInPeriod.filter((l) => l.status === 'ganho').length
   const leadsConversion =
-    leads.length > 0 ? Math.round((leadsWon / leads.length) * 1000) / 10 : null
+    leadsInPeriod.length > 0 ? Math.round((leadsWon / leadsInPeriod.length) * 1000) / 10 : null
+
+  // Receita: vendas com data dentro da janela (fonte: 7 coleções reais).
+  const salesInPeriod = raw.sales.filter((s) => s.created && inPeriod(s.created, w))
+  const revenueCents =
+    salesInPeriod.length > 0 ? salesInPeriod.reduce((sum, s) => sum + s.cents, 0) : null
+
+  // Agendados: publicações futuras marcadas para o período da janela.
+  const scheduledInPeriod = scheduled.filter((p) => inPeriod(p.scheduled_at, w))
+  const nextScheduled = [...scheduled]
+    .sort((a, b) => new Date(a.scheduled_at!).getTime() - new Date(b.scheduled_at!).getTime())
+    .slice(0, 5)
 
   return {
-    published: published.length,
+    publishedCount: publishedInPeriod.length,
     avgEngagement,
-    leadsTotal: leads.length,
-    leadsNew,
+    leadsTotal: leadsInPeriod.length,
+    leadsNew: leadsInPeriod.length,
     leadsConversion,
-    revenueCents: revenue ? revenue.totalRevenueCents : null,
-    scheduled: scheduledPosts
+    revenueCents,
+    scheduled: scheduledInPeriod
       .sort((a, b) => new Date(a.scheduled_at!).getTime() - new Date(b.scheduled_at!).getTime())
       .slice(0, 5)
       .map((p) => ({ id: p.id, when: p.scheduled_at! })),
+    nextScheduled,
   }
 }
 
@@ -139,6 +160,7 @@ const DashboardPage = () => {
   const userId = user?.id as string | undefined
   const [data, setData] = useState<DashboardData | null>(null)
   const [error, setError] = useState(false)
+  const [period, setPeriod] = useState<PeriodDays>(30)
 
   useEffect(() => {
     if (!userId) {
@@ -154,7 +176,8 @@ const DashboardPage = () => {
     }
   }, [userId])
 
-  const d = data ?? EMPTY
+  const w = periodWindow(period)
+  const m = computeMetrics(data ?? EMPTY, w)
   const dash = (v: string | number | null) => (v === null || v === '' ? '—' : String(v))
 
   return (
@@ -169,44 +192,54 @@ const DashboardPage = () => {
         )}
       </header>
 
+      {/* Filtro de período — mesmo padrão ToggleGroup da aba Leads de /relatorios */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Exibindo dados dos <span className="font-semibold">{w.label}</span>.
+        </p>
+        <PeriodFilter value={period} onChange={setPeriod} />
+      </div>
+
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <DashCard
           to="/relatorios"
           icon={FileText}
           title="Posts"
-          value={dash(d.published)}
-          detail={`Engajamento médio: ${dash(d.avgEngagement)}`}
-          hint="Curtidas + comentários + reposts por post publicado"
+          value={dash(m.publishedCount)}
+          detail={`Engajamento médio: ${dash(m.avgEngagement)}`}
+          hint="Curtidas + comentários + reposts por post publicado no período"
         />
         <DashCard
           to="/crm"
           icon={Users}
           title="Leads"
-          value={dash(d.leadsTotal)}
+          value={dash(m.leadsTotal)}
           detail={
-            d.leadsConversion === null
-              ? `Novos nos últimos 30 dias: ${d.leadsNew}`
-              : `Taxa de conversão: ${d.leadsConversion}% · Novos (30d): ${d.leadsNew}`
+            m.leadsConversion === null
+              ? `Taxa de conversão: —`
+              : `Taxa de conversão: ${m.leadsConversion}%`
           }
-          hint={d.leadsConversion === null ? undefined : 'Leads marcados como ganho no CRM'}
+          hint={m.leadsConversion === null ? undefined : 'Leads marcados como ganho no CRM'}
         />
         <DashCard
           to="/relatorios?aba=receita"
           icon={Wallet}
-          title="Receita"
-          value={d.revenueCents === null ? '—' : formatBRL(d.revenueCents)}
-          detail="Somada de assinaturas, dicas, pedidos e vendas reais"
+          title="Receita (simulada)"
+          value={m.revenueCents === null ? '—' : formatBRL(m.revenueCents)}
+          detail={
+            m.revenueCents === null ? `Nenhuma venda registrada ${w.label}` : `Vendas ${w.label}`
+          }
           hint="Fonte: 7 coleções de vendas do banco"
         />
         <DashCard
           to="/relatorios?aba=schedules"
           icon={CalendarClock}
           title="Agendados"
-          value={dash(d.scheduled.length)}
+          value={dash(m.scheduled.length)}
           detail={
-            d.scheduled.length > 0
-              ? `Próximo: ${formatDateTime(d.scheduled[0].when)}`
-              : 'Nenhum post agendado'
+            m.scheduled.length > 0
+              ? `Próximo no período: ${formatDateTime(m.scheduled[0].when)}`
+              : 'Nenhum post agendado no período'
           }
         />
       </div>

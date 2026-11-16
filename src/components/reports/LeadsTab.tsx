@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import LeadsWeeklyChart from '@/components/reports/LeadsWeeklyChart'
 import LeadChannelResponseCard from '@/components/reports/LeadChannelResponseCard'
+import { SalesFunnelChart } from './SalesFunnelChart'
 import {
   Select,
   SelectContent,
@@ -461,6 +462,9 @@ export default function LeadsTab() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Funil de vendas VISUAL — degrau com conversão entre etapas (dados reais) */}
+          <SalesFunnelChart leads={filtered} periodLabel={periodLabel} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             {/* Funil por status */}

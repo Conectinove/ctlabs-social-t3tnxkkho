@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -568,9 +569,13 @@ interface ScheduleRowProps {
 
 function ScheduleRow({ post, overdue }: ScheduleRowProps) {
   return (
-    <div className="py-2 flex items-center justify-between gap-2">
+    <Link
+      to={`/post/${post.id}`}
+      className="py-2 flex items-center justify-between gap-2 hover:bg-muted/40 rounded px-1 -mx-1 transition-colors"
+      title="Abrir publicação"
+    >
       <div className="min-w-0">
-        <p className="font-medium text-foreground truncate max-w-xs">
+        <p className="font-medium text-foreground truncate max-w-xs group-hover:text-primary">
           {post.title || post.content?.slice(0, 50) || '(sem título)'}
         </p>
         <p className="text-[10px] text-muted-foreground">
@@ -582,7 +587,7 @@ function ScheduleRow({ post, overdue }: ScheduleRowProps) {
         <Clock className="w-2.5 h-2.5" />
         {formatDateTime(post.scheduled_at!)}
       </Badge>
-    </div>
+    </Link>
   )
 }
 
