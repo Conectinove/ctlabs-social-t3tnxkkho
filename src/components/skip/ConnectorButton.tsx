@@ -21,9 +21,7 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após uma conexão bem-sucedida (volta do consentimento). */
   onConnected?: () => void
-  /** Chamado após uma desconexão bem-sucedida. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -81,14 +79,7 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        // A conexão só está pronta quando o consentimento voltou: confere no
-        // servidor antes de anunciar sucesso (nunca sucesso falso).
-        try {
-          const all = await listConnectors()
-          if (all.find((c) => c.toolkit === toolkit)?.status === 'connected') onConnected?.()
-        } catch {
-          // falha ao confirmar: não chama o callback (sem anúncio falso)
-        }
+        onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)

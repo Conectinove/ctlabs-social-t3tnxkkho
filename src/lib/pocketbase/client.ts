@@ -5,6 +5,4 @@ pb.autoCancellation(false)
 
 export default pb
 
-// Export nomeado — 6+ serviços importam { pb } diretamente. NÃO remover
-// (rodadas anteriores quebraram o build ao perder esta linha).
 export { pb }
