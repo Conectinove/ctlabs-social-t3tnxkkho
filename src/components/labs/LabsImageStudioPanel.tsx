@@ -17,13 +17,14 @@ import {
   Layers,
   Info,
   Square,
-  Portrait,
-  PanoramaHorizontal,
+  RectangleVertical,
+  GalleryHorizontal,
+  RefreshCw,
+  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { toast } from '@/hooks/use-toast'
-import { useAuth } from '@/contexts/AuthContext'
 import {
   ImageStudioError,
   IMAGE_SIZES,
@@ -69,7 +70,6 @@ export function LabsImageStudioPanel({
   onUseInCanvas,
   onUseInPost,
 }: LabsImageStudioPanelProps) {
-  const { user } = useAuth()
   const [prompt, setPrompt] = useState(initialPrompt)
   const [size, setSize] = useState<ImageSizeId>('1024x1024')
   const [quality, setQuality] = useState<ImageQualityId>('standard')
@@ -366,9 +366,9 @@ export function LabsImageStudioPanel({
                     {s.id === '1024x1024' ? (
                       <Square className="h-3 w-3" aria-hidden />
                     ) : s.id === '1024x1792' ? (
-                      <Portrait className="h-3 w-3" aria-hidden />
+                      <RectangleVertical className="h-3 w-3" aria-hidden />
                     ) : (
-                      <PanoramaHorizontal className="h-3 w-3" aria-hidden />
+                      <GalleryHorizontal className="h-3 w-3" aria-hidden />
                     )}
                     {s.label}
                   </span>
@@ -475,6 +475,14 @@ export function LabsImageStudioPanel({
                 size="sm"
                 variant="outline"
                 className="rounded-full"
+                onClick={() => window.open(selected.url, '_blank', 'noopener')}
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Abrir em nova aba
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-full"
                 onClick={() => onUseInCanvas?.(selected.url, selected.prompt)}
               >
                 <Layers className="h-3.5 w-3.5" aria-hidden /> Usar no canvas
@@ -494,7 +502,7 @@ export function LabsImageStudioPanel({
             onClick={() => void handleRegenerate()}
             disabled={phase === 'generating'}
           >
-            <RefreshIcon /> Regenerar
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden /> Regenerar
           </Button>
           <Button
             size="sm"

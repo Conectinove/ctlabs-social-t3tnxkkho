@@ -237,7 +237,13 @@ export default function LabsSuperAgentTab({ onUseInCanvas }: LabsSuperAgentTabPr
   function openCreatePost() {
     if (!pkg) return
     const text = [pkg.postText, '', pkg.hashtags.join(' ')].filter(Boolean).join('\n')
-    setPostDialogData({ suggestedText: text, type: 'text' })
+    // Caminho real: CreatePostDialog aceita imagem via initialData.gifUrl (tipo 'gif'),
+    // renderizada pelo PostCard como gif_url. Só entra quando há imagem gerada.
+    setPostDialogData({
+      suggestedText: text,
+      type: imageUrl ? 'gif' : 'text',
+      gifUrl: imageUrl || undefined,
+    })
     setPostDialogOpen(true)
   }
 

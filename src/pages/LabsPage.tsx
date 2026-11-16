@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   Sparkles,
   Image as ImageIcon,
@@ -49,6 +49,31 @@ import LabsSuperAgentTab from '@/components/labs/LabsSuperAgentTab'
 
 type LabsTab = 'estudio' | 'assistente' | 'superagente'
 
+const LABS_TABS: { id: LabsTab; label: string; icon: typeof Sparkles }[] = [
+  { id: 'estudio', label: 'Estúdio de mídia IA', icon: Sparkles },
+  { id: 'assistente', label: 'Assistente', icon: Bot },
+  { id: 'superagente', label: 'Super Agente', icon: Wand2 },
+]
+
+const LABS_TAB_HEADERS: Record<LabsTab, { title: string; description: string }> = {
+  estudio: {
+    title: 'Estúdio de mídia IA',
+    description:
+      'Gere textos e imagens reais com a OpenAI. Vídeo, áudio e 3D geram apenas roteiros.',
+  },
+  assistente: {
+    title: 'Assistente Ctlabs Manager',
+    description: 'Análises no banco real, redação de posts e ações no CRM com confirmação.',
+  },
+  superagente: {
+    title: 'Super Agente Criador',
+    description: 'Pacote completo de conteúdo: título, legenda, hashtags e melhores horários.',
+  },
+}
+
+const isLabsTab = (v: string | null): v is LabsTab =>
+  v === 'estudio' || v === 'assistente' || v === 'superagente'
+
 // ---------------------------------------------------------------------
 // Modos de mídia disponíveis no Labs
 // ---------------------------------------------------------------------
@@ -88,7 +113,14 @@ export default function LabsPage() {
   const { user } = useAuth()
   const isAuthenticated = Boolean(user)
 
-  const [tab, setTab] = useState<LabsTab>('estudio')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const [tab, setTabState] = useState<LabsTab>(
+    isLabsTab(searchParams.get('aba')) ? (searchParams.get('aba') as LabsTab) : 'estudio',
+  )
+  const setTab = (t: LabsTab) => {
+    setTabState(t)
+    setSearchParams(t === 'estudio' ? {} : { aba: t }, { replace: true })
+  }
   const [prompt, setPrompt] = useState('')
   const [mode, setMode] = useState<MediaMode>('imagem')
   const [quality, setQuality] = useState<LabsQuality>('standard')
@@ -423,53 +455,42 @@ export default function LabsPage() {
       />
 
       <main className="mx-auto max-w-4xl px-4 pt-6">
-        {/* ---------------------------------------------- abas: Estúdio / Assistente */}
-        <div className="mb-6 flex gap-1.5" role="tablist" aria-label="Modos do Labs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'estudio'}
-            onClick={() => setTab('estudio')}
-            className={cn(
-              'flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition',
-              tab === 'estudio'
-                ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
-                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
-            )}
-          >
-            <Sparkles className="h-4 w-4" aria-hidden />
-            Estúdio de mídia IA
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'assistente'}
-            onClick={() => setTab('assistente')}
-            className={cn(
-              'flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition',
-              tab === 'assistente'
-                ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
-                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
-            )}
-          >
-            <Bot className="h-4 w-4" aria-hidden />
-            Assistente
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'superagente'}
-            onClick={() => setTab('superagente')}
-            className={cn(
-              'flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition',
-              tab === 'superagente'
-                ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
-                : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
-            )}
-          >
-            <Wand2 className="h-4 w-4" aria-hidden />
-            Super Agente
-          </button>
+        {/* ---------------------------------------------- abas (scroll no mobile) */}
+        <div
+          className="-mx-4 mb-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          aria-label="Modos do Labs"
+        >
+          <div className="flex w-max gap-1.5 sm:w-auto">
+            {LABS_TABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={tab === id}
+                onClick={() => setTab(id)}
+                className={cn(
+                  'flex items-center gap-1.5 whitespace-nowrap rounded-full border px-4 py-2.5 text-xs font-bold transition',
+                  tab === id
+                    ? 'border-violet-500 bg-violet-500/10 text-violet-700 dark:text-violet-300'
+                    : 'border-zinc-200 text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800',
+                )}
+              >
+                <Icon className="h-4 w-4" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* ---------------------------------------------- header padrão da aba */}
+        <div className="mb-6">
+          <h2 className="text-xl font-black tracking-tight text-zinc-900 dark:text-white">
+            {LABS_TAB_HEADERS[tab].title}
+          </h2>
+          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+            {LABS_TAB_HEADERS[tab].description}
+          </p>
         </div>
 
         {tab === 'assistente' ? (
@@ -489,14 +510,7 @@ export default function LabsPage() {
           <>
             {/* ---------------------------------------------- studio de mídia */}
             <section className="mb-10">
-              <div className="mb-4">
-                <h2 className="flex items-center gap-2 text-xl font-black tracking-tight text-zinc-900 dark:text-white">
-                  <Sparkles className="h-5 w-5 text-violet-600" aria-hidden />
-                  Estúdio de mídia IA
-                </h2>
-                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{MODE_HINTS[mode]}</p>
-              </div>
-
+              <p className="mb-4 text-xs text-zinc-500 dark:text-zinc-400">{MODE_HINTS[mode]}</p>
               <div className="rounded-3xl border border-zinc-200/90 bg-white p-4 shadow-lg sm:p-5 dark:border-zinc-800 dark:bg-zinc-900">
                 {/* modos */}
                 <div className="flex flex-wrap gap-1.5" role="group" aria-label="Modo de mídia">

@@ -83,6 +83,8 @@ export interface CreatePostInitialData {
   format?: string
   suggestedHashtag?: string
   suggestedText?: string
+  /** URL pública de GIF/imagem para o tipo 'gif' (ex.: imagem gerada no Labs). */
+  gifUrl?: string
   type?: PostType
   isSponsored?: boolean
   sponsorName?: string
@@ -197,6 +199,12 @@ export default function CreatePostDialog({
         setContent(initialData.suggestedText)
       } else if (initialData.suggestedHashtag) {
         setContent(`#${initialData.suggestedHashtag} `)
+      }
+      if (initialData.gifUrl) {
+        // Imagem real (ex.: gerada no Estúdio de Imagens do Labs): entra no tipo
+        // 'gif', que persiste em gif_url e é renderizada pelo PostCard.
+        setType('gif')
+        setGifUrl(initialData.gifUrl)
       }
 
       if (initialData.isSponsored) {

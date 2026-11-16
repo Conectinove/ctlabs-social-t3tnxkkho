@@ -15,6 +15,8 @@ import {
   Bot,
 } from 'lucide-react'
 import { CanvasAiEditPanel } from '@/components/labs/CanvasAiEditPanel'
+import { LabsImageStudioPanel } from '@/components/labs/LabsImageStudioPanel'
+import CreatePostDialog, { CreatePostInitialData } from '@/components/CreatePostDialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -34,6 +36,8 @@ export default function LabsCanvasDetailPage() {
   const [generating, setGenerating] = useState(false)
   const [title, setTitle] = useState('')
   const [prompt, setPrompt] = useState('')
+  const [postDialogOpen, setPostDialogOpen] = useState(false)
+  const [postInitialData, setPostInitialData] = useState<CreatePostInitialData | null>(null)
 
   useEffect(() => {
     if (!id) return
@@ -312,6 +316,36 @@ export default function LabsCanvasDetailPage() {
             }}
           />
 
+          {/* Estúdio de Imagens IA (geração real via OpenAI conectada) */}
+          {canvas.media_type !== 'video' &&
+            canvas.media_type !== 'audio' &&
+            canvas.media_type !== '3d' && (
+              <LabsImageStudioPanel
+                canvasId={canvas.id}
+                initialPrompt={prompt}
+                onUseInCanvas={async (url) => {
+                  try {
+                    const updated = await updateCanvas(canvas.id, { thumbnail_url: url })
+                    if (updated) setCanvas(updated)
+                    toast({
+                      title: 'Imagem aplicada ao canvas',
+                      description: 'A imagem gerada agora é a visualização deste projeto.',
+                    })
+                  } catch {
+                    toast({
+                      title: 'Erro ao aplicar',
+                      description: 'Não foi possível salvar a imagem no canvas.',
+                      variant: 'destructive',
+                    })
+                  }
+                }}
+                onUseInPost={(url, suggested) => {
+                  setPostInitialData({ suggestedText: suggested || '', gifUrl: url, type: 'gif' })
+                  setPostDialogOpen(true)
+                }}
+              />
+            )}
+
           {/* Bloco de Resultado / Conteúdo Gerado */}
           {canvas.result_notes && (
             <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-800 dark:bg-zinc-950/60">
@@ -396,6 +430,12 @@ export default function LabsCanvasDetailPage() {
           </div>
         </div>
       </div>
+
+      <CreatePostDialog
+        open={postDialogOpen}
+        onOpenChange={setPostDialogOpen}
+        initialData={postInitialData}
+      />
     </div>
   )
 }
