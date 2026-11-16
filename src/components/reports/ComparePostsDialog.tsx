@@ -22,6 +22,11 @@ import {
   type PreviousPeriodDelta,
 } from './comparePostsMetrics'
 import ComparePostsPrintView from './ComparePostsPrintView'
+import {
+  captureComparePostsPng,
+  comparePostsFileName,
+  triggerDownload,
+} from './comparePostsImageExport'
 
 interface ComparePostsDialogProps {
   open: boolean
@@ -72,6 +77,7 @@ export function ComparePostsDialog({
 }: ComparePostsDialogProps) {
   const { toast } = useToast()
   const [copied, setCopied] = useState(false)
+  const [exportingImage, setExportingImage] = useState(false)
   const shareUrl = useMemo(
     () => (postA && postB ? buildShareUrl([postA.id, postB.id]) : null),
     [postA, postB],
@@ -129,6 +135,36 @@ export function ComparePostsDialog({
     }
   }
 
+  // Recurso: exportar o comparativo como imagem PNG (captura da visão
+  // dedicada, fora da tela — não depende do ScrollArea do diálogo).
+  const handleExportImage = async () => {
+    if (!postA || !postB || rows.length === 0) return
+    setExportingImage(true)
+    try {
+      const dataUrl = await captureComparePostsPng({
+        postA,
+        postB,
+        rows,
+        periodLabel: periodLabel || 'Período atual',
+        generatedAt,
+      })
+      triggerDownload(dataUrl, comparePostsFileName(postA, postB))
+      toast({
+        title: 'Imagem exportada',
+        description: 'O PNG do comparativo foi baixado.',
+      })
+    } catch (e: unknown) {
+      toast({
+        variant: 'destructive',
+        title: 'Não foi possível gerar a imagem',
+        description:
+          'Tente novamente ou use "Exportar PDF". ' + (e instanceof Error ? e.message : String(e)),
+      })
+    } finally {
+      setExportingImage(false)
+    }
+  }
+
   const scoreRow = rows.find((r) => r.spec.key === 'score')
   const scoreSummary =
     scoreRow && scoreRow.bigAdvantage && scoreRow.winner && scoreRow.winner !== 'tie'
@@ -149,6 +185,15 @@ export function ComparePostsDialog({
           </DialogHeader>
 
           <div className="flex flex-wrap gap-2 py-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportImage}
+              disabled={exportingImage || !postA || !postB}
+              className="gap-2"
+            >
+              {exportingImage ? '⏳ Gerando…' : '🖼️ Exportar como imagem'}
+            </Button>
             <Button variant="outline" size="sm" onClick={() => window.print()} className="gap-2">
               🖨️ Exportar PDF
             </Button>
