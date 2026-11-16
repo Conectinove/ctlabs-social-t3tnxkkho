@@ -47,6 +47,8 @@ import {
   ShareChannelCount,
 } from '@/services/engagementTracking'
 import EngagementEvolutionChart from '@/components/reports/EngagementEvolutionChart'
+import TopScoreRanking from '@/components/reports/TopScoreRanking'
+import PublishingConsistency from '@/components/reports/PublishingConsistency'
 
 interface PostsEngagementTabProps {
   posts: CreatorPostPerformanceItem[]
@@ -387,6 +389,12 @@ export function PostsEngagementTab({
 
       {/* ===== Evolução semanal + comparação por tipo de post (SVG, dado real) ===== */}
       <EngagementEvolutionChart posts={filteredPosts} />
+
+      {/* ===== Ranking por score de engajamento (top 5, clicável → /post/:id) ===== */}
+      <TopScoreRanking posts={filteredPosts} />
+
+      {/* ===== Consistência de publicação (semanas com/sem, streak, média) ===== */}
+      <PublishingConsistency posts={filteredPosts} />
 
       {/* ===== Taxa de engajamento destacada (comparativo de período) ===== */}
       {engagementVariation && (
@@ -837,8 +845,9 @@ export function PostsEngagementTab({
                         (p.reposts || 0) +
                         (p.bookmarks || 0) +
                         (p.pollVotes || 0)
-                    const replyRate =
-                      p.replyRatePercent ?? Math.min(100, Math.round((p.comments || 0) * 20))
+                    // Taxa de resposta REAL (comentários do autor ÷ comentários recebidos).
+                    // null quando o post não tem comentários — exibe "—", nunca número inventado.
+                    const replyRate = p.realReplyRatePercent
                     const isTopThree = idx < 3 && sortField === 'totalInteractions'
 
                     return (
@@ -914,17 +923,21 @@ export function PostsEngagementTab({
                         </TableCell>
 
                         <TableCell className="text-center">
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                              replyRate >= 60
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : replyRate >= 20
-                                  ? 'bg-blue-100 text-blue-800'
-                                  : 'bg-zinc-100 text-zinc-600'
-                            }`}
-                          >
-                            {replyRate}%
-                          </span>
+                          {replyRate == null ? (
+                            <span className="text-zinc-400">—</span>
+                          ) : (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                replyRate >= 60
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : replyRate >= 20
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-zinc-100 text-zinc-600'
+                              }`}
+                            >
+                              {replyRate}%
+                            </span>
+                          )}
                         </TableCell>
 
                         <TableCell className="text-center font-semibold text-emerald-700">

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -27,8 +27,15 @@ import {
 } from '@/services/salesReports'
 import { DEFAULT_WINDOW_DAYS } from '@/lib/performanceComparison'
 import PerformanceSummaryPanel from '@/components/reports/PerformanceSummaryPanel'
+import PostPerformanceDetailDialog from '@/components/reports/PostPerformanceDetailDialog'
+import {
+  listShareEvents,
+  countSharesByChannel,
+  ShareChannelCount,
+} from '@/services/engagementTracking'
 import ExecutivePerformanceBlock from '@/components/reports/ExecutivePerformanceBlock'
 import EngagementHeatmap from '@/components/reports/EngagementHeatmap'
+import NetworkShareComparison from '@/components/reports/NetworkShareComparison'
 import { buildPeriodPerformanceSummary } from '@/lib/performanceComparison'
 
 interface PostsPerformanceTabProps {
@@ -59,6 +66,29 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
 }) => {
   const [sortField, setSortField] = useState<SortField>('revenue')
   const [sortAsc, setSortAsc] = useState<boolean>(false)
+  // Frente 4: engajamento por rede de publicação (compartilhamentos reais)
+  const [shareCounts, setShareCounts] = useState<ShareChannelCount[]>([])
+  const [loadingShares, setLoadingShares] = useState(true)
+  // Frente 3: post selecionado para o detalhe
+  const [detailPost, setDetailPost] = useState<CreatorPostPerformanceItem | null>(null)
+  const [detailOpen, setDetailOpen] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    listShareEvents()
+      .then((events) => {
+        if (!cancelled) setShareCounts(countSharesByChannel(events))
+      })
+      .catch((err) => {
+        console.warn('Erro ao carregar compartilhamentos por rede:', err)
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingShares(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   // Visão executiva no topo: reusa o mecanismo de período existente.
   const executiveSummary = useMemo(
@@ -181,6 +211,9 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Comparativo de engajamento por rede de publicação (LinkedIn/Telegram/Facebook) */}
+      <NetworkShareComparison counts={shareCounts} loading={loadingShares} />
+
       {/* Visão executiva: total, média, melhor post e comparação 30d vs 30 anteriores */}
       <ExecutivePerformanceBlock summary={executiveSummary} allPosts={posts} />
 
@@ -381,7 +414,21 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
               return (
                 <div
                   key={post.id}
-                  className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-muted/30 px-2 rounded-lg transition-colors"
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Ver detalhe do post ${post.title}`}
+                  onClick={() => {
+                    setDetailPost(post)
+                    setDetailOpen(true)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setDetailPost(post)
+                      setDetailOpen(true)
+                    }
+                  }}
+                  className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-muted/30 px-2 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
                     <span className="w-6 text-center font-bold text-muted-foreground mt-0.5">
@@ -497,6 +544,13 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
           </div>
         </CardContent>
       </Card>
+
+      {/* Detalhe completo do post (frente 3) */}
+      <PostPerformanceDetailDialog
+        post={detailPost}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+      />
     </div>
   )
 }
