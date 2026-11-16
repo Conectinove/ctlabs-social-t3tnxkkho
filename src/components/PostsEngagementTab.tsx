@@ -49,6 +49,7 @@ import {
 import EngagementEvolutionChart from '@/components/reports/EngagementEvolutionChart'
 import TopScoreRanking from '@/components/reports/TopScoreRanking'
 import PublishingConsistency from '@/components/reports/PublishingConsistency'
+import CommentSentimentSection from '@/components/reports/CommentSentimentSection'
 
 interface PostsEngagementTabProps {
   posts: CreatorPostPerformanceItem[]
@@ -57,6 +58,7 @@ interface PostsEngagementTabProps {
   onRefresh?: () => void
   fromDate?: string
   toDate?: string
+  userId?: string
 }
 
 /** Rótulos amigáveis por canal de compartilhamento (fallback: valor cru). */
@@ -93,6 +95,7 @@ export function PostsEngagementTab({
   onRefresh,
   fromDate,
   toDate,
+  userId,
 }: PostsEngagementTabProps) {
   const [search, setSearch] = useState('')
   const [sortField, setSortField] = useState<SortField>('totalInteractions')
@@ -395,6 +398,14 @@ export function PostsEngagementTab({
 
       {/* ===== Consistência de publicação (semanas com/sem, streak, média) ===== */}
       <PublishingConsistency posts={filteredPosts} />
+
+      {/* ===== Sentimento dos comentários reais do período (via OpenAI conectada) ===== */}
+      <CommentSentimentSection
+        userId={userId}
+        fromDate={fromDate}
+        toDate={toDate}
+        periodLabel={periodLabel}
+      />
 
       {/* ===== Taxa de engajamento destacada (comparativo de período) ===== */}
       {engagementVariation && (

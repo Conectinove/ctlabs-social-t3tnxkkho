@@ -31,7 +31,9 @@ import PostPerformanceDetailDialog from '@/components/reports/PostPerformanceDet
 import {
   listShareEvents,
   countSharesByChannel,
+  countPublishedPostsByNetwork,
   ShareChannelCount,
+  ShareEventRecord,
 } from '@/services/engagementTracking'
 import ExecutivePerformanceBlock from '@/components/reports/ExecutivePerformanceBlock'
 import EngagementHeatmap from '@/components/reports/EngagementHeatmap'
@@ -43,6 +45,9 @@ interface PostsPerformanceTabProps {
   loading?: boolean
   userName?: string
   onRefresh?: () => Promise<void> | void
+  userId?: string
+  fromDate?: string
+  toDate?: string
 }
 
 type SortField =
@@ -63,12 +68,17 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   loading,
   userName,
   onRefresh,
+  userId,
+  fromDate,
+  toDate,
 }) => {
   const [sortField, setSortField] = useState<SortField>('revenue')
   const [sortAsc, setSortAsc] = useState<boolean>(false)
   // Frente 4: engajamento por rede de publicação (compartilhamentos reais)
   const [shareCounts, setShareCounts] = useState<ShareChannelCount[]>([])
   const [loadingShares, setLoadingShares] = useState(true)
+  const [shareEvents, setShareEvents] = useState<ShareEventRecord[]>([])
+  const [publishedInPeriod, setPublishedInPeriod] = useState<number | undefined>(undefined)
   // Frente 3: post selecionado para o detalhe
   const [detailPost, setDetailPost] = useState<CreatorPostPerformanceItem | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -77,7 +87,9 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
     let cancelled = false
     listShareEvents()
       .then((events) => {
-        if (!cancelled) setShareCounts(countSharesByChannel(events))
+        if (cancelled) return
+        setShareEvents(events)
+        setShareCounts(countSharesByChannel(events))
       })
       .catch((err) => {
         console.warn('Erro ao carregar compartilhamentos por rede:', err)
@@ -89,6 +101,25 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
       cancelled = true
     }
   }, [])
+
+  // Frente 2: base real de posts publicados na janela do relatório (taxa por rede).
+  useEffect(() => {
+    let cancelled = false
+    if (!userId) {
+      setPublishedInPeriod(undefined)
+      return
+    }
+    countPublishedPostsByNetwork(userId, fromDate, toDate)
+      .then((n) => {
+        if (!cancelled) setPublishedInPeriod(n)
+      })
+      .catch(() => {
+        if (!cancelled) setPublishedInPeriod(undefined)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [userId, fromDate, toDate])
 
   // Visão executiva no topo: reusa o mecanismo de período existente.
   const executiveSummary = useMemo(
@@ -212,7 +243,12 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Comparativo de engajamento por rede de publicação (LinkedIn/Telegram/Facebook) */}
-      <NetworkShareComparison counts={shareCounts} loading={loadingShares} />
+      <NetworkShareComparison
+        counts={shareCounts}
+        loading={loadingShares}
+        events={shareEvents}
+        publishedPostsInPeriod={publishedInPeriod}
+      />
 
       {/* Visão executiva: total, média, melhor post e comparação 30d vs 30 anteriores */}
       <ExecutivePerformanceBlock summary={executiveSummary} allPosts={posts} />

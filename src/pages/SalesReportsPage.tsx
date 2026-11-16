@@ -1403,6 +1403,19 @@ export function SalesReportsPage() {
           <PostsPerformanceTab
             posts={postsPerformance}
             loading={loadingPosts}
+            userId={user?.id}
+            fromDate={
+              periodPreset === '7d'
+                ? new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                : periodPreset === '14d'
+                  ? new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                  : periodPreset === '30d'
+                    ? new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+                    : periodPreset === 'custom'
+                      ? customFrom
+                      : undefined
+            }
+            toDate={periodPreset === 'custom' ? customTo : undefined}
             onRefresh={loadPostsPerformance}
           />
         </TabsContent>
@@ -1462,6 +1475,7 @@ export function SalesReportsPage() {
           <PostsEngagementTab
             posts={postsPerformance}
             loading={loadingPosts}
+            userId={user?.id}
             periodLabel={
               periodPreset === 'latest'
                 ? activeDailyReport?.report_date || 'Último Dia'

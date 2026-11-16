@@ -109,3 +109,47 @@ export function countSharesByChannel(events: ShareEventRecord[]): ShareChannelCo
     .map(([channel, count]) => ({ channel, count }))
     .sort((a, b) => b.count - a.count)
 }
+
+/** Agrupa os eventos por canal dentro de uma janela de datas (ISO, inclusiva). */
+export function countSharesByChannelInWindow(
+  events: ShareEventRecord[],
+  fromDate?: string,
+  toDate?: string,
+): ShareChannelCount[] {
+  const inWindow = events.filter((ev) => {
+    if (!ev.created) return false
+    const day = ev.created.slice(0, 10)
+    if (fromDate && day < fromDate) return false
+    if (toDate && day > toDate) return false
+    return true
+  })
+  return countSharesByChannel(inWindow)
+}
+
+/**
+ * Base de posts PUBLICADOS por rede, do dado real disponível: a coleção posts
+ * não tem campo de rede, então a base por rede é o total de posts publicados
+ * pelo usuário na janela (mesma base para as três redes integradas). A taxa
+ * por rede só é calculada quando essa base é > 0; senão "—".
+ */
+export async function countPublishedPostsByNetwork(
+  userId: string,
+  fromDate?: string,
+  toDate?: string,
+): Promise<number> {
+  if (!userId) return 0
+  try {
+    let filter = `author='${userId}'`
+    if (fromDate && toDate) filter += ` && created>='${fromDate}' && created<='${toDate}'`
+    else if (fromDate) filter += ` && created>='${fromDate}'`
+    else if (toDate) filter += ` && created<='${toDate}'`
+    const posts = await pb.collection('posts').getList(1, 1, {
+      filter,
+      fields: 'id',
+    })
+    return posts.totalItems
+  } catch (err) {
+    console.warn('Falha ao contar posts publicados na janela:', err)
+    return 0
+  }
+}

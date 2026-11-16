@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-16T15:49:46.889Z",
+  "generatedAt": "2026-11-16T16:08:20.387Z",
   "collections": [
     {
       "name": "users",
@@ -3878,13 +3878,6 @@
           "collectionRef": "users"
         },
         {
-          "name": "platform",
-          "type": "select",
-          "required": true,
-          "system": false,
-          "selectValues": ["hubspot", "pipedrive", "zoho"]
-        },
-        {
           "name": "leads_total",
           "type": "number",
           "required": false,
@@ -3921,6 +3914,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "platform",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["hubspot", "pipedrive", "zoho", "mailchimp"]
         }
       ],
       "indexes": [
