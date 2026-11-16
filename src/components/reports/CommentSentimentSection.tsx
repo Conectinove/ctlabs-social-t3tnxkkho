@@ -132,7 +132,7 @@ export function CommentSentimentSection({
             <p className="text-[11px] text-zinc-500">
               Conecte sua conta OpenAI para analisar o sentimento dos comentários reais.
             </p>
-            <ConnectorButton toolkit="openai" label="Conectar OpenAI" className="mx-auto" />
+            <ConnectorButton toolkit="openai" name="OpenAI" className="mx-auto" />
           </div>
         )}
 
