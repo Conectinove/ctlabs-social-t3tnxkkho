@@ -18,6 +18,9 @@ import {
   Percent,
   Reply,
   Zap,
+  Scale,
+  CheckSquare,
+  X,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import {
@@ -28,6 +31,7 @@ import {
 import { DEFAULT_WINDOW_DAYS } from '@/lib/performanceComparison'
 import PerformanceSummaryPanel from '@/components/reports/PerformanceSummaryPanel'
 import PostPerformanceDetailDialog from '@/components/reports/PostPerformanceDetailDialog'
+import ComparePostsDialog from '@/components/reports/ComparePostsDialog'
 import {
   listShareEvents,
   countSharesByChannel,
@@ -85,6 +89,11 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   // Frente 3: post selecionado para o detalhe
   const [detailPost, setDetailPost] = useState<CreatorPostPerformanceItem | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
+  // Comparação de dois posts: modo "Comparar" com seleção de exatamente 2 posts
+  const [compareMode, setCompareMode] = useState(false)
+  const [compareIds, setCompareIds] = useState<string[]>([])
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [swappingSide, setSwappingSide] = useState<'a' | 'b' | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -211,6 +220,55 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
       posts: sortedPosts,
       filename: `desempenho-posts-${userName || 'meus-posts'}`,
     })
+  }
+
+  // Marca/desmarca um post para comparação — máximo de 2 (o mais antigo sai).
+  const toggleCompareSelection = (postId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(postId)) return prev.filter((id) => id !== postId)
+      const next = [...prev, postId]
+      return next.length > 2 ? next.slice(next.length - 2) : next
+    })
+  }
+
+  const comparePostA = useMemo(
+    () => posts.find((p) => p.id === compareIds[0]) ?? null,
+    [posts, compareIds],
+  )
+  const comparePostB = useMemo(
+    () => posts.find((p) => p.id === compareIds[1]) ?? null,
+    [posts, compareIds],
+  )
+  const exitCompareMode = () => {
+    setCompareMode(false)
+    setCompareIds([])
+    setSwappingSide(null)
+  }
+  const openComparison = () => {
+    setSwappingSide(null)
+    setCompareOpen(true)
+  }
+  // Troca de lado no diálogo: fecha, entra em modo seleção e pré-seleciona o
+  // outro lado para a escolha do substituto.
+  const handleSwapSide = (side: 'a' | 'b') => {
+    setCompareOpen(false)
+    setSwappingSide(side)
+    setCompareMode(true)
+    setCompareIds(side === 'a' ? (compareIds[1] ? [compareIds[1]] : []) : compareIds.slice(0, 1))
+  }
+  // No modo troca, ao marcar o substituto a comparação reabre sozinha.
+  const handleRowClickInCompareMode = (post: CreatorPostPerformanceItem) => {
+    if (compareMode) {
+      const wasSelected = compareIds.includes(post.id)
+      toggleCompareSelection(post.id)
+      if (swappingSide && !wasSelected) {
+        setSwappingSide(null)
+        setCompareOpen(true)
+      }
+      return
+    }
+    setDetailPost(post)
+    setDetailOpen(true)
   }
 
   if (loading) {
@@ -342,6 +400,16 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
               </CardDescription>
             </div>
             <Button
+              variant={compareMode ? 'default' : 'outline'}
+              size="sm"
+              onClick={compareMode ? exitCompareMode : () => setCompareMode(true)}
+              className="gap-2 text-xs h-8 shadow-sm self-start sm:self-auto"
+              title="Selecione 2 posts na tabela para comparar"
+            >
+              {compareMode ? <X className="w-3.5 h-3.5" /> : <Scale className="w-3.5 h-3.5" />}
+              {compareMode ? 'Sair do modo Comparar' : 'Comparar posts'}
+            </Button>
+            <Button
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
@@ -352,6 +420,46 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
             </Button>
           </div>
         </CardHeader>
+
+        {/* Faixa do modo Comparar: seleção de exatamente 2 posts do período */}
+        {compareMode && (
+          <div className="px-6 pt-3">
+            <div className="rounded-xl border border-violet-200 bg-violet-50/50 px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <p className="text-xs text-zinc-700 flex items-center gap-1.5 flex-wrap">
+                <CheckSquare className="w-3.5 h-3.5 text-violet-600 shrink-0" aria-hidden />
+                <span>
+                  Clique nos posts da tabela para marcar —{' '}
+                  <span className="font-bold text-violet-700">
+                    {compareIds.length}/2 selecionado{compareIds.length === 1 ? '' : 's'}
+                  </span>
+                  . Posts comparáveis: os do período
+                  {periodLabel ? ` (${periodLabel})` : ''}.
+                </span>
+              </p>
+              <div className="flex items-center gap-2 shrink-0">
+                {compareIds.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={() => setCompareIds([])}
+                  >
+                    Limpar
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  className="h-7 text-xs gap-1.5 bg-[#4d0cff] text-white hover:bg-[#3d00e0]"
+                  disabled={compareIds.length !== 2}
+                  onClick={openComparison}
+                >
+                  <Scale className="w-3.5 h-3.5" aria-hidden />
+                  Comparar selecionados
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <CardContent>
           {/* Botões de Ordenação Rápida */}
@@ -450,26 +558,36 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
           <div className="divide-y text-xs pt-2">
             {sortedPosts.map((post, idx) => {
               const pos = idx + 1
+              const selectedForCompare = compareIds.includes(post.id)
+              const selectIndex = compareIds.indexOf(post.id)
               return (
                 <div
                   key={post.id}
                   role="button"
                   tabIndex={0}
                   aria-label={`Ver detalhe do post ${post.title}`}
-                  onClick={() => {
-                    setDetailPost(post)
-                    setDetailOpen(true)
-                  }}
+                  onClick={() => handleRowClickInCompareMode(post)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
-                      setDetailPost(post)
-                      setDetailOpen(true)
+                      handleRowClickInCompareMode(post)
                     }
                   }}
                   className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-muted/30 px-2 rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
                 >
                   <div className="flex items-start gap-3 min-w-0 flex-1">
+                    {compareMode && (
+                      <span
+                        aria-hidden
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                          selectedForCompare
+                            ? 'border-[#4d0cff] bg-[#4d0cff] text-white text-[10px] font-black'
+                            : 'border-zinc-300 bg-white'
+                        }`}
+                      >
+                        {selectedForCompare ? selectIndex + 1 : ''}
+                      </span>
+                    )}
                     <span className="w-6 text-center font-bold text-muted-foreground mt-0.5">
                       {pos}º
                     </span>
@@ -591,6 +709,17 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
         onOpenChange={setDetailOpen}
         periodPosts={posts}
         periodLabel={periodLabel}
+      />
+
+      {/* Comparação lado a lado de dois posts do período */}
+      <ComparePostsDialog
+        postA={comparePostA}
+        postB={comparePostB}
+        open={compareOpen}
+        onOpenChange={setCompareOpen}
+        periodLabel={periodLabel}
+        availablePosts={posts.length}
+        onSelectAnother={handleSwapSide}
       />
     </div>
   )

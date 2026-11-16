@@ -10,12 +10,7 @@ import {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/**
- * Connect / reconnect / disconnect one toolkit for the signed-in user.
- * onConnected/onDisconnected: callbacks opcionais chamadas APÓS connect/
- * disconnect bem-sucedido — 8+ telas do portal passam essas props para
- * recarregar dados (blindagem recorrente do projeto; não remover).
- */
+/** Connect / reconnect / disconnect one toolkit for the signed-in user. */
 export function ConnectorButton({
   toolkit,
   name,
@@ -26,7 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
+  /** Chamado após uma conexão bem-sucedida (para o pai recarregar dados). */
   onConnected?: () => void
+  /** Chamado após uma desconexão bem-sucedida. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -84,6 +81,7 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
+        setStatus('connected')
         onConnected?.()
       }
     } catch (e: unknown) {
