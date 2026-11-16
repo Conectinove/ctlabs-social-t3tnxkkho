@@ -115,18 +115,21 @@
   }
 }
 
-/* ===== Impressão (Exportar PDF na aba Agendamentos) =====
+/* ===== Impressão (Exportar PDF na aba Agendamentos + Comparativo de Posts) =====
    Esconde todo o app e mostra apenas a versão dedicada de impressão
-   (ScheduledPrintView, marcada com print:block). */
+   (ScheduledPrintView ou ComparePostsPrintView, marcadas com print:block). */
 @media print {
   body * {
     visibility: hidden;
   }
   #scheduled-print-area,
-  #scheduled-print-area * {
+  #scheduled-print-area *,
+  #compare-posts-print-area,
+  #compare-posts-print-area * {
     visibility: visible;
   }
-  #scheduled-print-area {
+  #scheduled-print-area,
+  #compare-posts-print-area {
     display: block !important;
     position: absolute;
     top: 0;

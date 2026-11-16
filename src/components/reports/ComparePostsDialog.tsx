@@ -9,26 +9,32 @@ import {
 } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useToast } from '@/hooks/use-toast'
 import { cn } from '@/lib/utils'
 import type { CreatorPostPerformanceItem } from '@/services/salesReports'
 import {
   buildCompareRows,
-  findPreviousPeriodReference,
+  previousPeriodDeltaOf,
   previousPeriodFromLabel,
   BIG_ADVANTAGE_THRESHOLD,
   type CompareRow,
+  type PreviousPeriodDelta,
 } from './comparePostsMetrics'
 import ComparePostsPrintView from './ComparePostsPrintView'
 
 interface ComparePostsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  postA: CreatorPostPerformanceItem
-  postB: CreatorPostPerformanceItem
-  periodLabel: string
+  /** Posts selecionados (podem ainda não existir — o diálogo guarda os ids p/ deep-link). */
+  postA: CreatorPostPerformanceItem | null
+  postB: CreatorPostPerformanceItem | null
+  /** Rótulo do período do relatório (ex.: "Últimos 30 dias") — alimenta o delta anterior. */
+  periodLabel?: string
+  /** Total de posts comparáveis do período (usado pela faixa de seleção da aba). */
+  availablePosts?: number
+  /** Trocar um lado: volta ao modo seleção pré-selecionando o lado oposto. */
+  onSelectAnother?: (side: 'a' | 'b') => void
 }
 
 const GLYPHS: Record<string, string> = {
@@ -40,34 +46,16 @@ const GLYPHS: Record<string, string> = {
   revenue: '💰',
 }
 
-// ===== Helpers do recurso 3 (período anterior) =====
-
-function previousOfPost(
-  post: CreatorPostPerformanceItem | null,
-  ref: CreatorPostPerformanceItem | null,
-): {
-  metric: string
-  value: number | null
-  arrow: '▲' | '▼' | '=' | null
-  pct: number | null
-} | null {
-  if (!ref) return null
-  return {
-    metric: ref.title || 'Post de referência',
-    value: null,
-    arrow: null,
-    pct: null,
-  }
+function titleOf(post: CreatorPostPerformanceItem | null): string {
+  return post?.title || post?.content?.slice(0, 40) || 'Publicação'
 }
 
 // ===== Helpers do recurso 2 (copiar link) =====
 
-function buildShareUrl(ids: [string, string], periodLabel: string): string {
+function buildShareUrl(ids: [string, string]): string {
   const url = new URL(window.location.href)
   url.searchParams.set('aba', 'posts')
   url.searchParams.set('comparar', `${ids[0]},${ids[1]}`)
-  // período já está na URL da aba via periodLabel do pai — não duplicar
-  void periodLabel
   return url.toString()
 }
 
@@ -79,17 +67,40 @@ export function ComparePostsDialog({
   postA,
   postB,
   periodLabel,
+  availablePosts,
+  onSelectAnother,
 }: ComparePostsDialogProps) {
   const { toast } = useToast()
   const [copied, setCopied] = useState(false)
+  const shareUrl = useMemo(
+    () => (postA && postB ? buildShareUrl([postA.id, postB.id]) : null),
+    [postA, postB],
+  )
 
   const rows: CompareRow[] = useMemo(() => buildCompareRows(postA, postB), [postA, postB])
 
-  const previous = useMemo(() => {
+  // Recurso 3: janela anterior determinística (7/14/30 dias) e delta de cada post
+  // vs. a referência publicada na janela anterior equivalente.
+  const prev = useMemo(() => {
     const info = previousPeriodFromLabel(periodLabel)
-    if (info.days === null) return { days: null, refs: null as [unknown, unknown] | null }
-    return { days: info.days, refs: null }
-  }, [periodLabel])
+    if (info.days === null || !postA || !postB) {
+      return { days: null as number | null, label: info.previousLabel, refs: null }
+    }
+    // Janela anterior termina onde a janela atual começa: usamos o post mais
+    // antigo dos dois como aproximador do início da janela atual.
+    const tA = postA.created ? new Date(postA.created).getTime() : 0
+    const tB = postB.created ? new Date(postB.created).getTime() : 0
+    const windowEndMs = Math.min(tA, tB)
+    const excludeIds = [postA.id, postB.id]
+    return {
+      days: info.days,
+      label: info.previousLabel,
+      refs: [
+        previousPeriodDeltaOf(postA, [postA, postB], info.days, windowEndMs, excludeIds),
+        previousPeriodDeltaOf(postB, [postA, postB], info.days, windowEndMs, excludeIds),
+      ] as [PreviousPeriodDelta | null, PreviousPeriodDelta | null],
+    }
+  }, [periodLabel, postA, postB])
 
   const generatedAt = useMemo(() => {
     const now = new Date()
@@ -104,26 +115,19 @@ export function ComparePostsDialog({
   }, [open])
 
   const handleCopyLink = async () => {
-    const url = buildShareUrl([postA.id, postB.id], periodLabel)
+    if (!shareUrl) return
     try {
-      await navigator.clipboard.writeText(url)
+      await navigator.clipboard.writeText(shareUrl)
       setCopied(true)
       toast({ title: 'Link copiado', description: 'Abra em nova aba para rever o comparativo.' })
     } catch {
       toast({
         variant: 'destructive',
         title: 'Não foi possível copiar',
-        description: 'Copie manualmente: ' + url,
+        description: 'Copie manualmente: ' + shareUrl,
       })
     }
   }
-
-  const [shareRefs, setShareRefs] = useState<[string, string] | null>(null)
-  useEffect(() => {
-    if (open) setShareRefs([postA.id, postB.id])
-  }, [open, postA.id, postB.id])
-  void shareRefs
-  void previousOfPost
 
   const scoreRow = rows.find((r) => r.spec.key === 'score')
   const scoreSummary =
@@ -136,12 +140,11 @@ export function ComparePostsDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col print:hidden">
           <DialogHeader>
             <DialogTitle>Comparativo de posts</DialogTitle>
             <DialogDescription>
-              Post A: {postA.title || postA.content?.slice(0, 40) || 'Publicação'} · Post B:{' '}
-              {postB.title || postB.content?.slice(0, 40) || 'Publicação'} · {periodLabel}
+              Post A: {titleOf(postA)} · Post B: {titleOf(postB)} · {periodLabel || 'Período atual'}
             </DialogDescription>
           </DialogHeader>
 
@@ -149,50 +152,108 @@ export function ComparePostsDialog({
             <Button variant="outline" size="sm" onClick={() => window.print()} className="gap-2">
               🖨️ Exportar PDF
             </Button>
-            <Button variant="outline" size="sm" onClick={handleCopyLink} className="gap-2">
-              🔗 Copiar link
-            </Button>
+            {shareUrl ? (
+              <Button variant="outline" size="sm" onClick={handleCopyLink} className="gap-2">
+                🔗 Copiar link
+              </Button>
+            ) : null}
             {copied ? (
               <Badge variant="outline" className="text-emerald-600 border-emerald-300">
                 Copiado!
               </Badge>
+            ) : null}
+            {onSelectAnother ? (
+              <div className="flex items-center gap-1 ml-auto">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onSelectAnother('a')}
+                  className="h-8 text-xs"
+                  title="Escolher outro post para o lado A"
+                >
+                  Trocar A
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => onSelectAnother('b')}
+                  className="h-8 text-xs"
+                  title="Escolher outro post para o lado B"
+                >
+                  Trocar B
+                </Button>
+              </div>
             ) : null}
           </div>
 
           <ScrollArea className="flex-1 min-h-0 pr-2">
             <div className="space-y-3">
               {rows.map((row) => (
-                <CompareMetricRow key={row.spec.key} row={row} />
+                <CompareMetricRow
+                  key={row.spec.key}
+                  row={row}
+                  prevDeltas={prev.days !== null ? prev.refs : null}
+                />
               ))}
             </div>
           </ScrollArea>
 
+          {/* Recurso 3: nota do período anterior — só aparece com janela determinística */}
+          {prev.days !== null ? (
+            <div className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 shrink-0">
+              Δ vs. {prev.label}: comparado com a publicação mais recente da janela anterior
+              equivalente ({prev.refs?.[0]?.refTitle ?? '—'}).
+            </div>
+          ) : (
+            <div className="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs text-zinc-500 shrink-0">
+              Δ vs. período anterior: indisponível para o período "{periodLabel || 'atual'}" (sem
+              janela anterior determinística de 7/14/30 dias).
+            </div>
+          )}
+
           {scoreSummary ? (
             <div className="rounded-md border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-medium text-violet-700 shrink-0">
               {scoreSummary}
+              {scoreRow?.bigAdvantage ? (
+                <Badge className="ml-2 bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-100">
+                  grande vantagem ≥{BIG_ADVANTAGE_THRESHOLD}%
+                </Badge>
+              ) : null}
             </div>
           ) : null}
 
           <DialogFooter className="text-xs text-zinc-500">
             Receita vinculada é simulada — distribuição determinística, sem vínculo real venda↔post.
+            {typeof availablePosts === 'number'
+              ? ` Comparáveis no período: ${availablePosts}.`
+              : ''}
           </DialogFooter>
         </DialogContent>
       </Dialog>
       {/* Versão dedicada de impressão (Exportar PDF) — visível apenas no print */}
-      <ComparePostsPrintView
-        postA={postA}
-        postB={postB}
-        rows={rows}
-        periodLabel={periodLabel}
-        generatedAt={generatedAt}
-      />
+      {postA && postB ? (
+        <ComparePostsPrintView
+          postA={postA}
+          postB={postB}
+          rows={rows}
+          periodLabel={periodLabel || 'Período atual'}
+          generatedAt={generatedAt}
+        />
+      ) : null}
     </>
   )
 }
 
-// ===== Linha de métrica (troféu + vantagem + delta) =====
+// ===== Linha de métrica (troféu + vantagem + delta + Δ período anterior) =====
 
-function CompareMetricRow({ row }: { row: CompareRow }) {
+function CompareMetricRow({
+  row,
+  prevDeltas,
+}: {
+  row: CompareRow
+  /** [deltaA, deltaB] vs. o período anterior (null quando não há janela determinística). */
+  prevDeltas?: [PreviousPeriodDelta | null, PreviousPeriodDelta | null] | null
+}) {
   const { spec, va, vb, winner, delta, bigAdvantage } = row
   const winnerSide = winner === 'a' || winner === 'b' ? winner : null
   const advantage = delta ?? 0
@@ -226,6 +287,7 @@ function CompareMetricRow({ row }: { row: CompareRow }) {
         {(['a', 'b'] as const).map((side) => {
           const value = side === 'a' ? va : vb
           const isWinner = winnerSide === side
+          const prev = side === 'a' ? prevDeltas?.[0] : prevDeltas?.[1]
           return (
             <div
               key={side}
@@ -246,11 +308,35 @@ function CompareMetricRow({ row }: { row: CompareRow }) {
                   grande vantagem ≥{BIG_ADVANTAGE_THRESHOLD}%
                 </Badge>
               ) : null}
+              {/* Recurso 3: delta de CADA post vs. o período anterior (— sem base) */}
+              <p className="mt-1 text-[11px] text-zinc-500">
+                Δ vs. anterior:{' '}
+                {prev === undefined || prev === null || prev.pct === null ? (
+                  <span className="text-zinc-400">—</span>
+                ) : (
+                  <span
+                    className={cn(
+                      'font-semibold',
+                      prev.pct > 0
+                        ? 'text-emerald-600'
+                        : prev.pct < 0
+                          ? 'text-red-500'
+                          : 'text-zinc-500',
+                    )}
+                  >
+                    {prev.pct > 0 ? '+' : ''}
+                    {prev.pct}%
+                  </span>
+                )}
+              </p>
             </div>
           )
         })}
       </div>
-      <p className="mt-1 text-[11px] text-zinc-400">Vantagem do vencedor: {advantage}%</p>
+      <p className="mt-1 text-[11px] text-zinc-400">
+        Vantagem do vencedor: {advantage}%
+        {prevDeltas?.[0] ? ` · Referência do período anterior: ${prevDeltas[0]!.refTitle}` : ''}
+      </p>
     </div>
   )
 }

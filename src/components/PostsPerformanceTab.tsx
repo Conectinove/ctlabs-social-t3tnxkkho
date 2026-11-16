@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -43,6 +44,7 @@ import ExecutivePerformanceBlock from '@/components/reports/ExecutivePerformance
 import EngagementHeatmap from '@/components/reports/EngagementHeatmap'
 import NetworkShareComparison from '@/components/reports/NetworkShareComparison'
 import { buildPeriodPerformanceSummary } from '@/lib/performanceComparison'
+import { parseCompareParam } from '@/components/reports/comparePostsMetrics'
 
 interface PostsPerformanceTabProps {
   posts: CreatorPostPerformanceItem[]
@@ -94,6 +96,7 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [compareOpen, setCompareOpen] = useState(false)
   const [swappingSide, setSwappingSide] = useState<'a' | 'b' | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
 
   useEffect(() => {
     let cancelled = false
@@ -239,6 +242,25 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
     () => posts.find((p) => p.id === compareIds[1]) ?? null,
     [posts, compareIds],
   )
+  // Recurso 2 (deep-link): abre o comparativo de ?comparar=<idA>,<idB> quando
+  // os dois posts existem na lista carregada; remove o parâmetro depois de
+  // abrir (reabrir manualmente não precisa da URL suja).
+  const deepLinkHandledRef = React.useRef(false)
+  useEffect(() => {
+    if (loading || posts.length === 0 || deepLinkHandledRef.current) return
+    const ids = parseCompareParam(searchParams)
+    if (!ids) return
+    const [a, b] = posts.filter((p) => ids.includes(p.id))
+    if (!a || !b) return
+    deepLinkHandledRef.current = true
+    setCompareIds([a.id, b.id])
+    setCompareMode(true)
+    setCompareOpen(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('comparar')
+    setSearchParams(next, { replace: true })
+  }, [loading, posts, searchParams, setSearchParams])
+
   const exitCompareMode = () => {
     setCompareMode(false)
     setCompareIds([])

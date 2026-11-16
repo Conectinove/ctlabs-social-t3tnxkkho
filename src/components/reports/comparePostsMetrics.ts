@@ -160,6 +160,37 @@ export function previousPeriodFromLabel(periodLabel?: string): PreviousPeriodInf
   return { days: null, previousLabel: null }
 }
 
+/**
+ * Delta de UM post vs. o período anterior (recurso 3). Referência = post mais
+ * recente publicado na janela anterior equivalente (mesma duração, deslocada),
+ * excluindo os dois posts do comparativo. Métrica: score de engajamento
+ * (cumulativa por post — não existe série temporal no banco). Sem post de
+ * referência na janela anterior devolve null — a UI exibe "—", nunca inventa.
+ */
+export interface PreviousPeriodDelta {
+  /** Título do post de referência da janela anterior. */
+  refTitle: string
+  /** % do post vs. a referência (positivo = post melhor). null sem base. */
+  pct: number | null
+}
+
+export function previousPeriodDeltaOf(
+  post: CreatorPostPerformanceItem,
+  allPosts: CreatorPostPerformanceItem[],
+  days: number,
+  windowEndMs: number,
+  excludeIds: string[] = [],
+): PreviousPeriodDelta | null {
+  const skip = new Set([post.id, ...excludeIds])
+  const candidates = allPosts.filter((p) => !skip.has(p.id))
+  const ref = findPreviousPeriodReference(candidates, days, windowEndMs)
+  if (!ref) return null
+  return {
+    refTitle: ref.title,
+    pct: relativeDelta(postEngagementScoreOf(ref), postEngagementScoreOf(post)),
+  }
+}
+
 /** true quando o post foi publicado dentro da janela [start, end) — datas em ms. */
 export function inWindow(post: CreatorPostPerformanceItem, start: number, end: number): boolean {
   if (!post.created) return false
