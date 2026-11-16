@@ -57,6 +57,22 @@ const LENGTH_INSTRUCTION: Record<(typeof LENGTH_OPTIONS)[number]['value'], strin
   longo: 'texto longo e detalhado (vários parágrafos)',
 }
 
+/** Modo de legenda — instruções exatas pedidas pelo usuário. */
+const MODE_OPTIONS = [
+  { value: 'emoji', label: 'Emoji' },
+  { value: 'pergunta', label: 'Pergunta para engajar' },
+  { value: 'mini_cta', label: 'Mini-texto + CTA' },
+] as const
+
+const MODE_INSTRUCTION: Record<(typeof MODE_OPTIONS)[number]['value'], string> = {
+  emoji:
+    'estilo de legenda EMOJI: frases curtas e escaneáveis, cada linha pontuada com emojis relevantes ao conteúdo, sem parágrafos longos',
+  pergunta:
+    'estilo de legenda PERGUNTA PARA ENGAJAR: texto que termina com UMA pergunta genuína e específica convidando o leitor a comentar a experiência dele',
+  mini_cta:
+    'estilo de legenda MINI-TEXTO + CTA: mini-texto de 1 a 2 frases que entrega o valor, seguido de uma chamada para ação direta e curta',
+}
+
 const BASE_PROMPT =
   'Ajuda com um post para a rede social Ctlabs Social. Responda SOMENTE com o texto pronto do post (pode usar **negrito**, *itálico*, emojis e links). Sem introduções nem explicações.'
 
@@ -64,15 +80,16 @@ const NOT_CONNECTED_HINT =
   'A ajuda da IA usa o assistente real do portal — sem a conexão, não há texto para mostrar (nada é simulado). Menu do usuário → Conectores → OpenAI.'
 
 /**
- * "Pedir ajuda à IA" no criador de posts: briefing + tom + comprimento →
- * stream do agente nativo (mesmo motor do Assistente do Labs) → "Usar" injeta
- * no post. Pós-geração: variações, mais hashtags e CTA — cada um um novo
- * stream REAL do mesmo canal. Sem OpenAI conectada (503): convite honesto.
+ * "Pedir ajuda à IA" no criador de posts: briefing + modo de legenda + tom +
+ * comprimento → stream do agente nativo (mesmo motor do Assistente do Labs) →
+ * "Usar" injeta no post. Pós-geração: variações, mais hashtags e CTA — cada um
+ * um novo stream REAL do mesmo canal. Sem OpenAI conectada (503): convite honesto.
  */
 export function PostAiHelpDialog({ open, onOpenChange, onUse }: PostAiHelpDialogProps) {
   const [briefing, setBriefing] = useState('')
   const [tone, setTone] = useState<(typeof TONE_OPTIONS)[number]['value']>('informal')
   const [length, setLength] = useState<(typeof LENGTH_OPTIONS)[number]['value']>('medio')
+  const [mode, setMode] = useState<(typeof MODE_OPTIONS)[number]['value']>('emoji')
   const [result, setResult] = useState('')
   const [variations, setVariations] = useState<string[]>([])
   const [extra, setExtra] = useState<{ action: ExtraAction; text: string } | null>(null)
@@ -135,6 +152,7 @@ export function PostAiHelpDialog({ open, onOpenChange, onUse }: PostAiHelpDialog
       await runStream(
         `Ajuda com um post para a rede social Ctlabs Social. Contexto do criador: ${ask}\n` +
           `Tom desejado: ${TONE_INSTRUCTION[tone]}. Comprimento: ${LENGTH_INSTRUCTION[length]}.\n` +
+          `Modo de legenda: ${MODE_INSTRUCTION[mode]}.\n` +
           BASE_PROMPT,
         ctrl,
         (snapshot) => setResult(snapshot),
@@ -279,6 +297,28 @@ export function PostAiHelpDialog({ open, onOpenChange, onUse }: PostAiHelpDialog
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold">Modo da legenda</Label>
+              <Select
+                value={mode}
+                onValueChange={(v) => setMode(v as (typeof MODE_OPTIONS)[number]['value'])}
+                disabled={busy}
+              >
+                <SelectTrigger className="h-9 text-sm" aria-label="Modo da legenda">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {MODE_OPTIONS.map((m) => (
+                    <SelectItem key={m.value} value={m.value}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1.5">
               <Label className="text-xs font-bold">Comprimento</Label>
               <Select
