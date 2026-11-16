@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/PageHeader'
+import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
 import {
@@ -399,6 +400,86 @@ export function SalesReportsPage() {
     return calculateFilteredTotals(activeMonthlyReport.breakdown, selectedSources)
   }, [activeMonthlyReport, selectedSources])
 
+  // Payload REAL (numeros da tela) para o Resumo com IA, conforme a aba ativa.
+  const TAB_LABELS: Record<Tab, string> = {
+    daily: 'Relatório Diário',
+    monthly: 'Relatório Mensal',
+    dashboard: 'Dashboard de Vendas',
+    subscribers: 'Assinantes',
+    funnel: 'Funil de Vendas',
+    views: 'Visualizações',
+    ranking: 'Ranking de Criadores',
+    posts: 'Desempenho de Posts',
+    engagement: 'Engajamento',
+    videos: 'Engajamento por Vídeo',
+    ab: 'Teste A/B',
+    'ab-posts': 'A/B Posts',
+    schedules: 'Agendamentos',
+    'cliques-emails': 'Cliques & E-mails',
+    leads: 'Leads',
+    receita: 'Receita por Lead',
+  }
+  const activeTabLabel = TAB_LABELS[activeTab] ?? 'Relatórios'
+  const aiSummaryDados = useMemo(() => {
+    const periodLabel =
+      periodPreset === 'latest'
+        ? activeDailyReport?.report_date || 'Último Dia'
+        : periodPreset === '7d'
+          ? 'Últimos 7 dias'
+          : periodPreset === '14d'
+            ? 'Últimos 14 dias'
+            : periodPreset === '30d'
+              ? 'Últimos 30 dias'
+              : 'Período Personalizado'
+    const base = [
+      `Aba ativa: ${activeTabLabel}`,
+      `Período: ${periodLabel}`,
+      `Fontes de venda selecionadas: ${selectedSources.join(', ')}`,
+    ]
+    if (aggregatedDailyData) {
+      base.push(
+        `Receita total do diário: ${formatBRL(aggregatedDailyData.totalCents)} (simulada)`,
+        `Transações do diário: ${aggregatedDailyData.transactionsCount}`,
+      )
+    }
+    if (filteredMonthlyData) {
+      base.push(
+        `Receita total do mensal: ${formatBRL(filteredMonthlyData.totalCents)} (simulada)`,
+        `Transações do mensal: ${filteredMonthlyData.transactionsCount}`,
+      )
+    }
+    if (
+      activeTab === 'posts' ||
+      activeTab === 'engagement' ||
+      activeTab === 'views' ||
+      activeTab === 'videos' ||
+      activeTab === 'funnel'
+    ) {
+      base.push(`Posts analisados: ${postsPerformance.length}`)
+      const best = [...postsPerformance].sort(
+        (a, b) => (b.engagementScore ?? 0) - (a.engagementScore ?? 0),
+      )[0]
+      if (best)
+        base.push(
+          `Post com melhor engajamento: "${best.title}" (score ${best.engagementScore ?? '—'})`,
+        )
+    }
+    if (activeTab === 'ranking') base.push(`Criadores no ranking: ${rankingCreators.length}`)
+    if (activeTab === 'subscribers') base.push(`Assinaturas listadas: ${subscriptionsList.length}`)
+    return base.join('\n')
+  }, [
+    activeTab,
+    activeTabLabel,
+    periodPreset,
+    activeDailyReport,
+    aggregatedDailyData,
+    filteredMonthlyData,
+    selectedSources,
+    postsPerformance,
+    rankingCreators,
+    subscriptionsList,
+  ])
+
   // Geração sob demanda do diário
   const handleRunDailyNow = async () => {
     setRunningAction(true)
@@ -519,6 +600,11 @@ export function SalesReportsPage() {
         title="Relatórios e Métricas"
         subtitle="Acompanhe receita simulada consolidada, conversão, visualizações, assinantes, engajamento e vídeos"
         back
+      />
+
+      {/* Resumo com IA (canal real: OpenAI conectada) da aba ativa */}
+      <AiSummaryCard
+        payload={{ titulo: `Relatórios · ${activeTabLabel}`, dados: aiSummaryDados }}
       />
 
       {/* Aviso de valores simulados */}

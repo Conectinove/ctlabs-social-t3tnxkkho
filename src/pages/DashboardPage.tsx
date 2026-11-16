@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { pb } from '@/lib/pocketbase/client'
 import { useAuth } from '@/contexts/AuthContext'
 import { getLeadRevenueSummary } from '@/services/leadRevenue'
+import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
 import PeriodFilter, {
   periodWindow,
   inPeriod,
@@ -199,6 +200,22 @@ const DashboardPage = () => {
         </p>
         <PeriodFilter value={period} onChange={setPeriod} />
       </div>
+
+      {/* Resumo com IA (canal real: OpenAI conectada) sobre os 4 cards do painel */}
+      <AiSummaryCard
+        payload={{
+          titulo: 'Meu painel',
+          dados: [
+            `Período: ${w.label}`,
+            `Posts publicados no período: ${m.publishedCount}`,
+            `Engajamento médio por post: ${m.avgEngagement ?? '—'} (curtidas + comentários + reposts)`,
+            `Leads novos no período: ${m.leadsTotal}`,
+            `Conversão de leads: ${m.leadsConversion === null ? '—' : `${m.leadsConversion}%`}`,
+            `Receita no período: ${m.revenueCents === null ? '—' : formatBRL(m.revenueCents)} (7 coleções de vendas)`,
+            `Posts agendados no período: ${m.scheduled.length}`,
+          ].join('\n'),
+        }}
+      />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <DashCard

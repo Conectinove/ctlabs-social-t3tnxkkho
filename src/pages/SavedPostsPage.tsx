@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Bookmark, ArrowLeft, Loader2, Sparkles } from 'lucide-react'
+import { Bookmark, Loader2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Post } from '@/types'
 import { getSavedPosts } from '@/services/preferences'
@@ -91,24 +91,11 @@ export default function SavedPostsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[660px] border-x border-zinc-200/80 bg-white min-h-screen">
-      <div className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/95 px-4 backdrop-blur">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="rounded-full p-2 text-zinc-600 hover:bg-zinc-100 transition"
-            title="Voltar"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </button>
-          <div>
-            <h1 className="text-lg font-black text-zinc-900 leading-tight">Posts Salvos</h1>
-            <p className="text-[11px] text-zinc-500 font-medium">
-              {posts.length} {posts.length === 1 ? 'publicação salva' : 'publicações salvas'}
-            </p>
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="Posts Salvos"
+        subtitle={`${posts.length} ${posts.length === 1 ? 'publicação salva' : 'publicações salvas'}`}
+        back
+      />
 
       {loading ? (
         <div className="grid min-h-[360px] place-items-center">

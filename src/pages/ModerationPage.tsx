@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Loader2, ShieldCheck, Trash2, CheckCircle2, FileQuestion } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
+import EmptyState from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
@@ -140,19 +141,15 @@ export default function ModerationPage() {
           <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
         </div>
       ) : !visible.length ? (
-        <div className="flex flex-col items-center gap-2 py-24 text-center">
-          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-zinc-100 text-zinc-400">
-            <FileQuestion className="h-6 w-6" />
-          </span>
-          <p className="text-sm font-black">
-            {tab === 'pendentes' ? 'Nenhuma denúncia pendente' : 'Nenhuma denúncia analisada'}
-          </p>
-          <p className="text-sm text-zinc-500">
-            {tab === 'pendentes'
+        <EmptyState
+          icon={FileQuestion}
+          title={tab === 'pendentes' ? 'Nenhuma denúncia pendente' : 'Nenhuma denúncia analisada'}
+          description={
+            tab === 'pendentes'
               ? 'Quando alguém denunciar um post, ela aparece aqui.'
-              : 'As denúncias resolvidas ou com post removido aparecem aqui.'}
-          </p>
-        </div>
+              : 'As denúncias resolvidas ou com post removido aparecem aqui.'
+          }
+        />
       ) : (
         <div className="divide-y divide-zinc-100">
           {visible.map((report) => {

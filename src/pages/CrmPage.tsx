@@ -31,6 +31,7 @@ import { SendLeadEmailDialog } from '@/components/SendLeadEmailDialog'
 import { BulkWhatsAppDialog } from '@/components/crm/BulkWhatsAppDialog'
 import { MessageCircle, CheckSquare, Square } from 'lucide-react'
 import { LeadFollowupConfigDialog } from '@/components/crm/LeadFollowupConfigDialog'
+import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
 import LeadAiAnalysisDialog from '@/components/crm/LeadAiAnalysisDialog'
 import CrmIntegrationsSection from '@/components/crm/CrmIntegrationsSection'
 import { LabsAssistantTab, type AssistantInitialContext } from '@/components/labs/LabsAssistantTab'
@@ -307,6 +308,22 @@ export function CrmPage() {
 
       {/* Integrações de CRM (HubSpot, Pipedrive, Zoho) */}
       <CrmIntegrationsSection />
+
+      {/* Resumo com IA (canal real: OpenAI conectada) sobre o pipeline por status —
+          complementa o chat "Resumo do meu pipeline" da aba Assistente IA */}
+      <AiSummaryCard
+        payload={{
+          titulo: 'CRM · Pipeline',
+          dados: [
+            `Total de leads: ${leads.length}`,
+            ...Object.entries(CRM_STATUS_LABELS).map(([k, meta]) => {
+              const count = leads.filter((l) => l.status === k).length
+              return `${meta.label}: ${count}`
+            }),
+            `Tarefas pendentes (Datas Próximas): ${tasks.filter((t) => t.status === 'pendente').length}`,
+          ].join('\n'),
+        }}
+      />
 
       {/* Resumo visual do Funil */}
       <CrmFunnelDashboard

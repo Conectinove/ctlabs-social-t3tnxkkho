@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Loader2, Search, UserCheck, UserPlus, Users } from 'lucide-react'
+import { Loader2, Search, UserCheck, UserPlus, Users } from 'lucide-react'
 import VipBadge from '@/components/VipBadge'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
@@ -130,31 +130,16 @@ export default function FollowsListPage({ mode }: { mode: 'followers' | 'followi
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-[720px] border-x border-zinc-200">
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-zinc-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
-        <button
-          onClick={() => (id ? navigate(`/perfil/${id}`) : navigate(-1))}
-          className="rounded-full p-2 text-zinc-600 transition hover:bg-zinc-100"
-          aria-label="Voltar"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-black text-zinc-900">
-            {profileUser?.name || profileUser?.username || 'Perfil'}
-          </h1>
-          <p className="text-xs text-zinc-500">
-            {list.length} {isFollowers ? 'seguidores' : 'seguindo'}
-          </p>
-        </div>
-      </div>
-
       <PageHeader
         title={title}
         subtitle={
           profileUser
-            ? `${isFollowers ? 'Pessoas que seguem' : 'Pessoas seguidas por'} @${profileUser.username}`
-            : ''
+            ? `${list.length} ${isFollowers ? 'seguidores' : 'seguindo'} · ${
+                isFollowers ? 'pessoas que seguem' : 'pessoas seguidas por'
+              } @${profileUser.username}`
+            : 'Carregando…'
         }
+        back
       />
 
       {/* Barra de busca interna na lista */}
