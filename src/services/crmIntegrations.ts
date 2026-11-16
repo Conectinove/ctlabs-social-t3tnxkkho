@@ -12,7 +12,8 @@ export type CrmPlatformId = 'hubspot' | 'pipedrive' | 'zoho'
  * nenhuma integração automática é simulada).
  */
 export type CrmImportTargetId = 'notion' | 'airtable' | 'monday' | 'zendesk'
-export type CrmLogPlatformId = CrmPlatformId | CrmImportTargetId
+/** Mailchimp sincroniza via conector dedicado (serviço mailchimpSync) e registra no mesmo log. */
+export type CrmLogPlatformId = CrmPlatformId | CrmImportTargetId | 'mailchimp'
 
 export interface CrmImportTargetMeta {
   id: CrmImportTargetId
@@ -35,6 +36,7 @@ export const CRM_PLATFORM_LABELS: Record<CrmLogPlatformId, string> = {
   airtable: 'Airtable (CSV)',
   monday: 'Monday.com (CSV)',
   zendesk: 'Zendesk (CSV)',
+  mailchimp: 'Mailchimp',
 }
 
 export interface CrmPlatformMeta {

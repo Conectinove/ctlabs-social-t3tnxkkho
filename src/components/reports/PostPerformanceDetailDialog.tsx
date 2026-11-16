@@ -24,25 +24,61 @@ import {
   Reply,
   CalendarDays,
   MousePointerClick,
+  Trophy,
+  BarChart3,
 } from 'lucide-react'
 import { formatBRL } from '@/lib/monetization'
 import { CreatorPostPerformanceItem, postEngagementScoreOf } from '@/services/salesReports'
+import { ScoreDistribution, buildScoreDistribution, postRankInPeriod } from './scoreDistribution'
 
 /**
  * Detalhe completo de um post da aba Desempenho: métricas individuais com a
- * fórmula do score, taxas (— onde não há dado), e links "ver publicação"
- * (/post/:id) e "editar" (/compositor?edit=:id). Só dado real.
+ * fórmula do score, taxas (— onde não há dado), distribuição por faixa de
+ * score do período e posição no ranking — e links "ver publicação"
+ * (/post/:id) e "editar" (/post/:id?editar=1). Só dado real.
  */
 export function PostPerformanceDetailDialog({
   post,
   open,
   onOpenChange,
+  periodPosts,
+  periodLabel,
 }: {
   post: CreatorPostPerformanceItem | null
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Posts do período do relatório — base da distribuição e do ranking. */
+  periodPosts?: CreatorPostPerformanceItem[]
+  /** Rótulo do período exibido no ranking (ex.: "Últimos 30 dias"). */
+  periodLabel?: string
 }) {
   const navigate = useNavigate()
+
+  // Distribuição por faixa de score do CONJUNTO de posts do período e posição
+  // do post no ranking — mesma fonte de cálculo da aba Engajamento
+  // (scoreDistribution.ts, reutilizada; nada duplicado). Sem base, "—".
+  const distribution: ScoreDistribution | null = useMemo(
+    () => (periodPosts && periodPosts.length > 0 ? buildScoreDistribution(periodPosts) : null),
+    [periodPosts],
+  )
+  const rank = useMemo(
+    () =>
+      post && periodPosts && periodPosts.length > 0 ? postRankInPeriod(post, periodPosts) : null,
+    [post, periodPosts],
+  )
+  const postBand = useMemo(() => {
+    if (!post || !distribution) return null
+    const s = postEngagementScoreOf(post)
+    if (s <= distribution.t1) return 'baixo' as const
+    if (s <= distribution.t2) return 'medio' as const
+    return 'alto' as const
+  }, [post, distribution])
+  const bandLabel = { baixo: 'Baixo', medio: 'Médio', alto: 'Alto' } as const
+  const bandStyle = {
+    baixo: 'bg-zinc-400',
+    medio: 'bg-amber-400',
+    alto: 'bg-emerald-500',
+  } as const
 
   const temporal = useMemo(() => {
     // Evolução temporal só existe com created + views (a coleção posts não
@@ -160,6 +196,20 @@ export function PostPerformanceDetailDialog({
           </DialogDescription>
         </DialogHeader>
 
+        {/* Posição no ranking geral do período (só com base real) */}
+        {post && rank && (
+          <div className="rounded-xl border border-violet-200 bg-violet-50/50 p-3 flex items-center gap-2.5">
+            <Trophy className="h-4 w-4 shrink-0 text-violet-600" aria-hidden />
+            <p className="text-xs text-zinc-700">
+              <span className="font-black text-violet-700">
+                {rank.position}º de {rank.total} post{rank.total === 1 ? '' : 's'} no período
+              </span>
+              {periodLabel ? ` (${periodLabel})` : ''} — ranking por score de engajamento.
+            </p>
+          </div>
+        )}
+        {post && !rank && <p className="text-xs text-zinc-400">Posição no ranking do período: —</p>}
+
         {post && (
           <>
             <div className="grid grid-cols-2 gap-2">
@@ -192,6 +242,85 @@ export function PostPerformanceDetailDialog({
                 <Badge variant="outline" className="text-[10px] border-pink-500/40 text-pink-600">
                   Instagram
                 </Badge>
+              )}
+            </div>
+
+            {/* Distribuição por faixa de score do conjunto de posts do período —
+                mesmo cálculo de tercis da aba Engajamento (scoreDistribution.ts). */}
+            <div className="rounded-xl border border-zinc-200 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-zinc-800 flex items-center gap-1.5">
+                  <BarChart3 className="h-3.5 w-3.5 text-violet-600" aria-hidden />
+                  Distribuição por faixa de score
+                </p>
+                <Badge variant="outline" className="text-[10px] shrink-0">
+                  {distribution ? `${distribution.total} posts` : '—'}
+                </Badge>
+              </div>
+              {!distribution ? (
+                <p className="text-[11px] text-zinc-500 py-2 text-center">
+                  Posts insuficientes para calcular a distribuição (mínimo de 3 no período).
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {(
+                    [
+                      {
+                        key: 'baixo',
+                        label: 'Baixo',
+                        list: distribution.baixo,
+                        bar: 'bg-zinc-400',
+                      },
+                      {
+                        key: 'medio',
+                        label: 'Médio',
+                        list: distribution.medio,
+                        bar: 'bg-amber-400',
+                      },
+                      {
+                        key: 'alto',
+                        label: 'Alto',
+                        list: distribution.alto,
+                        bar: 'bg-emerald-500',
+                      },
+                    ] as const
+                  ).map((bucket) => {
+                    const pct = (bucket.list.length / distribution.total) * 100
+                    const isThisPost = postBand === bucket.key
+                    return (
+                      <div key={bucket.key} className="flex items-center gap-2">
+                        <span
+                          className={`text-[11px] font-medium w-12 shrink-0 ${
+                            isThisPost ? 'text-zinc-900 font-bold' : 'text-zinc-500'
+                          }`}
+                        >
+                          {bucket.label}
+                        </span>
+                        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-zinc-100">
+                          <div
+                            className={`h-full rounded-full ${bucket.bar}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <span className="text-[10px] text-zinc-400 w-14 text-right shrink-0">
+                          {bucket.list.length} post{bucket.list.length === 1 ? '' : 's'}
+                        </span>
+                        {isThisPost && (
+                          <Badge
+                            variant="outline"
+                            className="text-[9px] shrink-0 border-violet-400 text-violet-700"
+                          >
+                            este post
+                          </Badge>
+                        )}
+                      </div>
+                    )
+                  })}
+                  <p className="text-[10px] text-zinc-400">
+                    Cortes por tercil: baixo ≤ {distribution.t1} · médio ≤ {distribution.t2} · acima
+                    disso, alto
+                  </p>
+                </div>
               )}
             </div>
           </>

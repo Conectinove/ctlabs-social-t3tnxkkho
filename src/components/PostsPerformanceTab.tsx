@@ -48,6 +48,8 @@ interface PostsPerformanceTabProps {
   userId?: string
   fromDate?: string
   toDate?: string
+  /** Rótulo do período (ex.: "Últimos 30 dias") — exibido no ranking do detalhe. */
+  periodLabel?: string
 }
 
 type SortField =
@@ -71,6 +73,7 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   userId,
   fromDate,
   toDate,
+  periodLabel,
 }) => {
   const [sortField, setSortField] = useState<SortField>('revenue')
   const [sortAsc, setSortAsc] = useState<boolean>(false)
@@ -581,11 +584,13 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
         </CardContent>
       </Card>
 
-      {/* Detalhe completo do post (frente 3) */}
+      {/* Detalhe completo do post (frente 3) — período alimenta ranking e faixas */}
       <PostPerformanceDetailDialog
         post={detailPost}
         open={detailOpen}
         onOpenChange={setDetailOpen}
+        periodPosts={posts}
+        periodLabel={periodLabel}
       />
     </div>
   )

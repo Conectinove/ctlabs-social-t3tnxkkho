@@ -1503,6 +1503,17 @@ export function SalesReportsPage() {
             }
             toDate={periodPreset === 'custom' ? customTo : undefined}
             onRefresh={loadPostsPerformance}
+            periodLabel={
+              periodPreset === 'latest'
+                ? activeDailyReport?.report_date || 'Último Dia'
+                : periodPreset === '7d'
+                  ? 'Últimos 7 dias'
+                  : periodPreset === '14d'
+                    ? 'Últimos 14 dias'
+                    : periodPreset === '30d'
+                      ? 'Últimos 30 dias'
+                      : 'Período Personalizado'
+            }
           />
         </TabsContent>
 

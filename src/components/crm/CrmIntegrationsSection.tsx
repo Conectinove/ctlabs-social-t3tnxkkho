@@ -23,8 +23,15 @@ import {
   downloadLeadsForImport,
   exportLeadsToPlatform,
   listCrmSyncLog,
+  logCrmSync,
 } from '@/services/crmIntegrations'
+import {
+  isMailchimpConnected,
+  listMailchimpAudiences,
+  syncLeadsToMailchimp,
+} from '@/services/mailchimpSync'
 import { listConnectors } from '@/lib/skipConnectors'
+import { cn } from '@/lib/utils'
 
 interface SyncLogItem {
   id: string
@@ -57,6 +64,9 @@ export default function CrmIntegrationsSection() {
   const [syncLog, setSyncLog] = useState<SyncLogItem[]>([])
   const [exporting, setExporting] = useState<CrmPlatformId | CrmImportTargetId | null>(null)
   const [loadingLeads, setLoadingLeads] = useState(false)
+  const [mailchimpSyncing, setMailchimpSyncing] = useState(false)
+  const [mailchimpConnected, setMailchimpConnected] = useState(false)
+  const [mailchimpSyncDone, setMailchimpSyncDone] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
@@ -75,6 +85,93 @@ export default function CrmIntegrationsSection() {
   useEffect(() => {
     refresh()
   }, [refresh])
+
+  // Estado real de conexão do Mailchimp (toolkit dedicado ao serviço mailchimpSync)
+  useEffect(() => {
+    let cancelled = false
+    isMailchimpConnected()
+      .then((ok) => {
+        if (!cancelled) setMailchimpConnected(ok)
+      })
+      .catch(() => {
+        if (!cancelled) setMailchimpConnected(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  /**
+   * Sincroniza os leads com o Mailchimp via o serviço REAL (tools
+   * MAILCHIMP_GET_LISTS_INFO / MAILCHIMP_ADD_OR_UPDATE_LIST_MEMBER da conta
+   * conectada do usuário). Mesmo padrão do handleExport dos CRMs conectados:
+   * loading, toast de sucesso com a contagem enviada, toast amigável em falha,
+   * log em crm_sync_log (platform: 'mailchimp') e refresh do painel.
+   */
+  const handleMailchimpSync = async () => {
+    if (mailchimpSyncing) return
+    setMailchimpSyncing(true)
+    try {
+      const connected = await isMailchimpConnected()
+      setMailchimpConnected(connected)
+      if (!connected) {
+        toast({
+          title: 'Mailchimp não conectado',
+          description: 'Conecte sua conta do Mailchimp para sincronizar os leads.',
+          variant: 'destructive',
+        })
+        return
+      }
+      const leads = await getLeads()
+      if (!leads.length) {
+        toast({
+          title: 'Nenhum lead para exportar',
+          description: 'Cadastre leads no CRM antes de sincronizar com o Mailchimp.',
+        })
+        return
+      }
+      // Audiência de destino: a primeira da conta real do usuário (padrão do serviço).
+      const audiences = await listMailchimpAudiences()
+      const target = audiences[0]!
+      const result = await syncLeadsToMailchimp(target.id, leads)
+      try {
+        await logCrmSync({
+          platform: 'mailchimp',
+          status: result.exported > 0 ? 'sucesso' : 'erro',
+          leads_exported: result.exported,
+          leads_total: leads.length,
+          error_message: result.error,
+        })
+      } catch {
+        // log é best-effort: a sincronização real já aconteceu
+      }
+      if (result.exported > 0) {
+        toast({
+          title: 'Leads sincronizados com o Mailchimp',
+          description:
+            `${result.exported} de ${leads.length} lead(s) enviados à audiência "${target.name}"` +
+            (result.failed > 0 ? ` (${result.failed} falharam).` : '.') +
+            (result.noEmail > 0 ? ` ${result.noEmail} sem e-mail foram pulados.` : ''),
+        })
+        setMailchimpSyncDone(true)
+      } else {
+        toast({
+          title: 'Falha na sincronização',
+          description: result.error || 'Não foi possível enviar os leads ao Mailchimp.',
+          variant: 'destructive',
+        })
+      }
+    } catch (err) {
+      toast({
+        title: 'Falha na sincronização',
+        description: err instanceof Error ? err.message : 'Não foi possível sincronizar agora.',
+        variant: 'destructive',
+      })
+    } finally {
+      setMailchimpSyncing(false)
+      refresh()
+    }
+  }
 
   const handleExport = async (platform: CrmPlatformId) => {
     setLoadingLeads(true)
@@ -203,7 +300,7 @@ export default function CrmIntegrationsSection() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {CRM_PLATFORMS.map((platform) => {
             const connected = Boolean(connectorStates[platform.id])
             return (
@@ -240,6 +337,61 @@ export default function CrmIntegrationsSection() {
               </div>
             )
           })}
+        </div>
+
+        {/* Mailchimp: sincronização REAL via tools MAILCHIMP_* da conta conectada
+            do usuário (serviço mailchimpSync). Sem conta conectada, o
+            ConnectorButton mostra o convite para conectar — nada é simulado. */}
+        <div className="rounded-lg border p-4 space-y-3 border-amber-300/60 bg-amber-50/40">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-sm">Mailchimp</span>
+            {mailchimpConnected && (
+              <Badge
+                variant="outline"
+                className="bg-emerald-50 text-emerald-700 border-emerald-200"
+              >
+                Conectado
+              </Badge>
+            )}
+          </div>
+          <ConnectorButton
+            toolkit="mailchimp"
+            name="Mailchimp"
+            onConnected={() => setMailchimpConnected(true)}
+            onDisconnected={() => {
+              setMailchimpConnected(false)
+              setMailchimpSyncDone(false)
+            }}
+          />
+          <Button
+            size="sm"
+            className="w-full bg-amber-600 text-white hover:bg-amber-700"
+            disabled={!mailchimpConnected || mailchimpSyncing || loadingLeads}
+            onClick={() => void handleMailchimpSync()}
+          >
+            {mailchimpSyncing ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sincronizando…
+              </>
+            ) : (
+              <>
+                <Send className="mr-2 h-4 w-4" />
+                {mailchimpSyncDone
+                  ? 'Sincronizado · Sincronizar de novo'
+                  : 'Sincronizar com Mailchimp'}
+              </>
+            )}
+          </Button>
+          <p
+            className={cn(
+              'text-[11px] leading-snug',
+              mailchimpConnected ? 'text-zinc-500' : 'text-amber-700',
+            )}
+          >
+            {mailchimpConnected
+              ? 'Envia os leads do CRM (nome, e-mail, telefone, origem, status e notas) à sua audiência do Mailchimp (upsert por e-mail).'
+              : 'Conecte sua conta do Mailchimp para habilitar a sincronização real dos leads.'}
+          </p>
         </div>
 
         {syncLog.length > 0 && (

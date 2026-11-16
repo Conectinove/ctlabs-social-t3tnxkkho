@@ -31,11 +31,8 @@ import {
   Loader2,
   Zap,
 } from 'lucide-react'
-import {
-  CreatorPostPerformanceItem,
-  exportPostsEngagementToCSV,
-  postEngagementScoreOf,
-} from '@/services/salesReports'
+import { CreatorPostPerformanceItem, exportPostsEngagementToCSV } from '@/services/salesReports'
+import { buildScoreDistribution } from '@/components/reports/scoreDistribution'
 import {
   DEFAULT_WINDOW_DAYS,
   buildPeriodPerformanceSummary,
@@ -274,26 +271,11 @@ export function PostsEngagementTab({
     return summary.variations.find((v) => v.key === 'engagement') ?? null
   }, [filteredPosts])
 
-  // Distribuição de score de engajamento (curtidas + comentários×2 + reposts×3 +
-  // salvamentos×2) em tercis dos posts do usuário: baixo / médio / alto.
+  // Distribuição de score de engajamento em tercis dos posts do usuário:
+  // baixo / médio / alto. Cálculo compartilhado com o detalhe do post
+  // (PostPerformanceDetailDialog) — fonte única em scoreDistribution.ts.
   // Menos de 3 posts não tem tercil — estado honesto "—".
-  const scoreDistribution = useMemo(() => {
-    const withScores = filteredPosts.map((p) => ({ post: p, score: postEngagementScoreOf(p) }))
-    if (withScores.length < 3) return null
-    const sorted = [...withScores].sort((a, b) => a.score - b.score)
-    const cut = (t: number) =>
-      sorted[Math.min(sorted.length - 1, Math.floor(t * sorted.length))].score
-    const t1 = cut(1 / 3)
-    const t2 = cut(2 / 3)
-    return {
-      total: withScores.length,
-      t1,
-      t2,
-      baixo: withScores.filter((x) => x.score <= t1),
-      medio: withScores.filter((x) => x.score > t1 && x.score <= t2),
-      alto: withScores.filter((x) => x.score > t2),
-    }
-  }, [filteredPosts])
+  const scoreDistribution = useMemo(() => buildScoreDistribution(filteredPosts), [filteredPosts])
 
   const handleExportCSV = () => {
     exportPostsEngagementToCSV({

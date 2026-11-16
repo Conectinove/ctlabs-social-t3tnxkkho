@@ -10,7 +10,12 @@ import {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-/** Connect / reconnect / disconnect one toolkit for the signed-in user. */
+/**
+ * Connect / reconnect / disconnect one toolkit for the signed-in user.
+ * onConnected/onDisconnected: callbacks opcionais chamadas APÓS connect/
+ * disconnect bem-sucedido — 8+ telas do portal passam essas props para
+ * recarregar dados (blindagem recorrente do projeto; não remover).
+ */
 export function ConnectorButton({
   toolkit,
   name,
