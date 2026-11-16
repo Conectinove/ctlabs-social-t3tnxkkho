@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-15T16:19:06.640Z",
+  "generatedAt": "2026-11-16T13:42:25.431Z",
   "collections": [
     {
       "name": "users",
@@ -3927,6 +3927,74 @@
         "CREATE INDEX idx_crm_sync_log_owner ON crm_sync_log (owner)",
         "CREATE INDEX idx_crm_sync_log_created ON crm_sync_log (created DESC)"
       ]
+    },
+    {
+      "name": "labs_image_versions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && user = @request.auth.id",
+        "view": "@request.auth.id != '' && user = @request.auth.id",
+        "create": "@request.auth.id != '' && user = @request.auth.id",
+        "update": null,
+        "delete": "@request.auth.id != '' && user = @request.auth.id"
+      },
+      "fields": [
+        {
+          "name": "user",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "canvas",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "labs_canvases"
+        },
+        {
+          "name": "url",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "prompt",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "size",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["1024x1024", "1024x1792", "1792x1024"]
+        },
+        {
+          "name": "quality",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["standard", "hd"]
+        },
+        {
+          "name": "origin",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["original", "regenerada", "variacao", "refinada"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

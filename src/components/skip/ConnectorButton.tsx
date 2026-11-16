@@ -10,6 +10,25 @@ import {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+/**
+ * Depois do connect, o usuário pode ter voltado do consentimento já conectado
+ * (não-frame: redirect na mesma aba) — confirma o status antes de avisar.
+ * No frame, o foco na janela reaciona o efeito de status; aqui cobrimos o
+ * caso do redirect, chamando onConnected apenas se ficou de fato conectado.
+ */
+const onConnectedAfterConnect = async (
+  toolkit: string,
+  onConnected?: () => void,
+): Promise<void> => {
+  if (!onConnected) return
+  try {
+    const all = await listConnectors()
+    if (all.find((c) => c.toolkit === toolkit)?.status === 'connected') onConnected()
+  } catch {
+    // status não confirmado: o efeito de foco cobre a UI; sem callback falso
+  }
+}
+
 /** Connect / reconnect / disconnect one toolkit for the signed-in user. */
 export function ConnectorButton({
   toolkit,
@@ -21,7 +40,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
+  /** Chamado após o connect bem-sucedido (volta da tela de consentimento). */
   onConnected?: () => void
+  /** Chamado após o disconnect bem-sucedido. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -79,7 +100,9 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        onConnected?.()
+        // O consentimento volta por redirect/popup; ao focar a janela o status
+        // é recarregado e o onConnected dispara somente se ficou conectado.
+        onConnectedAfterConnect(toolkit, onConnected)
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)
