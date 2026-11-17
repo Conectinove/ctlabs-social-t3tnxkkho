@@ -195,7 +195,7 @@ export function LabsDonnaTab() {
     }
   }
 
-  const useCommand = (qc: QuickCommand) => {
+  const applyCommand = (qc: QuickCommand) => {
     if (qc.argless) {
       // /kit-marca: já é enviável — envia direto.
       void send(qc.cmd.trim())
@@ -432,7 +432,7 @@ export function LabsDonnaTab() {
               <button
                 key={qc.label}
                 type="button"
-                onClick={() => useCommand(qc)}
+                onClick={() => applyCommand(qc)}
                 disabled={busy}
                 title={qc.argless ? 'Gerar kit-marca agora' : 'Preenche o comando — digite o resto'}
                 className="rounded-full border border-pink-200 bg-pink-50 px-3 py-1.5 text-[11px] font-bold text-pink-700 transition hover:bg-pink-100 disabled:opacity-50 dark:border-pink-500/30 dark:bg-pink-500/10 dark:text-pink-300 dark:hover:bg-pink-500/20"

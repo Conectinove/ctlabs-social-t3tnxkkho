@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { FileText, Users, Wallet, CalendarClock, ChevronRight, type LucideIcon } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { pb } from '@/lib/pocketbase/client'
+import PageHeader from '@/components/PageHeader'
 import { useAuth } from '@/contexts/AuthContext'
 import { getLeadRevenueSummary } from '@/services/leadRevenue'
 import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
@@ -183,15 +184,13 @@ const DashboardPage = () => {
 
   return (
     <div className="container mx-auto max-w-5xl px-3 py-4 sm:px-6 sm:py-6 space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-xl sm:text-2xl font-bold">Meu painel</h1>
-        <p className="text-sm text-muted-foreground">
-          Resumo do seu desempenho. Toque em um card para ver o detalhe.
-        </p>
-        {error && (
-          <p className="text-xs text-destructive">Não foi possível carregar alguns dados agora.</p>
-        )}
-      </header>
+      <PageHeader
+        title="Meu painel"
+        subtitle="Resumo do seu desempenho — toque em um card para ver o detalhe"
+      />
+      {error && (
+        <p className="text-xs text-destructive">Não foi possível carregar alguns dados agora.</p>
+      )}
 
       {/* Filtro de período — mesmo padrão ToggleGroup da aba Leads de /relatorios */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

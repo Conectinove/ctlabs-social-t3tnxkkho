@@ -35,6 +35,7 @@ import { communityImageUrl } from '@/lib/media'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
+import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
 import { cn } from '@/lib/utils'
 
 export default function CommunitiesPage() {
@@ -164,6 +165,22 @@ export default function CommunitiesPage() {
       (c) => c.name.toLowerCase().includes(q) || c.description?.toLowerCase().includes(q),
     )
   }, [items, myCommunities, activeTab, search])
+
+  // Dados REAIS das comunidades para o Resumo com IA (padrão do dashboard).
+  const aiDados = useMemo(() => {
+    const totalMembers = items.reduce((acc, c) => acc + (c.members_count || 0), 0)
+    const topCommunities = [...items]
+      .sort((a, b) => (b.members_count || 0) - (a.members_count || 0))
+      .slice(0, 5)
+      .map((c) => `- ${c.name}: ${c.members_count || 0} membros`)
+      .join('\n')
+    return [
+      `Total de comunidades: ${items.length}`,
+      `Minhas comunidades: ${myCommunities.length}`,
+      `Total de membros (soma): ${totalMembers}`,
+      topCommunities ? `Maiores comunidades:\n${topCommunities}` : 'Maiores comunidades: nenhuma',
+    ].join('\n')
+  }, [items, myCommunities])
   const create = async (event: React.FormEvent) => {
     event.preventDefault()
     setSaving(true)
@@ -219,6 +236,16 @@ export default function CommunitiesPage() {
         <p className="mt-2 max-w-xl text-sm text-violet-100">
           Converse sobre seus streams favoritos, compartilhe publicações e conheça novos criadores.
         </p>
+      </div>
+
+      {/* Resumo com IA — dados reais das comunidades */}
+      <div className="px-4 pt-4 sm:px-6">
+        <AiSummaryCard
+          payload={{
+            titulo: 'Comunidades',
+            dados: aiDados,
+          }}
+        />
       </div>
 
       {/* Barra de busca e abas */}

@@ -43,6 +43,7 @@ import { LabsFirecrawlDialog } from '@/components/labs/LabsFirecrawlDialog'
 import { LabsSkillsDialog, LabsStylesDialog } from '@/components/labs/LabsLibraryDialogs'
 import { LabsTemplateGalleryDialog } from '@/components/labs/LabsTemplateGalleryDialog'
 import { LabsHelpDialog } from '@/components/labs/LabsHelpDialog'
+import PageHeader from '@/components/PageHeader'
 import { LabsCreativesMode } from '@/components/labs/LabsCreativesMode'
 import { LabsAssistantTab } from '@/components/labs/LabsAssistantTab'
 import { LabsDonnaTab } from '@/components/labs/LabsDonnaTab'
@@ -391,13 +392,13 @@ export default function LabsPage() {
       {/* ---------------------------------------------- header sticky */}
       <div className="sticky top-0 z-30 border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/90">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-violet-600" aria-hidden />
-            <h1 className="text-lg font-black tracking-tight text-zinc-900 dark:text-white">
+          <div className="flex min-w-0 items-center gap-2">
+            <Sparkles className="h-5 w-5 shrink-0 text-violet-600" aria-hidden />
+            <h1 className="truncate text-lg font-black tracking-tight text-zinc-900 dark:text-white">
               Ctlabs Labs
             </h1>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <Button
               variant="ghost"
               size="sm"
@@ -492,12 +493,10 @@ export default function LabsPage() {
 
         {/* ---------------------------------------------- header padrão da aba */}
         <div className="mb-6">
-          <h2 className="text-xl font-black tracking-tight text-zinc-900 dark:text-white">
-            {LABS_TAB_HEADERS[tab].title}
-          </h2>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            {LABS_TAB_HEADERS[tab].description}
-          </p>
+          <PageHeader
+            title={LABS_TAB_HEADERS[tab].title}
+            subtitle={LABS_TAB_HEADERS[tab].description}
+          />
         </div>
 
         {tab === 'assistente' ? (

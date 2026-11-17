@@ -13,6 +13,7 @@ import { checkIsBlocked, getMyBlockRelationshipIds } from '@/services/blocks'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
+import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
 import { timeAgo, messageAudioUrl } from '@/lib/media'
 import { cn } from '@/lib/utils'
 import pb from '@/lib/pocketbase/client'
@@ -183,6 +184,23 @@ export default function ConversationsPage() {
     })
   }, [users, search, userStats.lastMessageTimes])
 
+  // Dados REAIS das conversas para o Resumo com IA (padrão do dashboard).
+  const aiDados = useMemo(() => {
+    if (!user) return ''
+    const unreadTotal = Object.values(userStats.unreadCounts).reduce((a, b) => a + b, 0)
+    const contactsWithUnread = Object.values(userStats.unreadCounts).filter((n) => n > 0).length
+    const awaitingMyReply = messages.filter((m) => m.recipient === user.id && !m.read).length
+    const sentUnread = messages.filter((m) => m.sender === user.id && !m.read).length
+    return [
+      `Contatos na lista: ${users.length}`,
+      `Total de mensagens trocadas: ${messages.length}`,
+      `Mensagens não lidas recebidas: ${unreadTotal}`,
+      `Contatos com não lidas: ${contactsWithUnread}`,
+      `Pendências de resposta (recebidas não lidas): ${awaitingMyReply}`,
+      `Mensagens enviadas ainda não lidas: ${sentUnread}`,
+    ].join('\n')
+  }, [messages, users, userStats.unreadCounts, user])
+
   const conversation = useMemo(
     () =>
       selected && user
@@ -243,6 +261,16 @@ export default function ConversationsPage() {
   return (
     <div className="mx-auto min-h-screen w-full max-w-[940px] sm:border-x border-zinc-200 bg-white">
       <PageHeader title="Conversas" subtitle="Mensagens privadas individuais" />
+      {!loading && aiDados && (
+        <div className="p-4 pb-0">
+          <AiSummaryCard
+            payload={{
+              titulo: 'Mensagens · Conversas',
+              dados: aiDados,
+            }}
+          />
+        </div>
+      )}
       {loading ? (
         <div className="grid h-72 place-items-center">
           <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Loader2, ShieldCheck, Trash2, CheckCircle2, FileQuestion } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
@@ -6,6 +6,7 @@ import EmptyState from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/hooks/use-toast'
+import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
 import { postAudioUrl, postImageUrl, timeAgo } from '@/lib/media'
 import {
   ModerationReport,
@@ -106,12 +107,39 @@ export default function ModerationPage() {
   )
   const visible = tab === 'pendentes' ? pending : resolved
 
+  // Dados REAIS da fila de moderação para o Resumo com IA (padrão do dashboard).
+  const aiDados = useMemo(() => {
+    const byReason: Record<string, number> = {}
+    pending.forEach((r) => {
+      const label = reasonLabel(r.reason)
+      byReason[label] = (byReason[label] || 0) + 1
+    })
+    const byReasonText = Object.entries(byReason)
+      .sort((a, b) => b[1] - a[1])
+      .map(([label, count]) => `- ${label}: ${count}`)
+      .join('\n')
+    return [
+      `Denúncias pendentes: ${pending.length}`,
+      `Denúncias já analisadas: ${resolved.length}`,
+      `Posts ainda existentes (denunciados): ${pending.filter((r) => r.post).length}`,
+      byReasonText ? `Pendentes por motivo:\n${byReasonText}` : 'Pendentes por motivo: nenhuma',
+    ].join('\n')
+  }, [pending, resolved])
+
   return (
     <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200">
       <PageHeader
         title="Moderação"
         subtitle={`${pending.length} denúncia${pending.length === 1 ? '' : 's'} aguardando análise`}
       />
+      <div className="px-4 pb-0 pt-4 sm:px-6">
+        <AiSummaryCard
+          payload={{
+            titulo: 'Moderação · Fila de denúncias',
+            dados: aiDados,
+          }}
+        />
+      </div>
       <div className="sticky top-[68px] z-10 border-b bg-white px-4 py-3 max-lg:top-[122px] sm:px-6">
         <div className="flex gap-2">
           {(

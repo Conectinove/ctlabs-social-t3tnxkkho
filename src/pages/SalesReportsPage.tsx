@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/PageHeader'
+import { Skeleton } from '@/components/ui/skeleton'
 import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/contexts/AuthContext'
@@ -1006,9 +1007,7 @@ export function SalesReportsPage() {
             </CardHeader>
             <CardContent>
               {loadingDaily ? (
-                <div className="py-8 text-center text-xs text-muted-foreground">
-                  Carregando dados do relatório diário...
-                </div>
+                <Skeleton className="h-40 w-full" />
               ) : !aggregatedDailyData ? (
                 <div className="py-8 text-center text-xs text-muted-foreground">
                   Nenhum relatório diário gerado ainda. Clique em &quot;Consolidar Agora&quot; acima
@@ -1286,9 +1285,7 @@ export function SalesReportsPage() {
             </CardHeader>
             <CardContent>
               {loadingMonthly ? (
-                <div className="py-8 text-center text-xs text-muted-foreground">
-                  Carregando relatório mensal...
-                </div>
+                <Skeleton className="h-40 w-full" />
               ) : !activeMonthlyReport ? (
                 <div className="py-8 text-center text-xs text-muted-foreground">
                   Nenhum relatório mensal gerado até o momento. Clique em &quot;Consolidar Mês&quot;
