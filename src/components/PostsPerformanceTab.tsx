@@ -42,7 +42,7 @@ import {
 } from '@/services/engagementTracking'
 import ExecutivePerformanceBlock from '@/components/reports/ExecutivePerformanceBlock'
 import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
-import { buildPostsPerformanceAiPayload } from '@/components/reports/postsPerformanceAi.ts'
+import { buildPostsPerformanceAiPayload } from '@/components/reports/postsPerformanceAi'
 import EngagementHeatmap from '@/components/reports/EngagementHeatmap'
 import NetworkShareComparison from '@/components/reports/NetworkShareComparison'
 import { buildPeriodPerformanceSummary } from '@/lib/performanceComparison'
@@ -99,6 +99,14 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
   const [compareOpen, setCompareOpen] = useState(false)
   const [swappingSide, setSwappingSide] = useState<'a' | 'b' | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
+
+  // Frente 2: payload do card ✨ "Desempenho dos posts" — derivado de dados REAIS
+  // já carregados pela aba (posts + share_events). useMemo ANTES dos early-returns
+  // de loading/vazio (mesmo padrão hooks-safe de ModerationPage).
+  const aiPayload = useMemo(
+    () => buildPostsPerformanceAiPayload(posts, shareEvents),
+    [posts, shareEvents],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -327,6 +335,9 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Card ✨ Resumo com IA — "Desempenho dos posts" */}
+      <AiSummaryCard payload={{ titulo: 'Desempenho dos posts', dados: aiPayload }} />
+
       {/* Comparativo de engajamento por rede de publicação (LinkedIn/Telegram/Facebook) */}
       <NetworkShareComparison
         counts={shareCounts}
