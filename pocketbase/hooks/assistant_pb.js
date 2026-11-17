@@ -56,13 +56,24 @@ routerAdd(
       conversationId = body.conversation_id.trim()
     }
 
+    // Canal único de chat: o cliente escolhe o agente nativo pelo slug
+    // (ctlabs-manager padrão; donna-studio para a aba DONNA STUDIO).
+    let slug = 'ctlabs-manager'
+    if (typeof body.agent === 'string') {
+      const requested = body.agent.trim()
+      if (requested === 'donna-studio') slug = 'donna-studio'
+      else if (requested && requested !== 'ctlabs-manager') {
+        return e.badRequestError('Agente desconhecido: ' + requested)
+      }
+    }
+
     try {
       // Pré-resolve a conversa para enviar o id no header antes do 1º byte.
-      const conv = $ai.agent('ctlabs-manager').getOrCreateConversation({
+      const conv = $ai.agent(slug).getOrCreateConversation({
         user_id: auth.id,
         id: conversationId,
       })
-      const iter = $ai.agent('ctlabs-manager').chat({
+      const iter = $ai.agent(slug).chat({
         user_id: auth.id,
         conversation_id: conv.id,
         message: message,

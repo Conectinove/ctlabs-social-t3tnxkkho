@@ -4,6 +4,9 @@
 import pb from '@/lib/pocketbase/client'
 
 export const ASSISTANT_AGENT_SLUG = 'ctlabs-manager'
+export const DONNA_AGENT_SLUG = 'donna-studio'
+/** Slugs aceitos pelo hook assistant_pb.js (canal único de chat). */
+export const ASSISTANT_AGENT_SLUGS = [ASSISTANT_AGENT_SLUG, DONNA_AGENT_SLUG] as const
 
 export interface AssistantConversation {
   id: string
@@ -131,6 +134,8 @@ export const listAssistantMessages = async (
 export interface ChatStreamOptions {
   message: string
   conversationId?: string | null
+  /** Agente nativo a falar (default: ctlabs-manager; DONNA STUDIO: donna-studio). */
+  agent?: string
   onToken: (text: string) => void
   onConversationId?: (id: string) => void
   signal?: AbortSignal
@@ -172,6 +177,7 @@ export const streamAssistantChat = async (opts: ChatStreamOptions): Promise<void
     body: JSON.stringify({
       message: opts.message,
       conversation_id: opts.conversationId || undefined,
+      agent: opts.agent || undefined,
     }),
     signal: opts.signal,
   })

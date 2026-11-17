@@ -45,14 +45,16 @@ import { LabsTemplateGalleryDialog } from '@/components/labs/LabsTemplateGallery
 import { LabsHelpDialog } from '@/components/labs/LabsHelpDialog'
 import { LabsCreativesMode } from '@/components/labs/LabsCreativesMode'
 import { LabsAssistantTab } from '@/components/labs/LabsAssistantTab'
+import { LabsDonnaTab } from '@/components/labs/LabsDonnaTab'
 import LabsSuperAgentTab from '@/components/labs/LabsSuperAgentTab'
 
-type LabsTab = 'estudio' | 'assistente' | 'superagente'
+type LabsTab = 'estudio' | 'assistente' | 'donna' | 'superagente'
 
 const LABS_TABS: { id: LabsTab; label: string; icon: typeof Sparkles }[] = [
   { id: 'estudio', label: 'Estúdio de mídia IA', icon: Sparkles },
   { id: 'assistente', label: 'Assistente', icon: Bot },
-  { id: 'superagente', label: 'Super Agente', icon: Wand2 },
+  { id: 'donna', label: 'DONNA STUDIO', icon: Wand2 },
+  { id: 'superagente', label: 'Super Agente', icon: Sparkle },
 ]
 
 const LABS_TAB_HEADERS: Record<LabsTab, { title: string; description: string }> = {
@@ -69,10 +71,15 @@ const LABS_TAB_HEADERS: Record<LabsTab, { title: string; description: string }> 
     title: 'Super Agente Criador',
     description: 'Pacote completo de conteúdo: título, legenda, hashtags e melhores horários.',
   },
+  donna: {
+    title: 'DONNA STUDIO',
+    description:
+      'Direção criativa: imagens, fotos, carrosséis, adaptação por rede e calendários. Vídeo e áudio viram roteiro/plano.',
+  },
 }
 
 const isLabsTab = (v: string | null): v is LabsTab =>
-  v === 'estudio' || v === 'assistente' || v === 'superagente'
+  v === 'estudio' || v === 'assistente' || v === 'donna' || v === 'superagente'
 
 // ---------------------------------------------------------------------
 // Modos de mídia disponíveis no Labs
@@ -496,6 +503,10 @@ export default function LabsPage() {
         {tab === 'assistente' ? (
           <div className="mb-10">
             <LabsAssistantTab />
+          </div>
+        ) : tab === 'donna' ? (
+          <div className="mb-10">
+            <LabsDonnaTab />
           </div>
         ) : tab === 'superagente' ? (
           <div className="mb-10">
