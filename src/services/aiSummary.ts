@@ -19,7 +19,8 @@ export { isOpenAiConnected }
 
 const SYSTEM_PROMPT = `Você é analista de dados do portal Ctlabs Social. Recebe métricas REAIS de uma tela, em texto estruturado, e responde EXCLUSIVAMENTE um JSON válido, sem texto ao redor, no formato:
 {"paragraph": "um parágrafo curto (3 a 5 frases) em português explicando o que os números dizem", "recommendations": ["1 a 2 recomendações curtas e acionáveis em português"]}
-Regras: use SOMENTE os números recebidos; não invente dados que não estão no texto; quando um valor for "—", trate como sem dado (não invente causa); português do Brasil, tom direto.`
+Regras: use SOMENTE os números recebidos; não invente dados que não estão no texto; quando um valor for "—", trate como sem dado (não invente causa); português do Brasil, tom direto.
+Quando a tela for o FUNIL DE VENDAS, o "paragraph" deve ser um diagnóstico do funil: identificar o maior gargalo de conversão (etapa com maior perda relativa), onde os leads se acumulam e comparar as etapas com maior perda. As "recommendations" devem dar 1–2 ações práticas para as etapas com problema. Resposta curta, em português do Brasil.`
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 

@@ -3,6 +3,8 @@ import { Filter, ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { CRM_STATUS_LABELS } from '@/services/crm'
 import { CrmLeadStatus } from '@/types'
+import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
+import { buildSalesFunnelAiPayload } from './salesFunnelAi'
 
 /**
  * Funil de vendas VISUAL — degrau (largura decrescente) com as etapas reais
@@ -85,6 +87,25 @@ export function SalesFunnelChart({ leads, periodLabel }: SalesFunnelChartProps) 
   const won = leads.filter((l) => l.status === 'ganho').length
   const lost = leads.filter((l) => l.status === PERDIDO).length
 
+  // Card ✨ da IA do funil: payload REAL derivado dos MESMOS leads carregados
+  // e filtrados pela aba — nenhuma consulta duplicada, nenhum número inventado.
+  // useMemo antes dos early-returns (padrão hooks-safe de ModerationPage).
+  const aiPayload = useMemo(
+    () =>
+      buildSalesFunnelAiPayload(
+        leads.map((l) => ({
+          id: '',
+          creator: '',
+          name: '',
+          status: l.status as CrmLeadStatus,
+          created: l.created,
+          updated: l.created,
+        })),
+        periodLabel || 'todo o período',
+      ),
+    [leads, periodLabel],
+  )
+
   if (total === 0) {
     return (
       <Card className="border shadow-sm">
@@ -100,7 +121,8 @@ export function SalesFunnelChart({ leads, periodLabel }: SalesFunnelChartProps) 
         <CardContent className="pt-0">
           <p className="py-8 text-center text-sm text-muted-foreground">—</p>
           <p className="text-center text-xs text-muted-foreground -mt-6 pb-6">
-            Nenhum lead no período selecionado.
+            Nenhum lead no período — a análise com IA fica disponível quando houver leads nos
+            filtros.
           </p>
         </CardContent>
       </Card>
@@ -122,6 +144,7 @@ export function SalesFunnelChart({ leads, periodLabel }: SalesFunnelChartProps) 
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-0 space-y-2">
+        <AiSummaryCard payload={{ titulo: 'Funil de vendas', dados: aiPayload }} />
         {steps.map((step, i) => (
           <div key={step.status} className="flex items-center gap-2">
             <div
