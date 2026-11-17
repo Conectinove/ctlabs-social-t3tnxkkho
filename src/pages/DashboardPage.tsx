@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader'
 import { useAuth } from '@/contexts/AuthContext'
 import { getLeadRevenueSummary } from '@/services/leadRevenue'
 import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
+import { AiPersonalAnalysis } from '@/components/dashboard/AiPersonalAnalysis'
 import PeriodFilter, {
   periodWindow,
   inPeriod,
@@ -259,8 +260,29 @@ const DashboardPage = () => {
           }
         />
       </div>
+
+      {/* Diagnóstico personalizado em streaming sobre os dados REAIS do
+          período (mesmas métricas dos 4 cards acima), via canal real da IA */}
+      <AiPersonalAnalysis
+        periodLabel={w.label}
+        payload={[
+          `Posts publicados no período: ${m.publishedCount}`,
+          `Engajamento médio por post: ${m.avgEngagement ?? 'sem engajamento registrado'} (curtidas + comentários + reposts)`,
+          `Leads novos no período: ${m.leadsTotal}`,
+          `Leads ganhos no período: ${leadsWonCount(m)}`,
+          `Conversão de leads: ${m.leadsConversion === null ? 'sem conversão registrada' : `${m.leadsConversion}%`}`,
+          `Receita no período: ${m.revenueCents === null ? 'sem vendas registradas' : formatBRL(m.revenueCents)}`,
+          `Posts agendados no período: ${m.scheduled.length}`,
+        ].join('\n')}
+      />
     </div>
   )
+}
+
+/** Leads ganhos no período — deriva da conversão (leadsTotal × taxa). */
+function leadsWonCount(m: ReturnType<typeof computeMetrics>): number {
+  if (m.leadsConversion === null) return 0
+  return Math.round((m.leadsTotal * m.leadsConversion) / 100)
 }
 
 export default DashboardPage

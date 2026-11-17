@@ -24,7 +24,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { useToast } from '@/hooks/use-toast'
-import { MessageCircle, Send, CalendarClock, AlertTriangle, Loader2 } from 'lucide-react'
+import { MessageCircle, Send, CalendarClock, AlertTriangle, Loader2, Sparkles } from 'lucide-react'
+import { AiMessageGenerator } from '@/components/crm/AiMessageGenerator'
 import type { CrmLead } from '@/types'
 import { execute } from '@/lib/skipConnectors'
 import { recordEmailSend } from '@/services/engagementTracking'
@@ -58,6 +59,7 @@ export function BulkWhatsAppDialog({ leads, open, onOpenChange, onSent }: BulkWh
   const [outcomes, setOutcomes] = useState<SendOutcome[]>([])
   const [sending, setSending] = useState<boolean>(false)
   const [progress, setProgress] = useState<{ done: number; total: number }>({ done: 0, total: 0 })
+  const [aiOpen, setAiOpen] = useState<boolean>(false)
 
   // Conta WhatsApp conectada (mesma verificação do SendLeadEmailDialog).
   const [whatsappConnected, setWhatsappConnected] = useState<boolean | null>(null)
@@ -268,6 +270,29 @@ export function BulkWhatsAppDialog({ leads, open, onOpenChange, onSent }: BulkWh
 
         {phase === 'compose' && (
           <div className="space-y-3">
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setAiOpen((v) => !v)}
+                className="flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-violet-300 hover:underline"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {aiOpen ? 'Ocultar geração com IA' : 'Gerar texto com IA'}
+              </button>
+              {aiOpen && (
+                <AiMessageGenerator
+                  leadName={
+                    selectedLeads.length === 1
+                      ? selectedLeads[0].name
+                      : selectedLeads.length > 1
+                        ? `${selectedLeads.length} leads selecionados`
+                        : 'os leads'
+                  }
+                  channelLabel="WhatsApp"
+                  onUse={(text) => setMessage(text)}
+                />
+              )}
+            </div>
             <div>
               <label className="text-xs font-bold text-zinc-700" htmlFor="bulk-wa-message">
                 Mensagem (use {'{{nome}}'} e {'{{email}}'} para personalizar)

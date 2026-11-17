@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Loader2, Sparkles, Gauge, AlertTriangle, ArrowRight } from 'lucide-react'
+import { Loader2, Sparkles, Gauge, AlertTriangle, ArrowRight, CalendarPlus } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
 import { streamAssistantChat, AssistantChatError } from '@/services/assistantAgent'
-import { CRM_SOURCE_LABELS, CRM_STATUS_LABELS } from '@/services/crm'
+import { createTask, CRM_SOURCE_LABELS, CRM_STATUS_LABELS } from '@/services/crm'
 import { useToast } from '@/hooks/use-toast'
 import { CrmLead } from '@/types'
 
@@ -74,6 +74,8 @@ export default function LeadAiAnalysisDialog({
   lead,
 }: LeadAiAnalysisDialogProps) {
   const { toast } = useToast()
+  const [creatingTask, setCreatingTask] = useState(false)
+  const [taskCreated, setTaskCreated] = useState(false)
   const [loading, setLoading] = useState(false)
   const [answer, setAnswer] = useState('')
   const [needsOpenAi, setNeedsOpenAi] = useState(false)
@@ -182,6 +184,36 @@ export default function LeadAiAnalysisDialog({
     )
   }
 
+  /** Grava a tarefa sugerida pela IA em crm_tasks vinculada ao lead — mesmo
+      caminho createTask que as tarefas automáticas do funil já usam hoje. */
+  const createTaskFromSuggestion = async () => {
+    if (!lead || !parsed.nextStep) return
+    setCreatingTask(true)
+    try {
+      const dueDate = new Date()
+      dueDate.setDate(dueDate.getDate() + 2)
+      await createTask({
+        lead: lead.id,
+        title: `Próximo passo (IA): ${lead.name}`,
+        description: parsed.nextStep.slice(0, 500),
+        due_date: dueDate.toISOString(),
+      })
+      toast({
+        title: 'Tarefa criada!',
+        description: `"${parsed.nextStep.slice(0, 120)}" entrou nas Datas Próximas deste lead.`,
+      })
+      setTaskCreated(true)
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao criar tarefa',
+        description: err?.message,
+        variant: 'destructive',
+      })
+    } finally {
+      setCreatingTask(false)
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
@@ -275,6 +307,21 @@ export default function LeadAiAnalysisDialog({
                     <p className="text-sm text-muted-foreground whitespace-pre-line">
                       {parsed.nextStep}
                     </p>
+                    {!loading && (
+                      <Button
+                        size="sm"
+                        onClick={createTaskFromSuggestion}
+                        disabled={creatingTask || taskCreated}
+                        className="gap-1.5"
+                      >
+                        {creatingTask ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <CalendarPlus className="h-3.5 w-3.5" />
+                        )}
+                        {taskCreated ? 'Tarefa criada' : 'Criar tarefa'}
+                      </Button>
+                    )}
                   </div>
                 )}
 

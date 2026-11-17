@@ -17,7 +17,16 @@ import { listConnectors, execute } from '@/lib/skipConnectors'
 import { markLeadContacted, recordFollowupTouch } from '@/services/crm'
 import { recordEmailSend } from '@/services/engagementTracking'
 import { CrmLead } from '@/types'
-import { Mail, MessageCircle, Send, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import {
+  Mail,
+  MessageCircle,
+  Send,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  Sparkles,
+} from 'lucide-react'
+import { AiMessageGenerator } from '@/components/crm/AiMessageGenerator'
 
 type SendChannel = 'gmail' | 'outlook' | 'whatsapp'
 
@@ -79,6 +88,7 @@ export function SendLeadEmailDialog({
   const [sending, setSending] = useState<boolean>(false)
   const [waPhoneId, setWaPhoneId] = useState<string>('')
   const [waPhoneLabel, setWaPhoneLabel] = useState<string>('')
+  const [aiOpen, setAiOpen] = useState<boolean>(false)
 
   // Checa quais canais o usuário tem conectados (Gmail, Outlook e WhatsApp).
   const checkConnectorStatus = async () => {
@@ -465,6 +475,24 @@ export function SendLeadEmailDialog({
         ) : (
           <form onSubmit={handleSend} className="space-y-4 pt-1">
             <div className="space-y-2">{CONNECTOR_OPTIONS.map(renderChannelRow)}</div>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => setAiOpen((v) => !v)}
+                className="flex items-center gap-1.5 text-xs font-bold text-violet-700 dark:text-violet-300 hover:underline"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                {aiOpen ? 'Ocultar geração com IA' : 'Gerar texto com IA'}
+              </button>
+              {aiOpen && (
+                <AiMessageGenerator
+                  leadName={lead?.name || 'o lead'}
+                  channelLabel={channel === 'whatsapp' ? 'WhatsApp' : 'e-mail'}
+                  onUse={(text) => setBody(text)}
+                />
+              )}
+            </div>
 
             {channel === 'whatsapp' && connected.whatsapp ? (
               <>

@@ -41,6 +41,8 @@ import {
   ShareEventRecord,
 } from '@/services/engagementTracking'
 import ExecutivePerformanceBlock from '@/components/reports/ExecutivePerformanceBlock'
+import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
+import { buildPostsPerformanceAiPayload } from '@/components/reports/postsPerformanceAi.ts'
 import EngagementHeatmap from '@/components/reports/EngagementHeatmap'
 import NetworkShareComparison from '@/components/reports/NetworkShareComparison'
 import { buildPeriodPerformanceSummary } from '@/lib/performanceComparison'
