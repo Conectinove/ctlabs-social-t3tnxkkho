@@ -40,6 +40,32 @@ export default function ModerationPage() {
       .finally(() => setLoading(false))
   }, [user?.is_moderator, toast])
 
+  // Derivações e hooks SEMPRE antes de qualquer early-return (ordem fixa de renderização).
+  const pending = reports.filter((item) => !item.status || item.status === 'pendente')
+  const resolved = reports.filter(
+    (item) => item.status === 'resolvida' || item.status === 'removida',
+  )
+  const visible = tab === 'pendentes' ? pending : resolved
+
+  // Dados REAIS da fila de moderação para o Resumo com IA (padrão do dashboard).
+  const aiDados = useMemo(() => {
+    const byReason: Record<string, number> = {}
+    pending.forEach((r) => {
+      const label = reasonLabel(r.reason)
+      byReason[label] = (byReason[label] || 0) + 1
+    })
+    const byReasonText = Object.entries(byReason)
+      .sort((a, b) => b[1] - a[1])
+      .map(([label, count]) => `- ${label}: ${count}`)
+      .join('\n')
+    return [
+      `Denúncias pendentes: ${pending.length}`,
+      `Denúncias já analisadas: ${resolved.length}`,
+      `Posts ainda existentes (denunciados): ${pending.filter((r) => r.post).length}`,
+      byReasonText ? `Pendentes por motivo:\n${byReasonText}` : 'Pendentes por motivo: nenhuma',
+    ].join('\n')
+  }, [pending, resolved])
+
   const resolve = async (report: ModerationReport) => {
     setActingId(report.id)
     try {
@@ -100,31 +126,6 @@ export default function ModerationPage() {
       </div>
     )
   }
-
-  const pending = reports.filter((item) => !item.status || item.status === 'pendente')
-  const resolved = reports.filter(
-    (item) => item.status === 'resolvida' || item.status === 'removida',
-  )
-  const visible = tab === 'pendentes' ? pending : resolved
-
-  // Dados REAIS da fila de moderação para o Resumo com IA (padrão do dashboard).
-  const aiDados = useMemo(() => {
-    const byReason: Record<string, number> = {}
-    pending.forEach((r) => {
-      const label = reasonLabel(r.reason)
-      byReason[label] = (byReason[label] || 0) + 1
-    })
-    const byReasonText = Object.entries(byReason)
-      .sort((a, b) => b[1] - a[1])
-      .map(([label, count]) => `- ${label}: ${count}`)
-      .join('\n')
-    return [
-      `Denúncias pendentes: ${pending.length}`,
-      `Denúncias já analisadas: ${resolved.length}`,
-      `Posts ainda existentes (denunciados): ${pending.filter((r) => r.post).length}`,
-      byReasonText ? `Pendentes por motivo:\n${byReasonText}` : 'Pendentes por motivo: nenhuma',
-    ].join('\n')
-  }, [pending, resolved])
 
   return (
     <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200">
