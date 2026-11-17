@@ -32,6 +32,7 @@ import { BulkWhatsAppDialog } from '@/components/crm/BulkWhatsAppDialog'
 import { MessageCircle, CheckSquare, Square } from 'lucide-react'
 import { LeadFollowupConfigDialog } from '@/components/crm/LeadFollowupConfigDialog'
 import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
+import { LeadOptimizationPanel } from '@/components/crm/LeadOptimizationPanel'
 import LeadAiAnalysisDialog from '@/components/crm/LeadAiAnalysisDialog'
 import CrmIntegrationsSection from '@/components/crm/CrmIntegrationsSection'
 import { LabsAssistantTab, type AssistantInitialContext } from '@/components/labs/LabsAssistantTab'
@@ -324,6 +325,9 @@ export function CrmPage() {
           ].join('\n'),
         }}
       />
+
+      {/* ⚡ Otimização de leads por IA (pipeline inteiro, canal real OpenAI) */}
+      <LeadOptimizationPanel leads={leads} onOpenLead={handleOpenAiAnalysis} />
 
       {/* Resumo visual do Funil */}
       <CrmFunnelDashboard

@@ -21,9 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após o connect terminar com sucesso (para a tela recarregar o estado). */
+  /** Chamado após conectar com sucesso (padrão das telas do portal). */
   onConnected?: () => void
-  /** Chamado após o disconnect terminar com sucesso. */
+  /** Chamado após desconectar com sucesso. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -81,13 +81,6 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
-        // Revalida o status real (tokens novos/expirados) antes de avisar a tela.
-        try {
-          const all = await listConnectors()
-          setStatus(all.find((c) => c.toolkit === toolkit)?.status ?? null)
-        } catch {
-          // A próxima carga ou o refresh no focus corrige; não bloqueia o callback.
-        }
         onConnected?.()
       }
     } catch (e: unknown) {
