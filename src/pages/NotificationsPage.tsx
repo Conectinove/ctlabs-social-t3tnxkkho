@@ -17,6 +17,8 @@ import {
   Coins,
   Contact,
   CalendarClock,
+  Share2,
+  AtSign,
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
@@ -149,7 +151,9 @@ export default function NotificationsPage() {
   const filteredItems = useMemo(() => {
     switch (activeTab) {
       case 'interactions':
-        return items.filter((i) => ['like', 'comment', 'repost', 'poll_vote'].includes(i.type))
+        return items.filter((i) =>
+          ['like', 'comment', 'repost', 'poll_vote', 'share', 'mention'].includes(i.type),
+        )
       case 'communities':
         return items.filter((i) =>
           ['community_post', 'community_member_joined', 'new_community'].includes(i.type),
@@ -175,6 +179,10 @@ export default function NotificationsPage() {
         return 'começou a seguir você'
       case 'repost':
         return 'repostou sua publicação no feed'
+      case 'share':
+        return 'compartilhou sua publicação'
+      case 'mention':
+        return 'mencionou você em uma publicação'
       case 'poll_vote':
         return 'votou na sua enquete'
       case 'tip':
@@ -228,6 +236,10 @@ export default function NotificationsPage() {
         return <MessageCircle className="h-4 w-4 text-[#4d0cff]" />
       case 'repost':
         return <Repeat2 className="h-4 w-4 text-[#4d0cff]" />
+      case 'share':
+        return <Share2 className="h-4 w-4 text-emerald-500" />
+      case 'mention':
+        return <AtSign className="h-4 w-4 text-[#ff8a00]" />
       case 'poll_vote':
         return <BarChart3 className="h-4 w-4 text-sky-500" />
       case 'tip':

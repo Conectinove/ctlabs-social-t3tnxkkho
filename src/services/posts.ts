@@ -521,12 +521,19 @@ export const deleteComment = async (commentId: string, postId: string) => {
 
 export const sharePost = async (postId: string) => {
   try {
-    const p = await pb.collection('posts').getOne<Post>(postId)
-    const count = (p.shares_count || 0) + 1
-    await pb.collection('posts').update(postId, { shares_count: count })
-    return count
+    const { registerShare } = await import('@/services/shares')
+    const post = await pb.collection('posts').getOne<Post>(postId)
+    return await registerShare(post, 'app')
   } catch (_) {
-    return 0
+    // Fallback: incrementa o contador mesmo sem conseguir registrar o evento
+    try {
+      const p = await pb.collection('posts').getOne<Post>(postId)
+      const count = (p.shares_count || 0) + 1
+      await pb.collection('posts').update(postId, { shares_count: count })
+      return count
+    } catch {
+      return 0
+    }
   }
 }
 

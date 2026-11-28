@@ -605,6 +605,8 @@ export type NotificationType =
   | 'scheduled_published'
   | 'new_lead'
   | 'post_due'
+  | 'share'
+  | 'mention'
 
 export interface NotificationItem {
   id: string
