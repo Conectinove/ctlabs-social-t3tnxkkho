@@ -126,6 +126,8 @@ export interface Post {
   boost_expires?: string | null
   boost_cost_cents?: number | null
   sponsor_amount_cents?: number
+  /** embed importado no criador de post (URL/HTML/JSON) — JSON string no banco */
+  embed?: string | Record<string, unknown> | null
   /** dados de enquete enriquecidos no cliente (não persistidos no post) */
   pollResults?: Record<number, number>
   myVote?: number | null

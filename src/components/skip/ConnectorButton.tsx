@@ -10,6 +10,15 @@ import {
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+/** A janela atual está emoldurada (preview do Skip) — o consentimento volta por returnUrl. */
+const inFrameLike = (): boolean => {
+  try {
+    return window.self !== window.top
+  } catch {
+    return true
+  }
+}
+
 /** Connect / reconnect / disconnect one toolkit for the signed-in user. */
 export function ConnectorButton({
   toolkit,
@@ -21,9 +30,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após o connect terminar com sucesso. */
+  /** Chamado após a conexão (ou reconexão) bem-sucedida. */
   onConnected?: () => void
-  /** Chamado após o disconnect terminar com sucesso. */
+  /** Chamado após a desconexão bem-sucedida. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -77,11 +86,13 @@ export function ConnectorButton({
     try {
       if (status === 'connected') {
         await disconnect(toolkit)
-        onDisconnected?.()
         setStatus('not_connected')
+        onDisconnected?.()
       } else {
         await connect(toolkit)
-        onConnected?.()
+        // Em app emoldurada o consentimento volta por returnUrl; o status real
+        // chega no refresh de foco. Chamar só quando a conexão de fato fechou.
+        if (status === 'expired' || !inFrameLike()) onConnected?.()
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)
