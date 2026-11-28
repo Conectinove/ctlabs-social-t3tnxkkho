@@ -282,8 +282,12 @@ export default function CreatePostDialog({
         if (post.embed) {
           // Pré-carrega o embed existente: sem isso o submit de edição enviaria
           // embed vazio e apagaria o embed já publicado.
+          // O embed pode chegar como string JSON (banco) ou já como objeto
+          // (post hidratado) — normaliza para objeto antes de tratar.
           try {
-            const parsed = JSON.parse(post.embed) as {
+            const rawEmbed =
+              typeof post.embed === 'string' ? post.embed : JSON.stringify(post.embed)
+            const parsed = JSON.parse(rawEmbed) as {
               kind?: string
               url?: string
               html?: string
