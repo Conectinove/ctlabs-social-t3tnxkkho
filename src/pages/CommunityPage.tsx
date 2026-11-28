@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Check, Loader2, Plus, Share2, UsersRound } from 'lucide-react'
+import { Check, Loader2, Pencil, Plus, Share2, ShieldCheck, UsersRound } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import VipBadge from '@/components/VipBadge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import EditCommunityDialog from '@/components/EditCommunityDialog'
 import { Community, CommunityMember, Post } from '@/types'
 import {
   checkIsMember,
@@ -33,10 +34,16 @@ export default function CommunityPage() {
   const [joining, setJoining] = useState(false)
   const [compose, setCompose] = useState(false)
   const [membersModalOpen, setMembersModalOpen] = useState(false)
+  const [editOpen, setEditOpen] = useState(false)
   const { user } = useAuth()
   const { openAuth } = useAuthDialog()
   const { toast } = useToast()
   const navigate = useNavigate()
+
+  const isOwner = Boolean(user && community && community.expand?.owner?.id === user.id)
+  const isAdminMaster = user?.role === 'admin_master'
+  const canEdit = isOwner || isAdminMaster
+  const editingAsAdmin = isAdminMaster && !isOwner
 
   useEffect(() => {
     const handleCommunityChange = (e: Event) => {
@@ -145,6 +152,27 @@ export default function CommunityPage() {
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {canEdit && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditOpen(true)}
+                aria-label={
+                  editingAsAdmin
+                    ? `Editar comunidade ${community.name} como admin master`
+                    : `Editar comunidade ${community.name}`
+                }
+                title={editingAsAdmin ? 'Editar comunidade (admin master)' : 'Editar comunidade'}
+                className="rounded-full text-xs font-bold text-zinc-600 hover:text-zinc-900"
+              >
+                {editingAsAdmin ? (
+                  <ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-violet-600" aria-hidden />
+                ) : (
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                )}
+                {editingAsAdmin ? 'Editar (admin)' : 'Editar'}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -308,6 +336,18 @@ export default function CommunityPage() {
             { ...post, community: community.id, expand: { ...post.expand, community } },
             ...p,
           ])
+        }
+      />
+
+      <EditCommunityDialog
+        community={community}
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        editingAsAdmin={editingAsAdmin}
+        onSaved={(updated) =>
+          setCommunity((c) =>
+            c ? { ...c, name: updated.name, description: updated.description } : c,
+          )
         }
       />
     </div>

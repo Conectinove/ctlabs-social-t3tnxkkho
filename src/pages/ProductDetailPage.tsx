@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, Loader2, ShieldCheck, ShoppingBag } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import ProfileAvatar from '@/components/ProfileAvatar'
@@ -17,7 +18,7 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { createOrder, getProduct } from '@/services/marketplace'
 import WishlistButton from '@/components/WishlistButton'
-import { productImageUrl } from '@/pages/MarketplacePage'
+import { ProductCardSkeletonGrid, productImageUrl } from '@/pages/MarketplacePage'
 import { timeAgo } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
 import { cn } from '@/lib/utils'
@@ -92,14 +93,15 @@ export default function ProductDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto grid min-h-screen w-full max-w-[660px] place-items-center border-x border-zinc-200">
-        <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
+      <div className="mx-auto min-h-dvh w-full max-w-[660px] border-x border-zinc-200">
+        <PageHeader title="Produto" back />
+        <ProductCardSkeletonGrid count={1} className="p-4 sm:p-6" />
       </div>
     )
   }
   if (!product) {
     return (
-      <div className="mx-auto min-h-screen w-full max-w-[660px] border-x border-zinc-200">
+      <div className="mx-auto min-h-dvh w-full max-w-[660px] border-x border-zinc-200">
         <PageHeader title="Produto" back />
         <p className="py-20 text-center text-sm text-zinc-400">Produto não encontrado.</p>
       </div>
@@ -111,7 +113,7 @@ export default function ProductDetailPage() {
   const isOwn = user?.id === seller?.id
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[660px] border-x border-zinc-200">
+    <div className="mx-auto min-h-dvh w-full max-w-[660px] border-x border-zinc-200">
       <PageHeader title="Produto" back />
       <div className="bg-white">
         {image ? (

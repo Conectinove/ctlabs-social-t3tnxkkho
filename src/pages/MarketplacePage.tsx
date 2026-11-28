@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Heart, Loader2, Plus, ShoppingBag } from 'lucide-react'
+import { Heart, Plus, ShoppingBag } from 'lucide-react'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
@@ -12,6 +13,31 @@ import WishlistSection from '@/components/WishlistSection'
 import { fileUrl, timeAgo } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
 import { Product } from '@/types'
+import { cn } from '@/lib/utils'
+
+/** Grade de skeletons com o estilo do portal (traços arredondados pulsantes). */
+export function ProductCardSkeletonGrid({
+  count = 6,
+  className,
+}: {
+  count?: number
+  className?: string
+}) {
+  return (
+    <div className={cn('grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:px-6', className)}>
+      {Array.from({ length: count }).map((_, index) => (
+        <div key={index} className="overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+          <Skeleton className="aspect-square w-full rounded-none" />
+          <div className="space-y-2 p-3">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-3 w-2/3" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export const productImageUrl = (product: Product) =>
   product.image ? fileUrl('products', product.id, product.image) : ''
@@ -31,7 +57,7 @@ export default function MarketplacePage() {
   }, [])
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[760px] border-x border-zinc-200">
+    <div className="mx-auto min-h-dvh w-full max-w-[760px] border-x border-zinc-200">
       <PageHeader title="Marketplace" back />
       <div className="flex gap-1 border-b border-zinc-200 bg-white px-4 pt-1 sm:px-6">
         {(
@@ -75,9 +101,7 @@ export default function MarketplacePage() {
             )}
           </div>
           {loading ? (
-            <div className="grid h-72 place-items-center">
-              <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
-            </div>
+            <ProductCardSkeletonGrid />
           ) : products.length ? (
             <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:px-6">
               {products.map((product) => (

@@ -44,6 +44,16 @@ export const createCommunity = async (data: {
   return comm
 }
 
+export const updateCommunity = async (
+  communityId: string,
+  data: { name?: string; description?: string },
+) => {
+  return await pb.collection('communities').update<Community>(communityId, {
+    ...(data.name !== undefined ? { name: data.name } : {}),
+    ...(data.description !== undefined ? { description: data.description } : {}),
+  })
+}
+
 export const checkIsMember = async (communityId: string) => {
   const currentUserId = pb.authStore.record?.id
   if (!currentUserId) return false
