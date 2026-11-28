@@ -24,7 +24,14 @@ import {
 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Post, PostBundle } from '@/types'
-import { avatarUrl, postAudioUrl, postImageUrl, postVideoUrl, timeAgo } from '@/lib/media'
+import {
+  avatarUrl,
+  postAudioUrl,
+  postImageCarouselUrls,
+  postImageUrl,
+  postVideoUrl,
+  timeAgo,
+} from '@/lib/media'
 import { renderMarkdownContent } from '@/lib/markdown'
 import { PREMIUM_PLAN, formatBRL } from '@/lib/monetization'
 import { checkIsLiked, toggleLike } from '@/services/posts'

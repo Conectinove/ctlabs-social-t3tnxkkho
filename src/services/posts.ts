@@ -241,6 +241,10 @@ export interface UpdatePostData {
   sponsorName?: string
   /** Substitui (ou limpa com '' / null) o embed importado do post. */
   embed?: string | null
+  /** Carrossel de imagens (até 5) — substitui os arquivos do campo file posts.images */
+  images?: File[]
+  /** Remove todas as imagens do carrossel do post */
+  removeImages?: boolean
 }
 
 /**

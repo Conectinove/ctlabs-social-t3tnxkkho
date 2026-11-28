@@ -71,6 +71,19 @@ const Index = () => {
   const { openAuth } = useAuthDialog()
   const navigate = useNavigate()
 
+  // Feed "Para Você": recomendação por afinidade com fallback explícito —
+  // se getRecommendedPosts falhar ou voltar vazio, cai no feed cronológico
+  // getPosts em vez de deixar a aba vazia.
+  const loadFeedWithFallback = async (): Promise<Post[]> => {
+    try {
+      const recommended = await getRecommendedPosts()
+      if (recommended.length > 0) return recommended
+    } catch {
+      // recomendação indisponível — segue para o cronológico
+    }
+    return getPosts({ perPage: 30 }).catch(() => [] as Post[])
+  }
+
   const load = async () => {
     setLoading(true)
     setNetworkError(null)
@@ -79,7 +92,7 @@ const Index = () => {
       const [items, following, suggested, comms, rContext, smartSuggs] = await withNetworkRetry(
         async () => {
           return await Promise.all([
-            getRecommendedPosts().catch(() => [] as Post[]),
+            loadFeedWithFallback(),
             user ? getFollowingIds(user.id).catch(() => [] as string[]) : Promise.resolve([]),
             getUsers({ limit: 6 }).catch(() => [] as UserType[]),
             getCommunities(4).catch(() => [] as Community[]),
