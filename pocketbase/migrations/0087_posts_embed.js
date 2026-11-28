@@ -7,7 +7,7 @@ migrate(
     const collection = app.findCollectionByNameOrId('posts')
     if (collection.fields.getByName('embed')) return
     collection.fields.add(
-      new JsonField({
+      new JSONField({
         name: 'embed',
         required: false,
         maxSize: 200000,
