@@ -322,7 +322,7 @@ export default function MobileDrawer({ open, onClose }: { open: boolean; onClose
                     onClose()
                     logout()
                   }}
-                  className="grid h-8 w-8 place-items-center rounded-full text-zinc-400 hover:bg-white hover:text-red-500"
+                  className="grid h-10 w-10 place-items-center rounded-full text-zinc-400 hover:bg-white hover:text-red-500"
                   aria-label="Encerrar sessão"
                   title="Encerrar sessão"
                 >

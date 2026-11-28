@@ -159,23 +159,24 @@ export default function RightRail() {
               </button>
             ))}
 
-            {/* Usuários ao vivo */}
+            {/* Usuários ao vivo — visual da referência: avatar com anel vermelho
+                e selo LIVE, nome em negrito, tempo decorrido à direita */}
             {liveUsers.map((person) => (
               <button
                 key={person.id}
                 onClick={() => navigate(`/live/${person.id}`)}
-                className="flex w-full items-center gap-3 text-left"
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-xl p-1 text-left transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
               >
-                <ProfileAvatar user={person} size="sm" live />
+                <ProfileAvatar user={person} size="md" live />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] font-bold">{person.name}</span>
-                  <span className="block truncate text-[11px] text-zinc-500">
-                    @{person.username} ·{' '}
-                    {STREAM_PLATFORMS.find((p) => p.id === person.stream_platform)?.label ||
-                      'canal'}
+                  <span className="block truncate text-[15px] font-black leading-tight">
+                    {person.name}
+                  </span>
+                  <span className="block truncate text-[12px] text-zinc-400">
+                    @{person.username}
                   </span>
                 </span>
-                <span className="whitespace-nowrap text-[10px] text-zinc-500">
+                <span className="whitespace-nowrap text-[11px] text-zinc-400">
                   {liveElapsed(person.stream_started)}
                 </span>
               </button>
@@ -209,22 +210,34 @@ export default function RightRail() {
               <button
                 key={community.id}
                 onClick={() => navigate(`/comunidade/${community.slug}`)}
-                className="flex w-full items-center gap-3 text-left"
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-xl text-left transition hover:bg-zinc-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
               >
                 <img
                   src={communityImageUrl(community)}
                   alt=""
-                  className="h-10 w-10 rounded-lg object-cover"
+                  width={44}
+                  height={44}
+                  loading="lazy"
+                  className="h-11 w-11 shrink-0 rounded-xl object-cover"
                 />
-                <span className="min-w-0">
-                  <span className="block truncate text-[14px] font-bold">{community.name}</span>
-                  <span className="block truncate text-[11px] text-zinc-500">
-                    por @{community.expand?.owner?.username || 'criador'} ·{' '}
-                    {community.members_count || 0} membros
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-black leading-tight">
+                    {community.name}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[12px] text-zinc-400">
+                    <span className="font-semibold text-zinc-600">
+                      @{community.expand?.owner?.username || 'criador'}
+                    </span>{' '}
+                    · {community.members_count || 0} membros
                   </span>
                 </span>
               </button>
             ))}
+            {!communities.length && (
+              <p className="text-xs text-zinc-400">
+                Nenhuma comunidade em alta ainda — crie a sua e convide a galera.
+              </p>
+            )}
           </div>
         </section>
 
@@ -239,15 +252,18 @@ export default function RightRail() {
             </span>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="space-y-1">
             {suggestions.map(({ user: person, reason }) => (
-              <div key={person.id} className="flex items-center gap-3">
+              <div
+                key={person.id}
+                className="flex min-h-[48px] items-center gap-3 rounded-xl p-1 transition hover:bg-zinc-50"
+              >
                 <button
                   onClick={() => navigate(`/perfil/${person.id}`)}
                   aria-label={`Ver perfil de ${person.name || person.username}`}
                   className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
                 >
-                  <ProfileAvatar user={person} size="sm" />
+                  <ProfileAvatar user={person} size="md" />
                 </button>
                 <button
                   onClick={() => navigate(`/perfil/${person.id}`)}
@@ -255,12 +271,12 @@ export default function RightRail() {
                   aria-label={`Perfil de ${person.name || person.username}, ${reason}`}
                 >
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="truncate text-[14px] font-bold">
+                    <span className="truncate text-[15px] font-black">
                       {person.name || person.username}
                     </span>
                     {person.is_premium && <VipBadge size="xs" />}
                   </div>
-                  <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 truncate">
+                  <div className="flex items-center gap-1.5 text-[12px] text-zinc-400 truncate">
                     <span>@{person.username}</span>
                     <span className="text-zinc-300">•</span>
                     <span className="text-[#4d0cff] dark:text-violet-400 font-semibold truncate">
@@ -276,10 +292,10 @@ export default function RightRail() {
                       ? `Deixar de seguir @${person.username}`
                       : `Seguir @${person.username}`
                   }
-                  className={`rounded-full px-3 py-1 text-[12px] font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff] ${
+                  className={`shrink-0 rounded-full px-3 py-2 text-[13px] font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff] ${
                     followed.has(person.id)
-                      ? 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
-                      : 'bg-[#4d0cff] text-white hover:bg-[#3d00dc] shadow-2xs'
+                      ? 'bg-zinc-100 text-zinc-500 hover:bg-zinc-200'
+                      : 'text-[#4d0cff] hover:bg-violet-50 dark:hover:bg-violet-950/40'
                   }`}
                 >
                   {followed.has(person.id) ? 'Seguindo' : 'Seguir'}

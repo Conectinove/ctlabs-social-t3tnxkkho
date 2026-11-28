@@ -5,6 +5,7 @@
 import { useMemo } from 'react'
 import DOMPurify from 'dompurify'
 import { Link2, Code2, Braces, AlertTriangle } from 'lucide-react'
+import EmbedMediaPreview from '@/components/embeds/EmbedMediaPreview'
 
 export type EmbedKind = 'url' | 'html' | 'json'
 
@@ -224,25 +225,13 @@ export default function EmbedRenderer({
         </div>
       )
     }
+    // Visual da referência: thumbnail com play + card da fonte; o player só
+    // carrega depois do clique (menos peso no feed, mais privacidade).
     return (
-      <div className={className}>
-        <div
-          className={`relative overflow-hidden rounded-2xl border border-zinc-200 bg-black ${
-            native.vertical ? 'aspect-[9/16] max-w-[320px]' : 'aspect-video'
-          }`}
-        >
-          <iframe
-            src={native.src}
-            title="Conteúdo incorporado"
-            className="absolute inset-0 h-full w-full"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-            allowFullScreen
-            loading="lazy"
-            referrerPolicy="no-referrer-when-downgrade"
-            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-          />
-        </div>
-      </div>
+      <EmbedMediaPreview
+        embed={parsed as PostEmbed & { kind: 'url'; url: string }}
+        className={className}
+      />
     )
   }
 

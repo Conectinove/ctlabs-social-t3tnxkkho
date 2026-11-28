@@ -17,7 +17,7 @@ import { getPosts, withPollData } from '@/services/posts'
 import { getRecommendedPosts } from '@/services/recommendationPosts'
 import { withNetworkRetry } from '@/lib/networkRetry'
 import { Button } from '@/components/ui/button'
-import { WifiOff, RotateCcw } from 'lucide-react'
+import { WifiOff, RotateCcw, Plus } from 'lucide-react'
 import {
   getRecommendationContext,
   getRecommendationReason,
@@ -263,7 +263,7 @@ const Index = () => {
   }, [])
 
   return (
-    <div className="mx-auto w-full max-w-[660px] border-x border-zinc-200/80 bg-white">
+    <div className="relative mx-auto w-full max-w-[660px] border-x border-zinc-200/80 bg-white">
       <nav className="sticky top-0 z-20 grid h-[64px] sm:h-[68px] grid-cols-3 border-b border-zinc-200 bg-white/95 px-2 backdrop-blur max-lg:top-14">
         {tabs.map((tab) => (
           <button
@@ -570,6 +570,17 @@ const Index = () => {
           )}
         </div>
       )}
+
+      {/* FAB de nova publicação — só no mobile (≥sm já tem a barra de compor
+          no topo do feed, como na referência do Club). Alvo ≥48px. */}
+      <button
+        type="button"
+        onClick={openComposer}
+        aria-label="Nova publicação"
+        className="fixed bottom-20 right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#4d0cff] text-white shadow-[0_6px_24px_rgba(77,12,255,.45)] transition hover:bg-[#3d00dc] active:scale-95 motion-reduce:transition-none lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff] focus-visible:ring-offset-2"
+      >
+        <Plus className="h-7 w-7" />
+      </button>
 
       <CreatePostDialog
         open={composeOpen}
