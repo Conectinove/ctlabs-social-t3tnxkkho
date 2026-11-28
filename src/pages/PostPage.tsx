@@ -32,6 +32,13 @@ export default function PostPage() {
           <PostCard
             post={post}
             onMetricsChange={(_, patch) => setPost((p) => (p ? { ...p, ...patch } : p))}
+            onEdit={() => {
+              // Menu "Editar" do próprio autor: reabre o dialog de edição aqui
+              // mesmo (sem depender da rota ?editar=1 vinda de outro lugar).
+              const next = new URLSearchParams(searchParams)
+              next.set('editar', '1')
+              setSearchParams(next, { replace: true })
+            }}
           />
           {/* Edição real do portal: mesmo CreatePostDialog do feed, modo edição.
               Abre só quando ?editar=1 e o visitante é o autor do post. */}
@@ -44,6 +51,10 @@ export default function PostPage() {
               }
             }}
             initialData={wantsEdit && isOwnPost ? { editPost: post } : undefined}
+            onCreated={(updated) => {
+              // Salva a edição: o post renderizado reflete o novo conteúdo na hora.
+              setPost((p) => (p ? { ...p, ...updated, id: p.id } : updated))
+            }}
           />
         </>
       ) : (

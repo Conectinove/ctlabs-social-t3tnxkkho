@@ -279,6 +279,30 @@ export default function CreatePostDialog({
         if (post.image) setExistingImage(post.image)
         if (post.images?.length) setExistingImages(post.images)
         if (post.video) setExistingVideo(post.video)
+        if (post.embed) {
+          // Pré-carrega o embed existente: sem isso o submit de edição enviaria
+          // embed vazio e apagaria o embed já publicado.
+          try {
+            const parsed = JSON.parse(post.embed) as {
+              kind?: string
+              url?: string
+              html?: string
+              data?: unknown
+            } | null
+            if (parsed?.kind === 'url' && parsed.url) {
+              setEmbedTab('url')
+              setEmbedUrl(parsed.url)
+            } else if (parsed?.kind === 'html' && parsed.html) {
+              setEmbedTab('html')
+              setEmbedHtml(parsed.html)
+            } else if (parsed?.kind === 'json' && parsed.data) {
+              setEmbedTab('json')
+              setEmbedJson(JSON.stringify(parsed.data, null, 2))
+            }
+          } catch {
+            /* embed legado/inválido: segue vazio, sem quebrar a edição */
+          }
+        }
         const scheduledAt = post.scheduled_at ? new Date(post.scheduled_at) : null
         if (scheduledAt && scheduledAt.getTime() > Date.now()) {
           setIsScheduled(true)

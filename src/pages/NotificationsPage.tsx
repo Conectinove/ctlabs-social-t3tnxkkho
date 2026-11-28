@@ -151,7 +151,9 @@ export default function NotificationsPage() {
       case 'interactions':
         return items.filter((i) => ['like', 'comment', 'repost', 'poll_vote'].includes(i.type))
       case 'communities':
-        return items.filter((i) => ['community_post', 'community_member_joined'].includes(i.type))
+        return items.filter((i) =>
+          ['community_post', 'community_member_joined', 'new_community'].includes(i.type),
+        )
       case 'revenue':
         return items.filter((i) =>
           ['tip', 'donation', 'purchase', 'bundle_purchase', 'subscription'].includes(i.type),
@@ -203,6 +205,10 @@ export default function NotificationsPage() {
         return item.expand?.community?.name
           ? `entrou na sua comunidade ${item.expand.community.name}`
           : 'entrou na sua comunidade'
+      case 'new_community':
+        return item.expand?.community?.name
+          ? `criou a comunidade ${item.expand.community.name} — confira e participe`
+          : 'criou uma nova comunidade — confira e participe'
       case 'scheduled_published':
         return 'seu post agendado foi publicado automaticamente e já está disponível no feed!'
       case 'new_lead':
@@ -236,6 +242,7 @@ export default function NotificationsPage() {
         return <Crown className="h-4 w-4 text-amber-600" />
       case 'community_post':
       case 'community_member_joined':
+      case 'new_community':
         return <Users2 className="h-4 w-4 text-[#4d0cff]" />
       case 'scheduled_published':
         return <Clock className="h-4 w-4 text-amber-600" />

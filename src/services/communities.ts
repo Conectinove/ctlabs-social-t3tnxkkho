@@ -82,6 +82,34 @@ export const createCommunity = async (data: {
     role: 'owner',
   })
 
+  // Notificar os seguidores do fundador sobre a nova comunidade (mesmo
+  // mecanismo de curtidas/comentários/seguidores: coleção notifications).
+  try {
+    const followers = await pb.collection('follows').getFullList({
+      filter: `following='${currentUserId}'`,
+      expand: 'follower',
+    })
+    const recipientIds = followers
+      .map((f: any) => f.expand?.follower?.id as string | undefined)
+      .filter((id): id is string => Boolean(id) && id !== currentUserId)
+    await Promise.all(
+      recipientIds.map((recipientId) =>
+        pb
+          .collection('notifications')
+          .create({
+            user: recipientId,
+            actor: currentUserId,
+            type: 'new_community',
+            community: comm.id,
+            read: false,
+          })
+          .catch(() => {}),
+      ),
+    )
+  } catch {
+    /* falha na notificação não bloqueia a criação da comunidade */
+  }
+
   return comm
 }
 

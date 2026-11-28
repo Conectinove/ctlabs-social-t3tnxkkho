@@ -600,6 +600,7 @@ export type NotificationType =
   | 'event_live'
   | 'community_post'
   | 'community_member_joined'
+  | 'new_community'
   | 'bundle_purchase'
   | 'scheduled_published'
   | 'new_lead'
