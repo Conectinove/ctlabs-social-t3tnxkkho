@@ -37,7 +37,11 @@ import LeadAiAnalysisDialog from '@/components/crm/LeadAiAnalysisDialog'
 import CrmIntegrationsSection from '@/components/crm/CrmIntegrationsSection'
 import { LabsAssistantTab, type AssistantInitialContext } from '@/components/labs/LabsAssistantTab'
 import { ConnectorButton } from '@/components/skip/ConnectorButton'
-import { nextFollowupTouchNumber } from '@/services/crm'
+import {
+  nextFollowupTouchNumber,
+  crmLeadMatchesFilters,
+  crmActiveFilterCount,
+} from '@/services/crm'
 import {
   Users,
   UserPlus,
@@ -73,6 +77,9 @@ export function CrmPage() {
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [selectedStatus, setSelectedStatus] = useState<CrmLeadStatus | null>(null)
   const [selectedSource, setSelectedSource] = useState<string>('all')
+  // Período de criação (data inicial e/ou final) — combinável com os demais filtros
+  const [dateFrom, setDateFrom] = useState<string>('')
+  const [dateTo, setDateTo] = useState<string>('')
   const [activeTab, setActiveTab] = useState<'lista' | 'funil' | 'tarefas' | 'assistente'>('lista')
   const [viewMode, setViewMode] = useState<'lista' | 'kanban'>('lista')
 
@@ -153,22 +160,65 @@ export function CrmPage() {
     loadData()
   }, [])
 
-  // Filtragem dos leads
-  const filteredLeads = useMemo(() => {
-    return leads.filter((lead) => {
-      if (selectedStatus && lead.status !== selectedStatus) return false
-      if (selectedSource !== 'all' && lead.source !== selectedSource) return false
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase()
-        const matchesName = lead.name.toLowerCase().includes(q)
-        const matchesEmail = lead.email ? lead.email.toLowerCase().includes(q) : false
-        const matchesPhone = lead.phone ? lead.phone.toLowerCase().includes(q) : false
-        const matchesNotes = lead.notes ? lead.notes.toLowerCase().includes(q) : false
-        if (!matchesName && !matchesEmail && !matchesPhone && !matchesNotes) return false
-      }
-      return true
-    })
-  }, [leads, selectedStatus, selectedSource, searchQuery])
+  // Filtragem dos leads — os filtros COMBINAM entre si (texto + etapa + origem +
+  // período de criação). A lógica mora em services/crm.ts e é reusada no kanban.
+  const filters = useMemo(
+    () => ({
+      query: searchQuery,
+      status: selectedStatus,
+      source: selectedSource === 'all' ? null : selectedSource,
+      dateFrom,
+      dateTo,
+    }),
+    [searchQuery, selectedStatus, selectedSource, dateFrom, dateTo],
+  )
+  const filteredLeads = useMemo(
+    () => leads.filter((lead) => crmLeadMatchesFilters(lead, filters)),
+    [leads, filters],
+  )
+  const hasActiveFilters = crmActiveFilterCount(filters) > 0
+  const clearAllFilters = () => {
+    setSearchQuery('')
+    setSelectedStatus(null)
+    setSelectedSource('all')
+    setDateFrom('')
+    setDateTo('')
+  }
+  // Chips removíveis dos filtros ativos (um por filtro, com X para remover)
+  const activeFilterChips = useMemo(() => {
+    const chips: { key: string; label: string; onRemove: () => void }[] = []
+    if (searchQuery.trim())
+      chips.push({
+        key: 'query',
+        label: `Busca: "${searchQuery.trim()}"`,
+        onRemove: () => setSearchQuery(''),
+      })
+    if (selectedStatus)
+      chips.push({
+        key: 'status',
+        label: `Etapa: ${CRM_STATUS_LABELS[selectedStatus]?.label || selectedStatus}`,
+        onRemove: () => setSelectedStatus(null),
+      })
+    if (selectedSource !== 'all')
+      chips.push({
+        key: 'source',
+        label: `Origem: ${CRM_SOURCE_LABELS[selectedSource as CrmLeadSource] || selectedSource}`,
+        onRemove: () => setSelectedSource('all'),
+      })
+    if (dateFrom)
+      chips.push({
+        key: 'dateFrom',
+        label: `De: ${new Date(`${dateFrom}T00:00:00`).toLocaleDateString('pt-BR')}`,
+        onRemove: () => setDateFrom(''),
+      })
+    if (dateTo)
+      chips.push({
+        key: 'dateTo',
+        label: `Até: ${new Date(`${dateTo}T00:00:00`).toLocaleDateString('pt-BR')}`,
+        onRemove: () => setDateTo(''),
+      })
+    return chips
+  }, [searchQuery, selectedStatus, selectedSource, dateFrom, dateTo])
 
   // Ações de lead
   const handleMoveStatus = async (lead: CrmLead, nextStatus: CrmLeadStatus) => {
@@ -408,10 +458,12 @@ export function CrmPage() {
             <div className="relative min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:flex-1">
               <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
               <Input
-                placeholder="Buscar por nome, e-mail..."
+                id="crm-lead-search"
+                type="search"
+                placeholder="Buscar por nome, empresa ou e-mail..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-9 text-xs"
+                className="pl-8 h-10 text-xs"
               />
             </div>
 
@@ -421,11 +473,14 @@ export function CrmPage() {
                 setSelectedStatus(val === 'todos' ? null : (val as CrmLeadStatus))
               }
             >
-              <SelectTrigger className="h-9 text-xs min-w-[130px]">
-                <SelectValue placeholder="Status" />
+              <SelectTrigger
+                aria-label="Filtrar por etapa do funil"
+                className="h-10 text-xs min-w-[130px]"
+              >
+                <SelectValue placeholder="Etapa" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="todos">Todos os status</SelectItem>
+                <SelectItem value="todos">Todas as etapas</SelectItem>
                 {Object.entries(CRM_STATUS_LABELS).map(([k, meta]) => (
                   <SelectItem key={k} value={k}>
                     {meta.label}
@@ -435,7 +490,10 @@ export function CrmPage() {
             </Select>
 
             <Select value={selectedSource} onValueChange={setSelectedSource}>
-              <SelectTrigger className="h-9 text-xs min-w-[130px]">
+              <SelectTrigger
+                aria-label="Filtrar por origem do lead"
+                className="h-10 text-xs min-w-[130px]"
+              >
                 <SelectValue placeholder="Origem" />
               </SelectTrigger>
               <SelectContent>
@@ -447,6 +505,45 @@ export function CrmPage() {
                 ))}
               </SelectContent>
             </Select>
+
+            {/* Período de criação: combina com etapa + origem + busca */}
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="crm-date-from"
+                className="text-[11px] font-bold text-zinc-500 shrink-0"
+              >
+                De
+              </label>
+              <Input
+                id="crm-date-from"
+                type="date"
+                value={dateFrom}
+                max={dateTo || undefined}
+                onChange={(e) => setDateFrom(e.target.value)}
+                aria-label="Filtrar por data de criação inicial"
+                className="h-10 w-[140px] text-xs"
+              />
+              <label htmlFor="crm-date-to" className="text-[11px] font-bold text-zinc-500 shrink-0">
+                Até
+              </label>
+              <Input
+                id="crm-date-to"
+                type="date"
+                value={dateTo}
+                min={dateFrom || undefined}
+                onChange={(e) => setDateTo(e.target.value)}
+                aria-label="Filtrar por data de criação final"
+                className="h-10 w-[140px] text-xs"
+              />
+            </div>
+
+            <span
+              className="text-xs font-bold text-zinc-600 shrink-0"
+              aria-live="polite"
+              role="status"
+            >
+              {filteredLeads.length} de {leads.length} leads
+            </span>
 
             {activeTab === 'lista' &&
               viewMode === 'lista' &&
@@ -469,6 +566,35 @@ export function CrmPage() {
           </div>
         )}
       </div>
+
+      {/* Chips removíveis dos filtros ativos (combináveis) */}
+      {!loading && hasActiveFilters && (
+        <div className="flex flex-wrap items-center gap-2">
+          {activeFilterChips.map((chip) => (
+            <span
+              key={chip.key}
+              className="inline-flex items-center gap-1 rounded-full border border-[#4d0cff]/30 bg-[#4d0cff]/5 py-1 pl-3 pr-1 text-xs font-bold text-[#4d0cff]"
+            >
+              {chip.label}
+              <button
+                type="button"
+                onClick={chip.onRemove}
+                aria-label={`Remover filtro ${chip.label}`}
+                className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#4d0cff]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={clearAllFilters}
+            className="min-h-10 rounded-full border border-zinc-200 bg-white px-4 text-xs font-bold text-zinc-600 hover:border-zinc-300 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+          >
+            Limpar filtros
+          </button>
+        </div>
+      )}
 
       {/* Barra de ações de seleção em massa */}
       {selectionMode && (
@@ -544,6 +670,27 @@ export function CrmPage() {
       ) : viewMode === 'kanban' ? (
         loading ? (
           <Skeleton className="h-64 w-full" />
+        ) : filteredLeads.length === 0 && hasActiveFilters ? (
+          <Card className="border-dashed border-2 border-zinc-200 p-12 text-center">
+            <div className="max-w-md mx-auto space-y-3">
+              <div className="p-3 bg-violet-50 text-[#4d0cff] rounded-2xl w-fit mx-auto">
+                <Filter className="h-8 w-8" />
+              </div>
+              <h3 className="text-base font-bold text-zinc-900">Nenhum lead com esses filtros</h3>
+              <p className="text-xs text-zinc-500">
+                Nenhum contato combina com os filtros aplicados (busca, etapa, origem e/ou período).
+                Limpe-os para ver o funil completo.
+              </p>
+              <Button
+                onClick={clearAllFilters}
+                variant="outline"
+                className="min-h-10 text-xs font-bold gap-2 mt-2"
+              >
+                <X className="h-4 w-4" />
+                Limpar filtros
+              </Button>
+            </div>
+          </Card>
         ) : (
           <CrmKanban leads={filteredLeads} onMoveLead={handleMoveStatus} />
         )
@@ -561,17 +708,37 @@ export function CrmPage() {
             </Card>
           ))}
         </div>
+      ) : filteredLeads.length === 0 && hasActiveFilters ? (
+        <Card className="border-dashed border-2 border-zinc-200 p-12 text-center">
+          <div className="max-w-md mx-auto space-y-3">
+            <div className="p-3 bg-violet-50 text-[#4d0cff] rounded-2xl w-fit mx-auto">
+              <Filter className="h-8 w-8" />
+            </div>
+            <h3 className="text-base font-bold text-zinc-900">Nenhum lead com esses filtros</h3>
+            <p className="text-xs text-zinc-500">
+              Nenhum contato combina com os filtros aplicados (busca, etapa, origem e/ou período).
+              Ajuste ou limpe os filtros para ver mais leads.
+            </p>
+            <Button
+              onClick={clearAllFilters}
+              variant="outline"
+              className="min-h-10 text-xs font-bold gap-2 mt-2"
+            >
+              <X className="h-4 w-4" />
+              Limpar filtros
+            </Button>
+          </div>
+        </Card>
       ) : filteredLeads.length === 0 ? (
         <Card className="border-dashed border-2 border-zinc-200 p-12 text-center">
           <div className="max-w-md mx-auto space-y-3">
             <div className="p-3 bg-violet-50 text-[#4d0cff] rounded-2xl w-fit mx-auto">
               <Users className="h-8 w-8" />
             </div>
-            <h3 className="text-base font-bold text-zinc-900">Nenhum lead encontrado</h3>
+            <h3 className="text-base font-bold text-zinc-900">Nenhum lead cadastrado</h3>
             <p className="text-xs text-zinc-500">
-              {searchQuery || selectedStatus || selectedSource !== 'all'
-                ? 'Nenhum contato corresponde aos filtros selecionados. Tente ajustar a busca.'
-                : 'Cadastre seus primeiros contatos e clientes potenciais para iniciar o funil comercial do Ctlabs.'}
+              Cadastre seus primeiros contatos e clientes potenciais para iniciar o funil comercial
+              do Ctlabs.
             </p>
             <Button
               onClick={handleOpenNewLead}

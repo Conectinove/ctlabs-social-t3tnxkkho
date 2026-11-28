@@ -113,6 +113,62 @@ export const CRM_SOURCE_LABELS: Record<CrmLeadSource, string> = {
   outro: 'Outro Canal',
 }
 
+/**
+ * Filtros combináveis da busca avançada de leads (texto + etapa + origem +
+ * período de criação). Usados na página do CRM, tanto na visão de lista
+ * quanto no kanban — a mesma lógica alimenta as duas.
+ */
+export interface CrmLeadFilters {
+  query?: string
+  status?: CrmLeadStatus | null
+  /** null/'all' = qualquer origem */
+  source?: string | null
+  /** data de criação inicial (YYYY-MM-DD, inclusiva) */
+  dateFrom?: string
+  /** data de criação final (YYYY-MM-DD, inclusiva) */
+  dateTo?: string
+}
+
+/** O lead satisfaz TODOS os filtros ativos ao mesmo tempo (combináveis). */
+export function crmLeadMatchesFilters(lead: CrmLead, f: CrmLeadFilters): boolean {
+  if (f.status && lead.status !== f.status) return false
+  if (f.source && f.source !== 'all' && lead.source !== f.source) return false
+  const q = (f.query || '').trim().toLowerCase()
+  if (q) {
+    const matchesName = lead.name.toLowerCase().includes(q)
+    const matchesEmail = lead.email ? lead.email.toLowerCase().includes(q) : false
+    const matchesPhone = lead.phone ? lead.phone.toLowerCase().includes(q) : false
+    const matchesNotes = lead.notes ? lead.notes.toLowerCase().includes(q) : false
+    if (!matchesName && !matchesEmail && !matchesPhone && !matchesNotes) return false
+  }
+  const created = lead.created ? new Date(lead.created) : null
+  if (f.dateFrom) {
+    const from = new Date(`${f.dateFrom}T00:00:00`)
+    if (!created || created < from) return false
+  }
+  if (f.dateTo) {
+    const to = new Date(`${f.dateTo}T23:59:59.999`)
+    if (!created || created > to) return false
+  }
+  return true
+}
+
+/** Quantos filtros estão ativos (para chips removíveis e estado vazio). */
+export function crmActiveFilterCount(f: CrmLeadFilters): number {
+  let n = 0
+  if ((f.query || '').trim()) n++
+  if (f.status) n++
+  if (f.source && f.source !== 'all') n++
+  if (f.dateFrom) n++
+  if (f.dateTo) n++
+  return n
+}
+
+/** Há algum valor de filtro preenchido (mesmo sem lead carregado ainda). */
+export function crmHasFilterValues(f: CrmLeadFilters): boolean {
+  return crmActiveFilterCount(f) > 0
+}
+
 export const CRM_TASK_TYPE_LABELS: Record<string, { label: string; icon: string }> = {
   follow_up: { label: 'Follow-up', icon: 'Phone' },
   email: { label: 'E-mail', icon: 'Mail' },

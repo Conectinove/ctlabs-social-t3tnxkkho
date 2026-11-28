@@ -172,7 +172,39 @@ export default function MarketplacePage() {
 
           {loading ? (
             <ProductCardSkeletonGrid />
-          ) : products.length && filteredProducts.length ? (
+          ) : !products.length ? (
+            <EmptyState
+              icon={ShoppingBag}
+              title="Nenhum produto no marketplace"
+              description="Quando alguém da comunidade publicar um anúncio no marketplace, ele aparecerá aqui."
+              action={
+                user ? (
+                  <Button
+                    onClick={() => navigate('/marketplace/vender')}
+                    className="rounded-full bg-[#4d0cff] font-bold"
+                  >
+                    <Plus className="mr-1.5 h-4 w-4" />
+                    Anunciar primeiro produto
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : !filteredProducts.length ? (
+            <EmptyState
+              icon={Search}
+              title={`Nenhum resultado para '${query.trim()}'`}
+              description="Tente outro termo ou limpe a busca para ver todos os anúncios."
+              action={
+                <Button
+                  onClick={() => setQuery('')}
+                  className="min-h-10 rounded-full bg-[#4d0cff] font-bold"
+                >
+                  <X className="mr-1.5 h-4 w-4" />
+                  Limpar busca
+                </Button>
+              }
+            />
+          ) : (
             <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:px-6">
               {filteredProducts.map((product) => (
                 <div
@@ -219,23 +251,6 @@ export default function MarketplacePage() {
                 </div>
               ))}
             </div>
-          ) : (
-            <EmptyState
-              icon={ShoppingBag}
-              title="Nenhum produto anunciado ainda"
-              description="Quando alguém da comunidade publicar um anúncio no marketplace, ele aparecerá aqui."
-              action={
-                user ? (
-                  <Button
-                    onClick={() => navigate('/marketplace/vender')}
-                    className="rounded-full bg-[#4d0cff] font-bold"
-                  >
-                    <Plus className="mr-1.5 h-4 w-4" />
-                    Anunciar primeiro produto
-                  </Button>
-                ) : undefined
-              }
-            />
           )}
         </>
       ) : null}
