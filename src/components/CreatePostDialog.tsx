@@ -173,6 +173,9 @@ export default function CreatePostDialog({
   // Importar embed: URL nativa / HTML colado / JSON — com prévia antes de publicar
   const [embedOpen, setEmbedOpen] = useState(false)
   const [embedTab, setEmbedTab] = useState<'url' | 'html' | 'json'>('url')
+  // Snapshot do embed já publicado quando nada foi digitado nas abas: garante
+  // que o submit de edição nunca envie '' e apague um embed legado/inválido.
+  const [legacyEmbedSnapshot, setLegacyEmbedSnapshot] = useState('')
   const [embedUrl, setEmbedUrl] = useState('')
   const [embedHtml, setEmbedHtml] = useState('')
   const [embedJson, setEmbedJson] = useState('')
@@ -283,10 +286,9 @@ export default function CreatePostDialog({
           // Pré-carrega o embed existente: sem isso o submit de edição enviaria
           // embed vazio e apagaria o embed já publicado.
           // O embed pode chegar como string JSON (banco) ou já como objeto
-          // (post hidratado) — normaliza para objeto antes de tratar.
+          // (post hidratado) — normaliza para string antes de tratar.
+          const rawEmbed = typeof post.embed === 'string' ? post.embed : JSON.stringify(post.embed)
           try {
-            const rawEmbed =
-              typeof post.embed === 'string' ? post.embed : JSON.stringify(post.embed)
             const parsed = JSON.parse(rawEmbed) as {
               kind?: string
               url?: string
@@ -302,10 +304,17 @@ export default function CreatePostDialog({
             } else if (parsed?.kind === 'json' && parsed.data) {
               setEmbedTab('json')
               setEmbedJson(JSON.stringify(parsed.data, null, 2))
+            } else {
+              // Embed legado sem kind conhecido: guarda o valor bruto para o
+              // submit reenviá-lo em vez de apagá-lo.
+              setLegacyEmbedSnapshot(rawEmbed)
             }
           } catch {
-            /* embed legado/inválido: segue vazio, sem quebrar a edição */
+            // Embed não-JSON (string solta): idem — preserva no submit.
+            setLegacyEmbedSnapshot(rawEmbed)
           }
+        } else {
+          setLegacyEmbedSnapshot('')
         }
         const scheduledAt = post.scheduled_at ? new Date(post.scheduled_at) : null
         if (scheduledAt && scheduledAt.getTime() > Date.now()) {
@@ -363,6 +372,7 @@ export default function CreatePostDialog({
     setEmbedUrl('')
     setEmbedHtml('')
     setEmbedJson('')
+    setLegacyEmbedSnapshot('')
   }
 
   /** Monta o objeto de embed a partir das abas preenchidas (ou null se vazio/inválido). */
@@ -383,7 +393,7 @@ export default function CreatePostDialog({
     return null
   }
 
-  const embedValue = buildEmbedValue()
+  const embedValue = buildEmbedValue() ?? legacyEmbedSnapshot
   const embedJsonInvalid = embedTab === 'json' && embedJson.trim() !== '' && !embedValue
   const embedPreviewValue =
     embedTab === 'url' && embedUrl.trim()
