@@ -42,6 +42,15 @@ export function ProductCardSkeletonGrid({
 export const productImageUrl = (product: Product) =>
   product.image ? fileUrl('products', product.id, product.image) : ''
 
+/** Faixas de preço client-side sobre price_cents (centavos). */
+const PRICE_RANGES = [
+  { key: 'ate50', label: 'Até R$ 50', min: 0, max: 5000 },
+  { key: 'r50a200', label: 'R$ 50–200', min: 5000, max: 20000 },
+  { key: 'r200mais', label: 'R$ 200+', min: 20000, max: Infinity },
+] as const
+
+type PriceRangeKey = (typeof PRICE_RANGES)[number]['key']
+
 export default function MarketplacePage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -51,6 +60,8 @@ export default function MarketplacePage() {
   // Busca + ordenação client-side sobre a lista já carregada
   const [query, setQuery] = useState('')
   const [order, setOrder] = useState<'recent' | 'price_asc' | 'price_desc'>('recent')
+  // Faixa de preço: uma ativa por vez (chips removíveis)
+  const [priceRange, setPriceRange] = useState<PriceRangeKey | null>(null)
 
   useEffect(() => {
     getProducts()
@@ -61,18 +72,40 @@ export default function MarketplacePage() {
 
   const filteredProducts = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const list = q
-      ? products.filter(
-          (p) =>
-            p.title.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q),
-        )
-      : products
+    // Busca cobre título, descrição, vendedor (username e nome) e comunidade
+    let list = products
+    if (q) {
+      list = list.filter((p) => {
+        const haystack = [
+          p.title,
+          p.description || '',
+          p.expand?.seller?.username || '',
+          p.expand?.seller?.name || '',
+          p.expand?.community?.name || '',
+        ]
+          .join(' ')
+          .toLowerCase()
+        return haystack.includes(q)
+      })
+    }
+    if (priceRange) {
+      const range = PRICE_RANGES.find((r) => r.key === priceRange)
+      if (range) {
+        list = list.filter((p) => p.price_cents >= range.min && p.price_cents < range.max)
+      }
+    }
     const sorted = [...list]
     if (order === 'price_asc') sorted.sort((a, b) => a.price_cents - b.price_cents)
     else if (order === 'price_desc') sorted.sort((a, b) => b.price_cents - a.price_cents)
     else sorted.sort((a, b) => new Date(b.created).getTime() - new Date(a.created).getTime())
     return sorted
-  }, [products, query, order])
+  }, [products, query, order, priceRange])
+
+  const hasAnyFilter = Boolean(query.trim()) || priceRange !== null
+  const clearAllFilters = () => {
+    setQuery('')
+    setPriceRange(null)
+  }
 
   const orderChips: { key: typeof order; label: string }[] = [
     { key: 'recent', label: 'Mais recentes' },
@@ -114,14 +147,25 @@ export default function MarketplacePage() {
               Anúncios da comunidade Ctlabs. Compras são apenas simulação.
             </p>
             {user && (
-              <Button
-                size="sm"
-                onClick={() => navigate('/marketplace/vender')}
-                className="rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
-              >
-                <Plus className="mr-1.5 h-4 w-4" />
-                Vender
-              </Button>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate('/compras')}
+                  className="rounded-full font-bold"
+                >
+                  <ShoppingBag className="mr-1.5 h-4 w-4" />
+                  Minhas compras
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => navigate('/marketplace/vender')}
+                  className="rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
+                >
+                  <Plus className="mr-1.5 h-4 w-4" />
+                  Vender
+                </Button>
+              </div>
             )}
           </div>
 
@@ -133,7 +177,7 @@ export default function MarketplacePage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar por título ou descrição…"
+                placeholder="Buscar por produto, vendedor ou comunidade…"
                 aria-label="Buscar produtos no marketplace"
                 className="h-11 w-full rounded-full border border-zinc-200 bg-zinc-50 pl-9 pr-9 text-sm outline-none transition focus:border-[#4d0cff]/50 focus:bg-white focus-visible:ring-2 focus-visible:ring-[#4d0cff]/30"
               />
@@ -164,10 +208,48 @@ export default function MarketplacePage() {
                   {chip.label}
                 </button>
               ))}
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+              <span className="flex h-10 shrink-0 items-center gap-1 text-xs font-semibold text-zinc-500">
+                Preço:
+              </span>
+              {PRICE_RANGES.map((range) => {
+                const active = priceRange === range.key
+                return (
+                  <button
+                    key={range.key}
+                    onClick={() => setPriceRange(active ? null : range.key)}
+                    aria-pressed={active}
+                    className={cn(
+                      'inline-flex h-10 min-w-10 shrink-0 items-center gap-1 rounded-full border px-3.5 text-xs font-bold transition',
+                      active
+                        ? 'border-[#4d0cff] bg-[#4d0cff]/10 text-[#4d0cff]'
+                        : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900',
+                    )}
+                  >
+                    {range.label}
+                    {active && <X className="h-3.5 w-3.5" aria-hidden />}
+                    {active && <span className="sr-only">(remover filtro)</span>}
+                  </button>
+                )
+              })}
               <span className="ml-auto shrink-0 self-center text-[11px] text-zinc-400">
                 {filteredProducts.length} {filteredProducts.length === 1 ? 'produto' : 'produtos'}
               </span>
             </div>
+            {hasAnyFilter && (
+              <div className="flex items-center">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearAllFilters}
+                  className="h-10 gap-1.5 text-xs text-zinc-500 hover:text-zinc-800"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Limpar filtros
+                </Button>
+              </div>
+            )}
           </div>
 
           {loading ? (
@@ -192,15 +274,19 @@ export default function MarketplacePage() {
           ) : !filteredProducts.length ? (
             <EmptyState
               icon={Search}
-              title={`Nenhum resultado para '${query.trim()}'`}
-              description="Tente outro termo ou limpe a busca para ver todos os anúncios."
+              title={
+                query.trim()
+                  ? `Nenhum resultado para '${query.trim()}'`
+                  : 'Nenhum resultado com os filtros'
+              }
+              description="Tente outro termo, outra faixa de preço ou limpe os filtros para ver todos os anúncios."
               action={
                 <Button
-                  onClick={() => setQuery('')}
+                  onClick={clearAllFilters}
                   className="min-h-10 rounded-full bg-[#4d0cff] font-bold"
                 >
                   <X className="mr-1.5 h-4 w-4" />
-                  Limpar busca
+                  Limpar filtros
                 </Button>
               }
             />

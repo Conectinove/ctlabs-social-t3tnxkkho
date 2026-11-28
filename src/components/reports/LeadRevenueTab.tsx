@@ -12,6 +12,8 @@ import {
   AlertCircle,
   FileDown,
   Filter,
+  Receipt,
+  ShoppingBag,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { formatBRL } from '@/lib/monetization'
@@ -24,6 +26,7 @@ import {
   LeadRevenueSummary,
   RevenuePeriodComparison,
   LeadSourceRevenueRow,
+  CollectionRevenueRow,
   exportLeadRevenueToCSV,
   exportSourceRevenueToCSV,
   getLeadRevenueSummary,
@@ -201,6 +204,56 @@ export function LeadRevenueTab() {
         </Card>
       </div>
 
+      {/* Ticket médio POR VENDA (sobre as vendas reais das 7 coleções) */}
+      {loading ? (
+        <Skeleton className="h-16 w-full" />
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+                <Receipt className="h-3.5 w-3.5 text-emerald-600" />
+                Ticket médio por venda (real)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xl font-bold text-zinc-900">
+                {moneyOrDash(
+                  summary && summary.transactionsTotal > 0 && summary.totalRevenueCents > 0
+                    ? Math.round(summary.totalRevenueCents / summary.transactionsTotal)
+                    : null,
+                )}
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                Receita total ÷ {summary?.transactionsTotal ?? 0}{' '}
+                {(summary?.transactionsTotal ?? 0) === 1 ? 'venda' : 'vendas'} das 7 coleções
+              </p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-xs font-medium text-zinc-500 flex items-center gap-1.5">
+                <ShoppingBag className="h-3.5 w-3.5 text-rose-600" />
+                Vendas por coleção
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xl font-bold text-zinc-900">
+                {summary && summary.transactionsTotal > 0 ? String(summary.transactionsTotal) : '—'}
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-1">
+                subs, posts, bundles, tips, orders, ingressos e grupos
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Receita por coleção de origem (REAL — sem coleção 'transactions') */}
+      {!loading && summary && summary.revenueByCollection.length > 0 && (
+        <CollectionRevenueTable rows={summary.revenueByCollection} />
+      )}
+
       {/* Comparativo: últimos 30 dias vs. 30 anteriores (vendas reais) */}
       {loading ? (
         <Skeleton className="h-16 w-full" />
@@ -325,6 +378,54 @@ export function LeadRevenueTab() {
 function pctOfDelta(current: number, previous: number): number | null {
   if (previous <= 0) return null
   return Math.round(((current - previous) / previous) * 100)
+}
+
+/** Receita REAL por coleção de origem (orders = Marketplace etc.; 'transactions' não existe). */
+function CollectionRevenueTable({ rows }: { rows: CollectionRevenueRow[] }) {
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-sm font-bold text-zinc-900">Receita por fonte/coleção</CardTitle>
+        <p className="text-[11px] text-zinc-500 mt-0.5">
+          Vendas reais — a coleção &quot;transactions&quot; não existe; cada linha é uma coleção
+          real do banco.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <div className="-mx-4 px-4 overflow-x-auto sm:mx-0 sm:px-0">
+          <table className="w-full min-w-[420px] text-sm">
+            <thead>
+              <tr className="text-left text-xs text-zinc-500 border-b">
+                <th className="py-2 pr-2 font-medium">Fonte</th>
+                <th className="py-2 pr-2 font-medium">Vendas</th>
+                <th className="py-2 font-medium">Receita</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.collection} className="border-b border-zinc-50 last:border-0">
+                  <td className="py-2 pr-2">
+                    <p className="font-medium text-zinc-900">{row.label}</p>
+                    <p className="text-[10px] text-zinc-400">{row.collection}</p>
+                  </td>
+                  <td className="py-2 pr-2 tabular-nums text-zinc-700">
+                    {row.salesCount > 0 ? String(row.salesCount) : '—'}
+                  </td>
+                  <td className="py-2 font-medium">
+                    {row.revenueCents === null ? (
+                      <span className="text-zinc-400">—</span>
+                    ) : (
+                      <span className="text-emerald-600">{formatBRL(row.revenueCents / 100)}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </CardContent>
+    </Card>
+  )
 }
 
 function PeriodComparisonCards({ comparison }: { comparison: RevenuePeriodComparison | null }) {

@@ -53,6 +53,7 @@ const navigation = [
   { label: 'Configurações', icon: Settings, href: '/configuracoes' },
   { label: 'Comunidade', icon: UsersRound, href: '/comunidades' },
   { label: 'Marketplace', icon: ShoppingBag, href: '/marketplace' },
+  { label: 'Minhas compras', icon: ShoppingBag, href: '/compras' },
   { label: 'Diretrizes', icon: Shield, href: '/diretrizes' },
 ]
 

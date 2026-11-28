@@ -320,11 +320,11 @@ export default function LeadsTab() {
               className="gap-1"
             >
               {PERIOD_OPTIONS.map((d) => (
-                <ToggleGroupItem key={d} value={String(d)} className="h-7 px-2.5 text-xs">
+                <ToggleGroupItem key={d} value={String(d)} className="h-10 px-3 text-xs">
                   {d}d
                 </ToggleGroupItem>
               ))}
-              <ToggleGroupItem value="all" className="h-7 px-2.5 text-xs">
+              <ToggleGroupItem value="all" className="h-10 px-3 text-xs">
                 Tudo
               </ToggleGroupItem>
             </ToggleGroup>

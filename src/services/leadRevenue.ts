@@ -15,7 +15,7 @@
 import pb from '@/lib/pocketbase/client'
 import { CrmLead } from '@/types'
 import { CRM_SOURCE_LABELS, getLeads } from '@/services/crm'
-import { DEFAULT_SOURCE_KEYS, SalesSourceKey } from '@/services/salesReports'
+import { ALL_SALES_SOURCES, DEFAULT_SOURCE_KEYS, SalesSourceKey } from '@/services/salesReports'
 
 export interface LeadRevenueRow {
   leadId: string
@@ -41,6 +41,17 @@ export interface LeadRevenueSummary {
   periodComparison: RevenuePeriodComparison
   /** Receita (simulada) agrupada pela origem do lead no CRM. */
   revenueBySource: LeadSourceRevenueRow[]
+  /** Quebra REAL por coleção de origem (as 7 coleções de vendas). */
+  revenueByCollection: CollectionRevenueRow[]
+}
+
+export interface CollectionRevenueRow {
+  /** Nome da coleção real (ex.: 'orders' — nunca 'transactions'). */
+  collection: string
+  label: string
+  salesCount: number
+  /** null quando a coleção não tem nenhuma venda → "—" honesto. */
+  revenueCents: number | null
 }
 
 export interface RevenueWindowTotals {
@@ -315,6 +326,34 @@ export async function getLeadRevenueSummary(options?: {
     (a, b) => (b.revenueCents || 0) - (a.revenueCents || 0) || b.leadsCount - a.leadsCount,
   )
 
+  // ---- Quebra REAL por coleção de origem (7 coleções; sem 'transactions') ----
+  // Rótulos das fontes do relatório consolidado (orders = Marketplace, etc.).
+  const byCollection = new Map<string, { count: number; cents: number }>()
+  for (const t of inScope) {
+    const key = t.source || '—'
+    const agg = byCollection.get(key) || { count: 0, cents: 0 }
+    agg.count++
+    agg.cents += t.amount_cents || 0
+    byCollection.set(key, agg)
+  }
+  const SOURCE_LABELS: Record<string, string> = Object.fromEntries(
+    ALL_SALES_SOURCES.map((s) => [s.key, s.label]),
+  )
+  const collectionKeys = Array.from(
+    new Set([...Object.keys(SOURCE_LABELS), ...Array.from(byCollection.keys())]),
+  )
+  const revenueByCollection: CollectionRevenueRow[] = collectionKeys.map((collection) => {
+    const agg = byCollection.get(collection)
+    const cents = agg?.cents || 0
+    return {
+      collection,
+      label: SOURCE_LABELS[collection] || collection,
+      salesCount: agg?.count || 0,
+      revenueCents: cents > 0 ? cents : null,
+    }
+  })
+  revenueByCollection.sort((a, b) => (b.revenueCents || 0) - (a.revenueCents || 0))
+
   return {
     rows,
     leadsWithRevenue: withRevenue.length,
@@ -325,6 +364,7 @@ export async function getLeadRevenueSummary(options?: {
     transactionsTotal: inScope.length,
     periodComparison,
     revenueBySource,
+    revenueByCollection,
     attributionNote:
       'Receita SIMULADA: distribuição determinística entre leads convertidos — não há vínculo real venda↔lead no banco.',
   }
