@@ -85,6 +85,8 @@ export interface CreatePostInitialData {
   format?: string
   suggestedHashtag?: string
   suggestedText?: string
+  /** Texto pronto (ex.: ideia ✨ "Usar ideia" do painel de sugestões de IA). */
+  content?: string
   /** URL pública de GIF/imagem para o tipo 'gif' (ex.: imagem gerada no Labs). */
   gifUrl?: string
   type?: PostType
@@ -203,7 +205,10 @@ export default function CreatePostDialog({
       else if (initialData.format === 'poll' || initialData.type === 'poll') setType('poll')
       else if (initialData.type) setType(initialData.type)
 
-      if (initialData.suggestedText) {
+      if (initialData.content) {
+        // Ideia ✨ pronta (painel de sugestões de IA): texto completo no composer.
+        setContent(initialData.content)
+      } else if (initialData.suggestedText) {
         setContent(initialData.suggestedText)
       } else if (initialData.suggestedHashtag) {
         setContent(`#${initialData.suggestedHashtag} `)

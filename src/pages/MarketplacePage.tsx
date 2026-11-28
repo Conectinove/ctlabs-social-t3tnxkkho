@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Heart, Plus, ShoppingBag } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowDownUp, Heart, Plus, Search, ShoppingBag, X } from 'lucide-react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
@@ -48,6 +48,9 @@ export default function MarketplacePage() {
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<'todos' | 'desejos'>('todos')
+  // Busca + ordenação client-side sobre a lista já carregada
+  const [query, setQuery] = useState('')
+  const [order, setOrder] = useState<'recent' | 'price_asc' | 'price_desc'>('recent')
 
   useEffect(() => {
     getProducts()
@@ -55,6 +58,27 @@ export default function MarketplacePage() {
       .catch(() => setProducts([]))
       .finally(() => setLoading(false))
   }, [])
+
+  const filteredProducts = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    const list = q
+      ? products.filter(
+          (p) =>
+            p.title.toLowerCase().includes(q) || (p.description || '').toLowerCase().includes(q),
+        )
+      : products
+    const sorted = [...list]
+    if (order === 'price_asc') sorted.sort((a, b) => a.price_cents - b.price_cents)
+    else if (order === 'price_desc') sorted.sort((a, b) => b.price_cents - a.price_cents)
+    else sorted.sort((a, b) => new Date(b.created).getTime() - new Date(a.created).getTime())
+    return sorted
+  }, [products, query, order])
+
+  const orderChips: { key: typeof order; label: string }[] = [
+    { key: 'recent', label: 'Mais recentes' },
+    { key: 'price_asc', label: 'Menor preço' },
+    { key: 'price_desc', label: 'Maior preço' },
+  ]
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-[760px] border-x border-zinc-200">
@@ -100,11 +124,57 @@ export default function MarketplacePage() {
               </Button>
             )}
           </div>
+
+          {/* Busca por título/descrição + ordenação (client-side) */}
+          <div className="space-y-2.5 border-b bg-white px-4 py-3 sm:px-6">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar por título ou descrição…"
+                aria-label="Buscar produtos no marketplace"
+                className="h-11 w-full rounded-full border border-zinc-200 bg-zinc-50 pl-9 pr-9 text-sm outline-none transition focus:border-[#4d0cff]/50 focus:bg-white focus-visible:ring-2 focus-visible:ring-[#4d0cff]/30"
+              />
+              {query && (
+                <button
+                  onClick={() => setQuery('')}
+                  aria-label="Limpar busca"
+                  className="absolute right-2.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+              <ArrowDownUp className="h-3.5 w-3.5 shrink-0 text-zinc-400" aria-hidden />
+              {orderChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  onClick={() => setOrder(chip.key)}
+                  aria-pressed={order === chip.key}
+                  className={cn(
+                    'h-10 shrink-0 rounded-full border px-3.5 text-xs font-bold transition',
+                    order === chip.key
+                      ? 'border-[#4d0cff] bg-[#4d0cff]/10 text-[#4d0cff]'
+                      : 'border-zinc-200 bg-white text-zinc-600 hover:border-zinc-300 hover:text-zinc-900',
+                  )}
+                >
+                  {chip.label}
+                </button>
+              ))}
+              <span className="ml-auto shrink-0 self-center text-[11px] text-zinc-400">
+                {filteredProducts.length} {filteredProducts.length === 1 ? 'produto' : 'produtos'}
+              </span>
+            </div>
+          </div>
+
           {loading ? (
             <ProductCardSkeletonGrid />
-          ) : products.length ? (
+          ) : products.length && filteredProducts.length ? (
             <div className="grid grid-cols-2 gap-4 p-4 sm:grid-cols-3 sm:px-6">
-              {products.map((product) => (
+              {filteredProducts.map((product) => (
                 <div
                   key={product.id}
                   className="relative overflow-hidden rounded-2xl border border-zinc-200 bg-white text-left transition hover:border-[#4d0cff]/40 hover:shadow-sm"

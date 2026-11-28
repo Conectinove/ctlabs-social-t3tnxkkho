@@ -32,6 +32,7 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import PostCard from '@/components/PostCard'
 import CreatePostDialog from '@/components/CreatePostDialog'
+import PostSuggestionsPanel from '@/components/posts/PostSuggestionsPanel'
 import EmptyState from '@/components/EmptyState'
 import { Badge } from '@/components/ui/badge'
 
@@ -55,6 +56,10 @@ const Index = () => {
   const [retrying, setRetrying] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   const [editingPost, setEditingPost] = useState<Post | null>(null)
+  // Pré-preenchimento vindo do painel ✨ "Usar ideia" (dashboard): texto pronto
+  const [prefillText, setPrefillText] = useState<string | null>(null)
+  // Feed incremental: começa com 10 cards e cresce de 8 em 8 via "Carregar mais"
+  const [visibleCount, setVisibleCount] = useState(10)
   const [recContext, setRecContext] = useState<RecommendationContext>({
     followingIds: [],
     joinedCommunityIds: [],
@@ -106,6 +111,7 @@ const Index = () => {
         }),
       )
       setFollowingIds(following)
+      setVisibleCount(10)
       setSuggestedUsers(
         suggested.filter((u) => u.id !== user?.id && !following.includes(u.id)).slice(0, 4),
       )
@@ -153,6 +159,30 @@ const Index = () => {
     if (activeTab === 'communities') return posts.filter((post) => Boolean(post.community))
     return posts
   }, [activeTab, posts, followingIds])
+
+  // Lote atual do feed — render incremental só do recorte visível.
+  const feedBatch = useMemo(() => visiblePosts.slice(0, visibleCount), [visiblePosts, visibleCount])
+
+  // Contexto REAL para a IA de ideias: só os posts do próprio usuário logado,
+  // com tema e engajamento (memoizado — não recalcula a cada render).
+  const userPostsForIdeas = useMemo(
+    () =>
+      user
+        ? visiblePosts
+            .filter((p) => p.author === user.id)
+            .slice(0, 20)
+            .map((p) => ({
+              content: p.content,
+              likes_count: p.likes_count,
+              comments_count: p.comments_count,
+            }))
+        : [],
+    [visiblePosts, user],
+  )
+  const hasMorePosts = visibleCount < visiblePosts.length
+  const loadMorePosts = useCallback(() => {
+    setVisibleCount((c) => c + 8)
+  }, [])
 
   const openComposer = () => (user ? setComposeOpen(true) : openAuth('login'))
   // Callbacks estáveis: junto do React.memo no PostCard, evitam que o feed
@@ -275,6 +305,19 @@ const Index = () => {
         <CommunityOnboardingCard followingCount={followingIds.length} onStartPost={openComposer} />
       )}
 
+      {/* ✨ Sugerir posts com IA — canal real (OpenAI conectada), com "Usar
+          ideia" que abre o criador pré-preenchido. Só quando logado. */}
+      {activeTab === 'for-you' && user && (
+        <PostSuggestionsPanel
+          recentPosts={userPostsForIdeas}
+          onUseIdea={(text) => {
+            setPrefillText(text)
+            setEditingPost(null)
+            setComposeOpen(true)
+          }}
+        />
+      )}
+
       {/* Carrossel de Temas & Hashtags em Alta */}
       {activeTab === 'for-you' && trendingTags.length > 0 && (
         <div className="border-b border-zinc-200/80 bg-zinc-50/50 px-4 py-2.5 sm:px-6">
@@ -330,7 +373,7 @@ const Index = () => {
       )}
       {!loading &&
         !networkError &&
-        visiblePosts.map((post) => (
+        feedBatch.map((post) => (
           <PostCard
             key={post.id}
             post={post}
@@ -342,6 +385,23 @@ const Index = () => {
             onEdit={openEditPost}
           />
         ))}
+
+      {/* Carregar mais — paginação incremental client-side do lote já carregado */}
+      {!loading && !networkError && hasMorePosts && (
+        <div className="flex justify-center border-b border-zinc-100 py-4">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-10 min-w-[44px] rounded-full font-bold gap-1.5"
+            onClick={loadMorePosts}
+          >
+            Carregar mais posts
+            <span className="text-xs font-normal text-zinc-500">
+              (restam {visiblePosts.length - visibleCount})
+            </span>
+          </Button>
+        </div>
+      )}
 
       {/* Sugestões de "Criadores parecidos": Se você curte @X, talvez curta @Y */}
       {!loading &&
@@ -513,11 +573,21 @@ const Index = () => {
 
       <CreatePostDialog
         open={composeOpen}
+        initialData={
+          editingPost
+            ? { editPost: editingPost }
+            : prefillText
+              ? { content: prefillText }
+              : undefined
+        }
+        key={prefillText ?? 'blank'}
         onOpenChange={(next) => {
           setComposeOpen(next)
-          if (!next) setEditingPost(null)
+          if (!next) {
+            setEditingPost(null)
+            setPrefillText(null)
+          }
         }}
-        initialData={editingPost ? { editPost: editingPost } : undefined}
         onCreated={(post) =>
           setPosts((prev) => {
             const exists = prev.some((p) => p.id === post.id)
