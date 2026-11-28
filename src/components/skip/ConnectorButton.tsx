@@ -22,9 +22,9 @@ export function ConnectorButton({
   name: string
   className?: string
   /** Chamado APÓS uma conexão bem-sucedida (voltou do consentimento). */
-  onConnected?: () => void
+  onConnected?: (connector: string) => void
   /** Chamado APÓS uma desconexão bem-sucedida. */
-  onDisconnected?: () => void
+  onDisconnected?: (connector: string) => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
   const [busy, setBusy] = useState(false)
@@ -79,13 +79,13 @@ export function ConnectorButton({
         await disconnect(toolkit)
         setStatus('not_connected')
         // Só dispara quando a desconexão realmente succeeded.
-        onDisconnected?.()
+        onDisconnected?.(toolkit)
       } else {
         await connect(toolkit)
         // connect navega ao consentimento; ao voltar, a página recarrega o
         // status pelo listener de focus — onConnected fica para quem usa o
         // botão sinalizar o sucesso depois do retorno (status 'connected').
-        onConnected?.()
+        onConnected?.(toolkit)
       }
     } catch (e: unknown) {
       if (e instanceof ConnectPopupBlockedError) setBlockedUrl(e.url)
