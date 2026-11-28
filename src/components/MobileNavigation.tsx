@@ -60,7 +60,7 @@ export default function MobileNavigation({ onMenuClick }: MobileNavigationProps)
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => navigate('/grupos')}
-            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+            className="grid h-10 w-10 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             title="Grupos"
             aria-label="Abrir grupos"
           >
@@ -68,7 +68,7 @@ export default function MobileNavigation({ onMenuClick }: MobileNavigationProps)
           </button>
           <button
             onClick={() => navigate('/labs')}
-            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+            className="grid h-10 w-10 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             title="Labs AI Studio"
             aria-label="Abrir Labs AI Studio"
           >
@@ -76,7 +76,7 @@ export default function MobileNavigation({ onMenuClick }: MobileNavigationProps)
           </button>
           <button
             onClick={() => navigate('/eventos')}
-            className="grid h-8 w-8 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+            className="grid h-10 w-10 place-items-center rounded-full text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             title="Eventos"
             aria-label="Abrir eventos"
           >
@@ -100,7 +100,7 @@ export default function MobileNavigation({ onMenuClick }: MobileNavigationProps)
           )}
           <button
             onClick={onMenuClick}
-            className="grid h-8 w-8 place-items-center rounded-full border text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+            className="grid h-10 w-10 place-items-center rounded-full border text-zinc-600 hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             title="Abrir menu"
             aria-label="Abrir menu de navegação"
           >

@@ -243,7 +243,7 @@ export default function ConversationsPage() {
 
   if (!user && !loading)
     return (
-      <div className="mx-auto min-h-screen w-full max-w-[900px] sm:border-x">
+      <div className="mx-auto min-h-dvh w-full max-w-[900px] sm:border-x">
         <PageHeader title="Conversas" />
         <EmptyState
           icon={MessageCircle}
@@ -259,7 +259,7 @@ export default function ConversationsPage() {
     )
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-[940px] sm:border-x border-zinc-200 bg-white">
+    <div className="mx-auto min-h-dvh w-full max-w-[940px] sm:border-x border-zinc-200 bg-white">
       <PageHeader title="Conversas" subtitle="Mensagens privadas individuais" />
       {!loading && aiDados && (
         <div className="p-4 pb-0">
@@ -276,7 +276,7 @@ export default function ConversationsPage() {
           <Loader2 className="h-6 w-6 animate-spin text-[#4d0cff]" />
         </div>
       ) : (
-        <div className="flex h-[calc(100vh-140px)]">
+        <div className="flex h-[calc(100dvh-140px)]">
           <aside
             className={cn('w-full shrink-0 border-r sm:w-[320px]', selected && 'hidden sm:block')}
           >
@@ -342,9 +342,15 @@ export default function ConversationsPage() {
                 )
               })}
               {contacts.length === 0 && (
-                <div className="p-6 text-center text-xs text-zinc-400">
-                  Nenhum contato encontrado.
-                </div>
+                <EmptyState
+                  icon={MessageCircle}
+                  title="Nenhum contato encontrado"
+                  description={
+                    search
+                      ? `Ninguém corresponde a "${search}". Tente buscar por outro nome.`
+                      : 'Siga alguém ou espere novos membros para começar a conversar.'
+                  }
+                />
               )}
             </div>
           </aside>

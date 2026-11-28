@@ -139,7 +139,7 @@ export function CrmKanban({ leads, onMoveLead }: CrmKanbanProps) {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 p-0"
+                        className="h-9 w-9 p-0"
                         disabled={colIdx === 0}
                         onClick={() => moveByOffset(lead, -1)}
                         aria-label={`Mover ${lead.name} para a coluna anterior`}
@@ -150,7 +150,7 @@ export function CrmKanban({ leads, onMoveLead }: CrmKanbanProps) {
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="h-7 w-7 p-0"
+                        className="h-9 w-9 p-0"
                         disabled={colIdx === STATUS_ORDER.length - 1}
                         onClick={() => moveByOffset(lead, 1)}
                         aria-label={`Mover ${lead.name} para a próxima coluna`}

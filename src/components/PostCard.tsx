@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Bookmark,
   BookOpen,
@@ -77,7 +77,7 @@ import VipBadge from '@/components/VipBadge'
 import { extractFirstUrl, parseLinkMetadata, LinkPreviewCard } from '@/components/LinkPreviewCard'
 import EmbedRenderer from '@/components/EmbedRenderer'
 
-export default function PostCard({
+function PostCard({
   post,
   onMetricsChange,
   isAuthorFollowed,
@@ -1343,3 +1343,7 @@ export default function PostCard({
     </article>
   )
 }
+
+// Memoizado: o feed (Index.tsx) renderiza dezenas de cards e re-renderiza a
+// cada mudança de estado do pai; props estáveis pulam o re-render inteiro.
+export default React.memo(PostCard)

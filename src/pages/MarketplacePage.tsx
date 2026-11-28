@@ -118,6 +118,8 @@ export default function MarketplacePage() {
                       <img
                         src={productImageUrl(product)}
                         alt={product.title}
+                        loading="lazy"
+                        decoding="async"
                         className="aspect-square w-full object-cover"
                       />
                     ) : (

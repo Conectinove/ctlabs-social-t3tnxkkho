@@ -663,8 +663,8 @@ export const PostsPerformanceTab: React.FC<PostsPerformanceTabProps> = ({
                   </div>
 
                   {/* Estatísticas de Engajamento e Receita */}
-                  <div className="flex items-center gap-6 justify-between md:justify-end shrink-0 pl-9 md:pl-0">
-                    <div className="flex items-center gap-4 text-muted-foreground text-[11px]">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-4 justify-between md:justify-end shrink-0 pl-9 md:pl-0 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-muted-foreground text-[11px] min-w-0">
                       <span className="flex items-center gap-1" title="Visualizações">
                         <Eye className="w-3.5 h-3.5 text-muted-foreground" />
                         {post.views}

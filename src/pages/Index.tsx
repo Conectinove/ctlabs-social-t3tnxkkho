@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ImagePlus,
@@ -155,23 +155,31 @@ const Index = () => {
   }, [activeTab, posts, followingIds])
 
   const openComposer = () => (user ? setComposeOpen(true) : openAuth('login'))
-  const openEditPost = (post: Post) => {
-    if (!user) {
-      openAuth('login')
-      return
-    }
-    setEditingPost(post)
-    setComposeOpen(true)
-  }
-  const updatePost = (id: string, patch: Partial<Post> & { is_hidden_by_block?: boolean }) => {
-    if (patch.is_hidden_by_block) {
-      setPosts((prev) => prev.filter((p) => p.id !== id))
-      return
-    }
-    setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))
-  }
+  // Callbacks estáveis: junto do React.memo no PostCard, evitam que o feed
+  // inteiro re-renderize a cada interação em um único card.
+  const openEditPost = useCallback(
+    (post: Post) => {
+      if (!user) {
+        openAuth('login')
+        return
+      }
+      setEditingPost(post)
+      setComposeOpen(true)
+    },
+    [user, openAuth],
+  )
+  const updatePost = useCallback(
+    (id: string, patch: Partial<Post> & { is_hidden_by_block?: boolean }) => {
+      if (patch.is_hidden_by_block) {
+        setPosts((prev) => prev.filter((p) => p.id !== id))
+        return
+      }
+      setPosts((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))
+    },
+    [],
+  )
 
-  const handleFollowChange = (authorId: string, isFollowing: boolean) => {
+  const handleFollowChange = useCallback((authorId: string, isFollowing: boolean) => {
     setFollowingIds((prev) =>
       isFollowing
         ? prev.includes(authorId)
@@ -179,7 +187,18 @@ const Index = () => {
           : [...prev, authorId]
         : prev.filter((id) => id !== authorId),
     )
-  }
+  }, [])
+
+  // Razão de recomendação por post — memoizada para não recalcular a cada render.
+  const recommendationReasons = useMemo(
+    () =>
+      activeTab === 'for-you'
+        ? new Map(visiblePosts.map((post) => [post.id, getRecommendationReason(post, recContext)]))
+        : null,
+    [activeTab, visiblePosts, recContext],
+  )
+
+  const onMutedTopic = useCallback(() => load(), [])
 
   useEffect(() => {
     const handleGlobalFollow = (e: Event) => {
@@ -318,10 +337,8 @@ const Index = () => {
             onMetricsChange={updatePost}
             isAuthorFollowed={followingIds.includes(post.author)}
             onFollowToggleChange={handleFollowChange}
-            recommendationReason={
-              activeTab === 'for-you' ? getRecommendationReason(post, recContext) : null
-            }
-            onMutedTopic={() => load()}
+            recommendationReason={recommendationReasons?.get(post.id) ?? null}
+            onMutedTopic={onMutedTopic}
             onEdit={openEditPost}
           />
         ))}

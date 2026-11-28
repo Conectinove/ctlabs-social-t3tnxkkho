@@ -679,7 +679,7 @@ export function CrmPage() {
                         value={lead.status}
                         onValueChange={(val: CrmLeadStatus) => handleMoveStatus(lead, val)}
                       >
-                        <SelectTrigger className="h-8 text-xs font-semibold min-w-[130px] border-zinc-200">
+                        <SelectTrigger className="h-10 text-xs font-semibold min-w-[130px] border-zinc-200">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -697,7 +697,7 @@ export function CrmPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenEmailDialog(lead)}
-                      className="h-8 text-xs font-bold gap-1 text-zinc-800 hover:text-[#4d0cff] hover:border-[#4d0cff]"
+                      className="h-10 text-xs font-bold gap-1 text-zinc-800 hover:text-[#4d0cff] hover:border-[#4d0cff]"
                       aria-label={`Enviar e-mail para ${lead.name}`}
                     >
                       <Mail className="h-3.5 w-3.5 text-red-500" />
@@ -709,7 +709,7 @@ export function CrmPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleOpenFollowupDialog(lead)}
-                      className="h-8 w-8 p-0 text-zinc-500 hover:text-[#4d0cff]"
+                      className="h-10 w-10 p-0 text-zinc-500 hover:text-[#4d0cff]"
                       aria-label={`Configurar sequência de follow-up de ${lead.name}`}
                       title="Configurar sequência de follow-up"
                     >
@@ -721,7 +721,7 @@ export function CrmPage() {
                       variant="outline"
                       size="sm"
                       onClick={() => handleOpenFollowupEmail(lead)}
-                      className="h-8 text-xs font-bold gap-1 text-zinc-800 hover:text-[#4d0cff] hover:border-[#4d0cff]"
+                      className="h-10 text-xs font-bold gap-1 text-zinc-800 hover:text-[#4d0cff] hover:border-[#4d0cff]"
                       aria-label={`Enviar follow-up para ${lead.name}`}
                       title={
                         nextFollowupTouchNumber(lead) === null
@@ -738,7 +738,7 @@ export function CrmPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleOpenAiAnalysis(lead)}
-                      className="h-8 w-8 p-0 text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950"
+                      className="h-10 w-10 p-0 text-violet-600 hover:text-violet-700 hover:bg-violet-50 dark:hover:bg-violet-950"
                       aria-label={`Analisar ${lead.name} com IA`}
                       title="Analisar este lead com IA (score, atenções e próximo passo)"
                     >
@@ -750,7 +750,7 @@ export function CrmPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleOpenEditLead(lead)}
-                      className="h-8 w-8 p-0 text-zinc-500 hover:text-zinc-900"
+                      className="h-10 w-10 p-0 text-zinc-500 hover:text-zinc-900"
                       aria-label={`Editar ${lead.name}`}
                     >
                       <Edit2 className="h-3.5 w-3.5" />
@@ -761,7 +761,7 @@ export function CrmPage() {
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDeleteLead(lead.id, lead.name)}
-                      className="h-8 w-8 p-0 text-zinc-400 hover:text-rose-600"
+                      className="h-10 w-10 p-0 text-zinc-400 hover:text-rose-600"
                       aria-label={`Excluir ${lead.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />

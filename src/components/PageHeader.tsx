@@ -25,7 +25,7 @@ export default function PageHeader({
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4d0cff]"
             aria-label="Voltar para a página anterior"
           >
             <ArrowLeft className="h-5 w-5" />

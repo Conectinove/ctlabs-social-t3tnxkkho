@@ -15,7 +15,7 @@ function LayoutContent() {
 
   if (isWideRoute) {
     return (
-      <main className="min-h-screen min-w-0 flex-1 pb-20 lg:pb-0" id="main-content">
+      <main className="min-h-dvh min-w-0 flex-1 pb-20 lg:pb-0" id="main-content">
         <Outlet />
       </main>
     )
@@ -35,7 +35,7 @@ export default function Layout() {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   return (
-    <div className="min-h-screen bg-white text-[#161616]">
+    <div className="min-h-dvh overflow-x-hidden bg-white text-[#161616]">
       {/* Link de pular navegação para acessibilidade */}
       <a
         href="#main-content"
