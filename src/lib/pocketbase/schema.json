@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T22:04:33.850Z",
+  "generatedAt": "2026-11-28T22:14:29.314Z",
   "collections": [
     {
       "name": "users",
@@ -584,7 +584,7 @@
         },
         {
           "name": "images",
-          "type": "json",
+          "type": "file",
           "required": false,
           "system": false
         }

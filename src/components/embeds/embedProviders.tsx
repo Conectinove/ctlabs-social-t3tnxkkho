@@ -1,7 +1,16 @@
 // Metadados de provedor para o embed estilo Club (captura de referência):
 // fonte nomeada com ícone e cor de marca no card abaixo da thumbnail, thumbnail
 // real quando o serviço expõe uma e título real via oEmbed — nada fabricado.
-import { Youtube, Instagram, Twitter, Music2, Video as VideoIcon, Link2 } from 'lucide-react'
+import {
+  Youtube,
+  Instagram,
+  Twitter,
+  Music2,
+  Video as VideoIcon,
+  Link2,
+  Radio,
+  Twitch,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 
 export interface EmbedProviderMeta {
@@ -65,6 +74,22 @@ const SPOTIFY: EmbedProviderMeta = {
   generic: false,
 }
 
+const SOUNDCLOUD: EmbedProviderMeta = {
+  name: 'SoundCloud',
+  color: '#FF5500',
+  bg: 'rgba(255,85,0,0.12)',
+  icon: <Radio className="h-4 w-4" aria-hidden="true" />,
+  generic: false,
+}
+
+const TWITCH: EmbedProviderMeta = {
+  name: 'Twitch',
+  color: '#9146FF',
+  bg: 'rgba(145,70,255,0.12)',
+  icon: <Twitch className="h-4 w-4" aria-hidden="true" />,
+  generic: false,
+}
+
 const GENERIC: EmbedProviderMeta = {
   name: 'Link',
   color: '#4d0cff',
@@ -80,6 +105,8 @@ const PROVIDERS: { host: RegExp; meta: EmbedProviderMeta }[] = [
   { host: /instagram\.com/i, meta: INSTAGRAM },
   { host: /(?:twitter\.com|x\.com)/i, meta: X },
   { host: /open\.spotify\.com/i, meta: SPOTIFY },
+  { host: /soundcloud\.com/i, meta: SOUNDCLOUD },
+  { host: /twitch\.tv/i, meta: TWITCH },
 ]
 
 /** Metadados visuais do provedor da URL; genérico quando não reconhecido. */
@@ -119,6 +146,14 @@ export const embedMediaSources = (
     return {
       thumbnail: null,
       oembed: `https://vimeo.com/api/oembed.json?url=${encodeURIComponent(trimmed)}`,
+    }
+  }
+  // Spotify e SoundCloud: oEmbed via proxy no pb_hooks (CORS bloqueia o
+  // navegador; Twitch não expõe oEmbed público — sem título real, honesto).
+  if (/open\.spotify\.com\//i.test(trimmed) || /soundcloud\.com\//i.test(trimmed)) {
+    return {
+      thumbnail: null,
+      oembed: `${import.meta.env.VITE_POCKETBASE_URL}/backend/v1/oembed?url=${encodeURIComponent(trimmed)}`,
     }
   }
   return { thumbnail: null, oembed: null }

@@ -97,6 +97,10 @@ export interface CreatePostData {
   scheduledAt?: string | null
   /** Embed importado (URL nativa / HTML / JSON) — string JSON salva em posts.embed. */
   embed?: string | null
+  /** Carrossel de imagens (até 5) — arquivos salvos no campo file posts.images */
+  images?: File[]
+  /** Remove o carrossel salvo (edição) */
+  removeImages?: boolean
 }
 
 export const createPost = async (data: CreatePostData) => {
@@ -115,6 +119,15 @@ export const createPost = async (data: CreatePostData) => {
   if (data.stream_url) formData.append('stream_url', data.stream_url)
   if (data.stream_platform) formData.append('stream_platform', data.stream_platform)
   if (data.image) formData.append('image', data.image)
+  // Carrossel: posts.images é campo file multi-select (até 5). Retrofit:
+  // se o carrossel tem 1 imagem e não há image único, também vira `image`
+  // para nada antigo (Perfil/Mídia, feeds antigos) quebrar.
+  const carousel = [...(data.images || [])].slice(0, 5)
+  if (carousel.length) {
+    if (!data.image && carousel.length === 1) formData.append('image', carousel[0])
+    carousel.forEach((img) => formData.append('images', img))
+  }
+  if (data.removeImages) formData.append('images-', '')
   if (data.video) formData.append('video', data.video)
   if (data.audio) {
     formData.append('audio', data.audio)
@@ -265,6 +278,11 @@ export const updatePost = async (postId: string, data: UpdatePostData): Promise<
     formData.append('price_cents', String(data.priceCents))
   if (data.isSponsored !== undefined) formData.append('is_sponsored', String(data.isSponsored))
   if (data.sponsorName !== undefined) formData.append('sponsor_name', data.sponsorName)
+  if (data.images?.length) {
+    // Carrossel na edição: substitui os arquivos do campo file posts.images
+    ;[...data.images].slice(0, 5).forEach((img) => formData.append('images', img))
+  }
+  if (data.removeImages) formData.append('images-', '')
   if (data.embed !== undefined) formData.append('embed', data.embed ?? '')
   formData.append('edited', 'true')
 

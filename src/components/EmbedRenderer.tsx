@@ -97,6 +97,33 @@ const SUPPORTED_HOSTS: {
         : null
     },
   },
+  {
+    // SoundCloud: qualquer URL de track/set — player universal do w.soundcloud
+    host: /(?:^|\.)soundcloud\.com\//i,
+    build: (u) => ({
+      src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(u)}&color=%234d0cff&auto_play=false&hide_related=true&show_comments=false`,
+      vertical: false,
+    }),
+  },
+  {
+    // Twitch: clips (clips.twitch.tv/SLUG ou twitch.tv/U/clip/SLUG) e canais.
+    // O player exige &parent= com o hostname atual — sem ele não renderiza,
+    // por isso é lido do browser aqui (nunca fabricado).
+    host: /(?:clips\.twitch\.tv\/|twitch\.tv\/)/i,
+    build: (u) => {
+      if (typeof window === 'undefined') return null
+      const parent = window.location.hostname
+      const clip =
+        u.match(/clips\.twitch\.tv\/([\w-]+)/i) || u.match(/twitch\.tv\/[\w]+\/clip\/([\w-]+)/i)
+      if (clip) return { src: `https://clips.twitch.tv/embed?clip=${clip[1]}&parent=${parent}` }
+      const channel = u.match(/twitch\.tv\/([\w]{3,})\/?$/i)
+      if (channel)
+        return {
+          src: `https://player.twitch.tv/?channel=${encodeURIComponent(channel[1])}&parent=${parent}`,
+        }
+      return null
+    },
+  },
 ]
 
 /** Detecta se uma URL pertence a um serviço suportado e devolve o iframe. */

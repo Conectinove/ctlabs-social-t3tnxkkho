@@ -37,6 +37,9 @@ import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { AiSummaryCard } from '@/components/ai/AiSummaryCard'
 import { cn } from '@/lib/utils'
+import { searchCommunities } from '@/services/communities'
+
+type CommunitySort = 'members' | 'recent'
 
 export default function CommunitiesPage() {
   const [items, setItems] = useState<Community[]>([])
@@ -48,6 +51,7 @@ export default function CommunitiesPage() {
   const [description, setDescription] = useState('')
   const [search, setSearch] = useState('')
   const [activeTab, setActiveTab] = useState<'all' | 'my'>('all')
+  const [sortBy, setSortBy] = useState<CommunitySort>('members')
   const [membershipMap, setMembershipMap] = useState<Record<string, boolean>>({})
   const [togglingId, setTogglingId] = useState<string | null>(null)
 
@@ -159,12 +163,14 @@ export default function CommunitiesPage() {
 
   const filteredItems = useMemo(() => {
     const list = activeTab === 'my' ? myCommunities : items
-    if (!search.trim()) return list
-    const q = search.trim().toLowerCase()
-    return list.filter(
-      (c) => c.name.toLowerCase().includes(q) || c.description?.toLowerCase().includes(q),
-    )
-  }, [items, myCommunities, activeTab, search])
+    // Busca tolerante (parcial/sem acento, nome OU descrição) já ranqueada.
+    const matched = searchCommunities(list, search)
+    const sorted = [...matched].sort((a, b) => {
+      if (sortBy === 'members') return (b.members_count || 0) - (a.members_count || 0)
+      return new Date(b.created || 0).getTime() - new Date(a.created || 0).getTime()
+    })
+    return sorted
+  }, [items, myCommunities, activeTab, search, sortBy])
 
   // Dados REAIS das comunidades para o Resumo com IA (padrão do dashboard).
   const aiDados = useMemo(() => {
@@ -260,6 +266,37 @@ export default function CommunitiesPage() {
               className="rounded-full bg-zinc-100 pl-10 text-xs sm:text-sm"
             />
           </div>
+        </div>
+
+        {/* Chips de ordenação (mesma linguagem visual do marketplace) */}
+        <div className="flex flex-wrap items-center gap-2 px-4 pb-3 pt-1 sm:px-6">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">
+            Ordenar
+          </span>
+          {[
+            { key: 'members' as CommunitySort, label: 'Mais membros' },
+            { key: 'recent' as CommunitySort, label: 'Mais recentes' },
+          ].map((chip) => (
+            <button
+              key={chip.key}
+              type="button"
+              onClick={() => setSortBy(chip.key)}
+              aria-pressed={sortBy === chip.key}
+              className={cn(
+                'min-h-[40px] rounded-full border px-3.5 text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4d0cff]',
+                sortBy === chip.key
+                  ? 'border-[#4d0cff] bg-[#4d0cff] text-white'
+                  : 'border-zinc-200 bg-white text-zinc-600 hover:border-[#4d0cff]/40 hover:text-[#4d0cff]',
+              )}
+            >
+              {chip.label}
+            </button>
+          ))}
+          {!loading && (
+            <span className="ml-auto text-[11px] font-semibold text-zinc-400" role="status">
+              {filteredItems.length} {filteredItems.length === 1 ? 'resultado' : 'resultados'}
+            </span>
+          )}
         </div>
 
         <div className="flex px-4 sm:px-6">
@@ -378,7 +415,7 @@ export default function CommunitiesPage() {
             activeTab === 'my'
               ? 'Explore a aba "Todas" e encontre as comunidades mais legais sobre games, streams e música.'
               : search
-                ? `Não encontramos nada para "${search}". Tente outro termo.`
+                ? `Nada encontrado para "${search}". Confira a grafia ou tente um termo mais simples — a busca ignora acentos.`
                 : 'Seja o primeiro a criar uma comunidade!'
           }
           action={

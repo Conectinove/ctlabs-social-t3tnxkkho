@@ -1,6 +1,47 @@
 import pb from '@/lib/pocketbase/client'
 import { Community, CommunityMember } from '@/types'
 
+/**
+ * Normaliza texto para busca tolerante: minúsculas e sem acentos, para que
+ * "tecnlg" encontre "Tecnologia" e "musica" encontre "Música".
+ */
+export const normalizeSearchText = (value?: string | null) =>
+  (value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+
+export const searchCommunities = (communities: Community[], rawQuery: string) => {
+  const q = normalizeSearchText(rawQuery).trim()
+  if (!q) return communities
+  const tokens = q.split(/\s+/).filter(Boolean)
+
+  const scored = communities
+    .map((c) => {
+      const name = normalizeSearchText(c.name)
+      const description = normalizeSearchText(c.description)
+      const haystack = `${name} ${description}`
+
+      let score = 0
+      // Cada token precisa casar em algum lugar (nome pesa mais que descrição).
+      for (const token of tokens) {
+        if (name.includes(token)) score += 4
+        else if (description.includes(token)) score += 2
+        else if (haystack.split(/\s+/).some((w) => w.startsWith(token))) score += 1
+        else return null // token ausente — não é resultado
+      }
+      // Bônus de ranqueamento: nome que começa com o termo e popularidade.
+      if (name.startsWith(tokens[0])) score += 2
+      score += Math.min(3, (c.members_count || 0) / 500)
+      return { c, score }
+    })
+    .filter((x): x is { c: Community; score: number } => x !== null)
+
+  return scored
+    .sort((a, b) => b.score - a.score || (b.c.members_count || 0) - (a.c.members_count || 0))
+    .map((x) => x.c)
+}
+
 export const getCommunities = async (limit = 20) => {
   const result = await pb.collection('communities').getList<Community>(1, limit, {
     sort: '-members_count',

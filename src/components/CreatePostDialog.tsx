@@ -74,6 +74,7 @@ const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
   { id: 'audio', label: 'Áudio', icon: Mic },
 ]
 
+const MAX_CAROUSEL_IMAGES = 5
 const MAX_VIDEO_MB = 100
 const MAX_AUDIO_MB = 25
 const AUDIO_MIME = 'audio/webm'
@@ -131,6 +132,10 @@ export default function CreatePostDialog({
   const [content, setContent] = useState('')
   const [image, setImage] = useState<File | null>(null)
   const [preview, setPreview] = useState('')
+  // Carrossel (novo formato): até 5 imagens no campo file posts.images
+  const [images, setImages] = useState<File[]>([])
+  const [imagePreviews, setImagePreviews] = useState<string[]>([])
+  const [existingImages, setExistingImages] = useState<string[]>([])
   const [video, setVideo] = useState<File | null>(null)
   const [videoPreview, setVideoPreview] = useState('')
   const [gifUrl, setGifUrl] = useState('')
@@ -180,6 +185,7 @@ export default function CreatePostDialog({
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [templateGalleryOpen, setTemplateGalleryOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const galleryRef = useRef<HTMLInputElement>(null)
   const videoRef = useRef<HTMLInputElement>(null)
   const audioRef = useRef<HTMLInputElement>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -190,10 +196,14 @@ export default function CreatePostDialog({
   useEffect(
     () => () => {
       if (preview) URL.revokeObjectURL(preview)
+      imagePreviews.forEach((url) => {
+        if (url) URL.revokeObjectURL(url)
+      })
       if (videoPreview) URL.revokeObjectURL(videoPreview)
       if (audioPreview) URL.revokeObjectURL(audioPreview)
       stopRecording(true)
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [preview, videoPreview, audioPreview],
   )
 
@@ -267,6 +277,7 @@ export default function CreatePostDialog({
         if (post.stream_title) setStreamTitle(post.stream_title)
         if (post.stream_url) setStreamUrl(post.stream_url)
         if (post.image) setExistingImage(post.image)
+        if (post.images?.length) setExistingImages(post.images)
         if (post.video) setExistingVideo(post.video)
         const scheduledAt = post.scheduled_at ? new Date(post.scheduled_at) : null
         if (scheduledAt && scheduledAt.getTime() > Date.now()) {
@@ -282,6 +293,12 @@ export default function CreatePostDialog({
     setContent('')
     setImage(null)
     setPreview('')
+    imagePreviews.forEach((url) => {
+      if (url) URL.revokeObjectURL(url)
+    })
+    setImages([])
+    setImagePreviews([])
+    setExistingImages([])
     setVideo(null)
     setVideoPreview('')
     setGifUrl('')
@@ -362,6 +379,51 @@ export default function CreatePostDialog({
     if (preview) URL.revokeObjectURL(preview)
     setImage(file)
     setPreview(URL.createObjectURL(file))
+  }
+
+  /** Carrossel: aceita até 5 imagens de uma vez (ou soma às já escolhidas). */
+  const selectImages = (files?: FileList | null) => {
+    if (!files?.length) return
+    const incoming = Array.from(files).slice(0, MAX_CAROUSEL_IMAGES)
+    const accepted: File[] = []
+    for (const file of incoming) {
+      if (file.size > 10 * 1024 * 1024) {
+        toast({
+          title: 'Imagem muito grande',
+          description: `“${file.name}” passa de 10 MB e foi ignorada.`,
+          variant: 'destructive',
+        })
+        continue
+      }
+      accepted.push(file)
+    }
+    if (!accepted.length) return
+    const room = MAX_CAROUSEL_IMAGES - images.length
+    if (room <= 0) {
+      toast({
+        title: 'Limite do carrossel',
+        description: `Máximo de ${MAX_CAROUSEL_IMAGES} imagens por publicação.`,
+      })
+      return
+    }
+    const add = accepted.slice(0, room)
+    if (add.length < accepted.length) {
+      toast({
+        title: 'Limite do carrossel',
+        description: `Somente as ${room} primeiras entraram — máximo de ${MAX_CAROUSEL_IMAGES} imagens.`,
+      })
+    }
+    setImages((prev) => [...prev, ...add])
+    setImagePreviews((prev) => [...prev, ...add.map((f) => URL.createObjectURL(f))])
+  }
+
+  const removeCarouselImage = (index: number) => {
+    setImagePreviews((prev) => {
+      if (prev[index]) URL.revokeObjectURL(prev[index])
+      return prev.filter((_, i) => i !== index)
+    })
+    setImages((prev) => prev.filter((_, i) => i !== index))
+    setExistingImages((prev) => prev.filter((_, i) => i !== index))
   }
 
   const selectVideo = (file?: File) => {
@@ -633,7 +695,8 @@ export default function CreatePostDialog({
 
   const canPublish = () => {
     if (type === 'article') return Boolean(title.trim() && content.trim())
-    if (type === 'image') return Boolean(content.trim() || image)
+    if (type === 'image')
+      return Boolean(content.trim() || image || images.length || existingImages.length)
     if (type === 'video') return Boolean(content.trim() || video)
     if (type === 'gif') return Boolean(content.trim() || gifUrl.trim())
     if (type === 'poll') {
@@ -716,6 +779,8 @@ export default function CreatePostDialog({
           isSponsored,
           sponsorName: isSponsored ? sponsorName.trim() : '',
           embed: embedValue ?? '',
+          images: images.length ? images : undefined,
+          removeImages: images.length === 0 && existingImages.length === 0,
         })
         onCreated?.({ ...updated, expand: { ...updated.expand, author: user } })
         onSuccess?.()
@@ -758,6 +823,7 @@ export default function CreatePostDialog({
           pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
           pollOptionImages: type === 'poll' ? pollOptionImages : [],
           audio: type === 'audio' ? audio : null,
+          images: type === 'image' ? images : undefined,
           embed: embedValue ?? '',
           isExclusive,
           isPaid,
@@ -1079,10 +1145,10 @@ export default function CreatePostDialog({
           </CollapsibleContent>
         </Collapsible>
 
-        {type === 'image' && preview && (
+        {type === 'image' && (preview || imagePreviews.length > 0) && (
           <div className="relative overflow-hidden rounded-2xl border">
             <img
-              src={preview}
+              src={imagePreviews[0] || preview}
               alt="Prévia da publicação"
               className="max-h-[360px] w-full object-cover"
             />
@@ -1095,6 +1161,72 @@ export default function CreatePostDialog({
             >
               <X className="h-4 w-4" />
             </button>
+          </div>
+        )}
+
+        {/* Carrossel (novo formato): miniaturas com remover por imagem, até 5 */}
+        {type === 'image' && (imagePreviews.length > 0 || existingImages.length > 0) && (
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold text-zinc-500">
+              Carrossel — {imagePreviews.length + existingImages.length} de {MAX_CAROUSEL_IMAGES}{' '}
+              imagens
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {existingImages.map((name, index) => (
+                <div
+                  key={`existing-${name}`}
+                  className="relative h-20 w-20 overflow-hidden rounded-xl border"
+                >
+                  <img
+                    src={fileUrl('posts', editingPost?.id || '', name)}
+                    alt={`Imagem ${index + 1} já publicada`}
+                    className="h-full w-full object-cover"
+                    width={80}
+                    height={80}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeCarouselImage(index)}
+                    aria-label={`Remover imagem ${index + 1} do carrossel`}
+                    className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white transition hover:bg-black"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              {imagePreviews.map((url, index) => (
+                <div
+                  key={`new-${index}`}
+                  className="relative h-20 w-20 overflow-hidden rounded-xl border"
+                >
+                  <img
+                    src={url}
+                    alt={`Nova imagem ${existingImages.length + index + 1}`}
+                    className="h-full w-full object-cover"
+                    width={80}
+                    height={80}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeCarouselImage(existingImages.length + index)}
+                    aria-label={`Remover imagem ${existingImages.length + index + 1} do carrossel`}
+                    className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-black/70 text-white transition hover:bg-black"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              {imagePreviews.length + existingImages.length < MAX_CAROUSEL_IMAGES && (
+                <button
+                  type="button"
+                  onClick={() => galleryRef.current?.click()}
+                  aria-label="Adicionar mais imagens ao carrossel"
+                  className="grid h-20 w-20 place-items-center rounded-xl border-2 border-dashed border-violet-300 text-violet-500 transition hover:border-[#4d0cff] hover:bg-violet-50"
+                >
+                  <Plus className="h-5 w-5" />
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -1794,8 +1926,23 @@ export default function CreatePostDialog({
               ref={fileRef}
               type="file"
               accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
               className="hidden"
-              onChange={(e) => selectImage(e.target.files?.[0])}
+              onChange={(e) => {
+                selectImages(e.target.files)
+                e.target.value = ''
+              }}
+            />
+            <input
+              ref={galleryRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                selectImages(e.target.files)
+                e.target.value = ''
+              }}
             />
             <input
               ref={videoRef}

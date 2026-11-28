@@ -76,6 +76,7 @@ import AudioPlayer from '@/components/AudioPlayer'
 import VipBadge from '@/components/VipBadge'
 import { extractFirstUrl, parseLinkMetadata, LinkPreviewCard } from '@/components/LinkPreviewCard'
 import EmbedRenderer from '@/components/EmbedRenderer'
+import PostImageCarousel from '@/components/posts/PostImageCarousel'
 
 function PostCard({
   post,
@@ -154,7 +155,8 @@ function PostCard({
   const boostActive = isBoostActive(boostInfo)
   const boostPack = getBoostPackage(boostInfo?.packageId)
 
-  const image = postImageUrl(post)
+  const carouselImages = postImageCarouselUrls(post)
+  const image = carouselImages.length > 0 ? '' : postImageUrl(post)
   const isOwnPost = user?.id === author?.id
   const isExclusive = Boolean(post.is_exclusive) && !isOwnPost && !user?.is_premium
   const isPaidPost = Boolean(post.is_paid) && !isOwnPost && !purchased
@@ -901,8 +903,9 @@ function PostCard({
               <LinkPreviewCard metadata={linkMetadata} />
             )}
 
-            {/* MÍDIA: Imagem ou Vídeo com cantos arredondados ocupando a largura do card */}
+            {/* MÍDIA: Carrossel (novo formato) ou Imagem/Vídeo com cantos arredondados */}
             <div className="relative mt-2.5">
+              {carouselImages.length > 1 && <PostImageCarousel images={carouselImages} />}
               {image && (
                 <div className="relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-zinc-100">
                   <img
@@ -941,7 +944,7 @@ function PostCard({
 
               {/* 3. BADGE FLUTUANTE DE RECOMPENSA/CLUBCASH:
                   Posicionado half-fora da borda direita da mídia, como nos prints do Club */}
-              {(image || postVideoUrl(post) || post.gif_url) && (
+              {(carouselImages.length > 0 || image || postVideoUrl(post) || post.gif_url) && (
                 <div
                   className="absolute -right-3 bottom-6 sm:-right-4 z-20 flex flex-col items-center justify-center rounded-2xl border border-zinc-200/90 bg-white/95 px-2.5 py-2 shadow-lg backdrop-blur-sm transition hover:scale-105"
                   title="Ctlabs Cash / Recompensas da publicação"

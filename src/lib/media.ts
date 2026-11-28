@@ -60,6 +60,14 @@ export const postImageUrl = (post: Post) => {
   return 'https://img.usecurling.com/p/1200/720?q=cyberpunk+gaming+stream&color=yellow'
 }
 
+/** Carrossel (novo formato): URLs dos arquivos do campo multi-file posts.images. */
+export const postImageCarouselUrls = (post: Post): string[] => {
+  const filenames = Array.isArray(post.images) ? post.images : []
+  return filenames
+    .filter((name): name is string => typeof name === 'string' && name.length > 0)
+    .map((name) => (name.startsWith('http') ? name : fileUrl('posts', post.id, name)))
+}
+
 export const postVideoUrl = (post: Post) =>
   post.video ? fileUrl('posts', post.id, post.video) : ''
 

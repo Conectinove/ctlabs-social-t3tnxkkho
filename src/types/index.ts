@@ -104,6 +104,8 @@ export interface Post {
   poll_images?: string[] | string
   /** nomes de arquivo das imagens por opção (mesmo índice de poll_options) */
   poll_option_images?: string[]
+  /** carrossel de imagens do post (novo formato) — nomes de arquivo no campo file multi-select, até 5 */
+  images?: string[]
   is_exclusive?: boolean
   is_paid?: boolean
   price_cents?: number
