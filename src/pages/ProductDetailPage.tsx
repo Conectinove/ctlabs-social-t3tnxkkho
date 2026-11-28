@@ -5,28 +5,18 @@ import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '@/components/PageHeader'
 import ProfileAvatar from '@/components/ProfileAvatar'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
-import { createOrder, getProduct } from '@/services/marketplace'
+import pb from '@/lib/pocketbase/client'
+import { createOrder, getProduct, updateProductPixKey } from '@/services/marketplace'
 import WishlistButton from '@/components/WishlistButton'
 import { ProductCardSkeletonGrid, productImageUrl } from '@/pages/MarketplacePage'
 import { timeAgo } from '@/lib/media'
 import { formatBRL } from '@/lib/monetization'
-import { cn } from '@/lib/utils'
+import PixCheckoutDialog from '@/components/marketplace/PixCheckoutDialog'
 import { Product } from '@/types'
-import { PaymentMethodSelector, PaymentDetails } from '@/components/PaymentMethodSelector'
-import { PaymentMethodType, debitCtlabsCashBalance } from '@/services/payments'
-
-type Step = 'resumo' | 'confirmar' | 'concluido'
 
 export default function ProductDetailPage() {
   const { id = '' } = useParams()
@@ -37,14 +27,8 @@ export default function ProductDetailPage() {
   const [product, setProduct] = useState<Product | null>(null)
   const [loading, setLoading] = useState(true)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
-  const [step, setStep] = useState<Step>('resumo')
-  const [card, setCard] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('pix')
-  const [paymentDetails, setPaymentDetails] = useState<PaymentDetails>({
-    method: 'pix',
-    isReady: true,
-  })
-  const [submitting, setSubmitting] = useState(false)
+  const [pixKeyInput, setPixKeyInput] = useState('')
+  const [savingPixKey, setSavingPixKey] = useState(false)
 
   useEffect(() => {
     getProduct(id)
@@ -58,36 +42,31 @@ export default function ProductDetailPage() {
       openAuth('login')
       return
     }
-    setStep('resumo')
-    setCard('')
     setCheckoutOpen(true)
   }
 
-  const confirm = async () => {
+  const registerOrder = async () => {
     if (!product) return
-    if (!paymentDetails.isReady) {
-      toast({
-        title: 'Atenção',
-        description: 'Verifique os dados do pagamento antes de prosseguir.',
-        variant: 'destructive',
-      })
-      return
-    }
-    setSubmitting(true)
+    await createOrder(product.id, product.seller, product.price_cents, 'pix')
+  }
+
+  // Vendedor define/ajusta a chave Pix do anúncio direto na página (update
+  // liberado pela migração 0090).
+  const savePixKey = async () => {
+    if (!product) return
+    setSavingPixKey(true)
     try {
-      if (paymentMethod === 'ctlabs_cash' && user?.id) {
-        await debitCtlabsCashBalance(product.price_cents, user.id)
-      }
-      await createOrder(product.id, product.seller, product.price_cents, paymentMethod)
-      setStep('concluido')
-    } catch (err: any) {
+      await updateProductPixKey(product.id, pixKeyInput.trim())
+      setProduct({ ...product, pix_key: pixKeyInput.trim() })
+      toast({ title: 'Chave Pix salva!' })
+    } catch {
       toast({
-        title: 'Não foi possível concluir o pedido',
-        description: err?.message || 'Tente novamente.',
+        title: 'Não foi possível salvar a chave',
+        description: 'Tente novamente em instantes.',
         variant: 'destructive',
       })
     } finally {
-      setSubmitting(false)
+      setSavingPixKey(false)
     }
   }
 
@@ -134,158 +113,81 @@ export default function ProductDetailPage() {
             </span>
           )}
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="text-xl font-black tracking-tight">{product.title}</h1>
-              <p className="mt-1 text-2xl font-black text-[#4d0cff]">
-                {formatBRL(product.price_cents)}
-              </p>
-            </div>
-            {!isOwn && <WishlistButton productId={product.id} className="shrink-0" />}
+            <h1 className="text-xl font-black leading-tight">{product.title}</h1>
+            <p className="shrink-0 text-xl font-black text-[#4d0cff]">
+              {formatBRL(product.price_cents)}
+            </p>
           </div>
-          <p className="whitespace-pre-wrap text-sm leading-6 text-zinc-600">
-            {product.description || 'Sem descrição.'}
-          </p>
+          {product.description && (
+            <p className="whitespace-pre-line text-sm leading-6 text-zinc-600">
+              {product.description}
+            </p>
+          )}
           <div className="flex items-center gap-3 rounded-2xl border border-zinc-200 p-3">
             <ProfileAvatar user={seller} size="sm" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold">
-                {seller?.name || seller?.username || 'Vendedor'}
-              </p>
-              <p className="text-[11px] text-zinc-500">
-                @{seller?.username || 'vendedor'} · {timeAgo(product.created)}
+              <p className="truncate text-sm font-bold">{seller?.name || seller?.username}</p>
+              <p className="text-xs text-zinc-500">
+                @{seller?.username} · {timeAgo(product.created || '')}
               </p>
             </div>
-            {seller && !isOwn && (
+            {user && !isOwn && (
               <Button
-                variant="outline"
                 size="sm"
-                onClick={() => navigate(`/perfil/${seller.id}`)}
+                variant="outline"
+                onClick={() => navigate(`/conversas?user=${product.seller}`)}
                 className="rounded-full font-bold"
               >
-                Ver perfil
+                Mensagem
               </Button>
             )}
           </div>
-          {!isOwn && (
+
+          {isOwn ? (
+            <div className="space-y-2 rounded-2xl border border-dashed border-zinc-300 p-3">
+              <p className="text-xs font-bold text-zinc-700">
+                Sua chave Pix / contato (o comprador vê e paga fora da plataforma):
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  value={pixKeyInput}
+                  onChange={(e) => setPixKeyInput(e.target.value)}
+                  placeholder="chave Pix, WhatsApp, e-mail…"
+                  aria-label="Chave Pix ou contato do vendedor"
+                  className="rounded-full"
+                />
+                <Button
+                  onClick={savePixKey}
+                  disabled={savingPixKey}
+                  className="shrink-0 rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
+                >
+                  {savingPixKey ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Salvar'}
+                </Button>
+              </div>
+            </div>
+          ) : (
             <Button
               onClick={startCheckout}
-              className="h-12 w-full rounded-full bg-[#4d0cff] text-sm font-black hover:bg-[#3d00dc]"
+              className="w-full rounded-full bg-[#4d0cff] py-6 text-base font-black hover:bg-[#3d00dc]"
             >
-              <ShoppingBag className="mr-2 h-4 w-4" />
-              Comprar por {formatBRL(product.price_cents)}
+              Comprar com Pix
             </Button>
           )}
-          {isOwn && (
-            <p className="rounded-2xl bg-zinc-50 p-3 text-center text-xs text-zinc-500">
-              Este é o seu anúncio — outros usuários veem aqui o botão “Comprar”.
-            </p>
-          )}
+
+          <div className="flex items-center gap-2 rounded-2xl bg-zinc-50 p-3 text-xs text-zinc-500">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+            Pagamento combinado direto com o vendedor via Pix — nada é processado pela plataforma.
+          </div>
         </div>
       </div>
 
-      <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
-        <DialogContent className="sm:max-w-[420px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg font-black">
-              <ShoppingBag className="h-4 w-4 text-[#4d0cff]" />
-              {step === 'concluido' ? 'Pedido concluído' : 'Checkout'}
-            </DialogTitle>
-            <DialogDescription>
-              Simulação — nenhuma cobrança real é processada nesta versão.
-            </DialogDescription>
-          </DialogHeader>
-
-          {step === 'resumo' && (
-            <div className="space-y-4">
-              <div className="flex gap-3 rounded-2xl border border-zinc-200 p-3">
-                {image ? (
-                  <img
-                    src={image}
-                    alt=""
-                    className="h-16 w-16 rounded-xl border border-zinc-200 object-cover"
-                  />
-                ) : (
-                  <div className="grid h-16 w-16 place-items-center rounded-xl bg-zinc-100 text-zinc-400">
-                    <ShoppingBag className="h-6 w-6" />
-                  </div>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-black">{product.title}</p>
-                  <p className="text-xs text-zinc-500">
-                    Vendedor: @{seller?.username || 'vendedor'}
-                  </p>
-                  <p className="mt-1 text-base font-black text-[#4d0cff]">
-                    {formatBRL(product.price_cents)}
-                  </p>
-                </div>
-              </div>
-              <Button
-                onClick={() => setStep('confirmar')}
-                className="w-full rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
-              >
-                Continuar
-              </Button>
-            </div>
-          )}
-
-          {step === 'confirmar' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between rounded-2xl bg-zinc-50 p-3 text-sm">
-                <span className="font-semibold text-zinc-600">Total do pedido</span>
-                <span className="font-black text-[#4d0cff]">{formatBRL(product.price_cents)}</span>
-              </div>
-
-              <PaymentMethodSelector
-                amountCents={product.price_cents}
-                selectedMethod={paymentMethod}
-                onSelectMethod={setPaymentMethod}
-                onDetailsChange={setPaymentDetails}
-                disabled={submitting}
-              />
-
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  onClick={() => setStep('resumo')}
-                  className="flex-1 rounded-full font-bold"
-                >
-                  Voltar
-                </Button>
-                <Button
-                  onClick={confirm}
-                  disabled={submitting || !paymentDetails.isReady}
-                  className="flex-1 rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
-                >
-                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirmar pedido'}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {step === 'concluido' && (
-            <div className="space-y-4 text-center">
-              <CheckCircle2
-                className={cn('mx-auto h-12 w-12 text-emerald-500')}
-                aria-hidden="true"
-              />
-              <p className="text-sm font-black">Pedido registrado com sucesso!</p>
-              <p className="text-xs leading-5 text-zinc-500">
-                Compra simulada — seu pedido de {formatBRL(product.price_cents)} em “{product.title}
-                ” foi registrado, mas nada foi cobrado.
-              </p>
-              <Button
-                onClick={() => {
-                  setCheckoutOpen(false)
-                  navigate('/marketplace')
-                }}
-                className="w-full rounded-full bg-[#4d0cff] font-bold hover:bg-[#3d00dc]"
-              >
-                Voltar ao marketplace
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PixCheckoutDialog
+        product={product}
+        open={checkoutOpen}
+        onOpenChange={setCheckoutOpen}
+        onRegisterOrder={registerOrder}
+        onGoToMarketplace={() => navigate('/marketplace')}
+      />
     </div>
   )
 }

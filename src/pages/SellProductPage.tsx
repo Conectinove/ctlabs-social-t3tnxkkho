@@ -86,6 +86,7 @@ export default function SellProductPage() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [price, setPrice] = useState('')
+  const [pixKey, setPixKey] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [ai, setAi] = useState<AiState>({ phase: 'idle' })
 
@@ -148,8 +149,12 @@ export default function SellProductPage() {
         title: title.trim(),
         description: description.trim(),
         priceCents,
+        pixKey: pixKey.trim(),
       })
-      toast({ title: 'Anúncio publicado!' })
+      toast({
+        title: 'Anúncio publicado!',
+        description: 'Agora é só aguardar compradores — eles pagam via Pix direto pra você.',
+      })
       navigate(`/marketplace/${product.id}`)
     } catch (error) {
       toast({
@@ -174,8 +179,8 @@ export default function SellProductPage() {
           <div>
             <h1 className="text-sm font-black text-zinc-900">Criar anúncio</h1>
             <p className="mt-0.5 text-xs leading-5 text-zinc-500">
-              O anúncio aparece no marketplace da comunidade Ctlabs. Compras são apenas simulação —
-              nada é cobrado de verdade.
+              O anúncio aparece no marketplace da comunidade Ctlabs. O pagamento é Pix direto com o
+              comprador — nada é processado pela plataforma.
             </p>
           </div>
         </div>
@@ -277,6 +282,22 @@ export default function SellProductPage() {
             autoComplete="off"
             className="min-h-[120px] resize-none"
           />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="product-pix">Chave Pix / contato de pagamento</Label>
+          <Input
+            id="product-pix"
+            value={pixKey}
+            onChange={(e) => setPixKey(e.target.value)}
+            maxLength={120}
+            placeholder="chave Pix, WhatsApp, e-mail…"
+            autoComplete="off"
+          />
+          <p className="text-[11px] text-zinc-400">
+            O comprador vê essa chave no checkout, copia e paga fora da plataforma. Você também pode
+            defini-la depois na página do produto.
+          </p>
         </div>
 
         <div className="space-y-2">

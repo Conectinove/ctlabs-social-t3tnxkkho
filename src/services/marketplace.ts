@@ -1,5 +1,5 @@
 import pb from '@/lib/pocketbase/client'
-import { Order, Product } from '@/types'
+import { Order, OrderStatus, Product } from '@/types'
 
 export interface CreateProductData {
   title: string
@@ -7,6 +7,8 @@ export interface CreateProductData {
   priceCents: number
   image?: File | null
   communityId?: string
+  /** Chave Pix / contato do vendedor — pagamento é pago fora da plataforma. */
+  pixKey?: string
 }
 
 /** Publica um anúncio no marketplace (o vendedor é o usuário autenticado). */
@@ -21,6 +23,7 @@ export const createProduct = async (data: CreateProductData) => {
   formData.append('price_cents', String(Math.max(0, Math.round(data.priceCents))))
   if (data.image) formData.append('image', data.image)
   if (data.communityId) formData.append('community', data.communityId)
+  if (data.pixKey) formData.append('pix_key', data.pixKey.trim())
   return await pb.collection('products').create<Product>(formData, {
     expand: 'seller,community',
   })
@@ -52,12 +55,20 @@ export const getMyProducts = async (userId: string) => {
   return result.items
 }
 
+/** Vendedor salva/atualiza a chave Pix do anúncio (update liberado na 0090). */
+export const updateProductPixKey = async (productId: string, pixKey: string) => {
+  return await pb.collection('products').update<Product>(productId, { pix_key: pixKey })
+}
+
 /** Remove um anúncio do usuário. */
 export const deleteProduct = async (productId: string) => {
   await pb.collection('products').delete(productId)
 }
 
-/** Registra um pedido simulado (sem cobrança real). */
+/**
+ * Registra o pedido Pix (status "aguardando" é preenchido pelo hook no
+ * servidor): nenhuma cobrança é processada — o comprador paga fora.
+ */
 export const createOrder = async (
   productId: string,
   sellerId: string,
@@ -74,4 +85,22 @@ export const createOrder = async (
     price_cents: priceCents,
     payment_method: paymentMethod,
   })
+}
+
+/** Pedidos relacionados ao usuário (como comprador OU como vendedor). */
+export const getMyOrders = async (userId: string, limit = 60) => {
+  const result = await pb.collection('orders').getList<Order>(1, limit, {
+    filter: `buyer='${userId}' || seller='${userId}'`,
+    sort: '-created',
+    expand: 'product,buyer,seller',
+  })
+  return result.items
+}
+
+/**
+ * Vendedor confirma/cancela uma compra pendente do seu produto — a API rule
+ * de update (migração 0090) permite ao seller alterar APENAS o status.
+ */
+export const setOrderStatus = async (orderId: string, status: OrderStatus) => {
+  return await pb.collection('orders').update<Order>(orderId, { status })
 }

@@ -674,11 +674,11 @@ export async function getConsolidatedCreatorsRanking(options?: {
     try {
       const orders = await pb.collection('orders').getFullList({
         filter: dateFilter || undefined,
-        fields: 'id,seller,total_cents,created',
+        fields: 'id,seller,price_cents,status,created',
       })
       for (const o of orders) {
         if (o.seller) {
-          credit(o.seller, 'orders', o.total_cents || 0)
+          credit(o.seller, 'orders', o.price_cents || 0)
         }
       }
     } catch {

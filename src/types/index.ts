@@ -292,6 +292,8 @@ export interface Product {
   price_cents: number
   image?: string
   community?: string
+  /** Chave Pix / contato do vendedor — pagamento é pago fora da plataforma. */
+  pix_key?: string
   created?: string
   updated?: string
   expand?: {
@@ -300,6 +302,9 @@ export interface Product {
   }
 }
 
+/** Status do pedido Pix do marketplace (sem gateway real). */
+export type OrderStatus = 'aguardando' | 'confirmado' | 'cancelado'
+
 export interface Order {
   id: string
   buyer: string
@@ -307,6 +312,7 @@ export interface Order {
   seller: string
   price_cents?: number
   payment_method?: PaymentMethodType | string
+  status?: OrderStatus | ''
   created?: string
   updated?: string
   expand?: {

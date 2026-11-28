@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T19:33:09.925Z",
+  "generatedAt": "2026-11-28T19:47:36.707Z",
   "collections": [
     {
       "name": "users",
@@ -1060,6 +1060,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "pix_key",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_products_seller ON products (seller)"]
@@ -1071,7 +1077,7 @@
         "list": "@request.auth.id != '' && (buyer = @request.auth.id || seller = @request.auth.id)",
         "view": "@request.auth.id != '' && (buyer = @request.auth.id || seller = @request.auth.id)",
         "create": "@request.auth.id != '' && buyer = @request.auth.id",
-        "update": "",
+        "update": "@request.auth.id != '' && (seller = @request.auth.id || @request.auth.role = \"admin_master\") && @request.body.buyer:changed = false && @request.body.seller:changed = false && @request.body.product:changed = false && @request.body.price_cents:changed = false && @request.body.payment_method:changed = false",
         "delete": ""
       },
       "fields": [
@@ -1121,6 +1127,13 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["aguardando", "confirmado", "cancelado"]
         }
       ],
       "indexes": ["CREATE INDEX idx_orders_buyer ON orders (buyer)"]

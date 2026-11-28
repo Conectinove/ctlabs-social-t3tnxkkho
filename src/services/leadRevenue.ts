@@ -152,8 +152,8 @@ async function loadUserTransactions(): Promise<RawTransaction[]> {
       cents: Number(rec.amount_cents) || 0,
       sellerId: String(rec.creator || ''),
     })),
-    load('orders', 'id,seller,total_cents,created', (rec) => ({
-      cents: Number(rec.total_cents) || 0,
+    load('orders', 'id,seller,price_cents,status,created', (rec) => ({
+      cents: Number(rec.price_cents) || 0,
       sellerId: String(rec.seller || ''),
     })),
     load(
