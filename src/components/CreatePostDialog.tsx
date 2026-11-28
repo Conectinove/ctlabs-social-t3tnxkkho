@@ -38,6 +38,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useAuthDialog } from '@/contexts/AuthDialogContext'
 import { useToast } from '@/hooks/use-toast'
 import { createPost, updatePost } from '@/services/posts'
+import EmbedRenderer from '@/components/EmbedRenderer'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getLabsTemplates } from '@/services/labs'
 import { formatBRL, SPONSORED_POST_FEE_CENTS } from '@/lib/monetization'
 import { LabsTemplate, Post, PostType } from '@/types'
@@ -51,7 +53,7 @@ import {
   WEEKDAY_LABELS,
   MIN_POSTS_FOR_SUGGESTION,
 } from '@/hooks/useBestTimes'
-import { Clock3, Lightbulb } from 'lucide-react'
+import { Clock3, Lightbulb, Code2 } from 'lucide-react'
 import { RichTextToolbar } from '@/components/RichTextToolbar'
 import { PencilLine } from 'lucide-react'
 import { fileUrl } from '@/lib/media'
@@ -161,6 +163,12 @@ export default function CreatePostDialog({
   const [aiHelpOpen, setAiHelpOpen] = useState(false)
   const [aiPlannerOpen, setAiPlannerOpen] = useState(false)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
+  // Importar embed: URL nativa / HTML colado / JSON — com prévia antes de publicar
+  const [embedOpen, setEmbedOpen] = useState(false)
+  const [embedTab, setEmbedTab] = useState<'url' | 'html' | 'json'>('url')
+  const [embedUrl, setEmbedUrl] = useState('')
+  const [embedHtml, setEmbedHtml] = useState('')
+  const [embedJson, setEmbedJson] = useState('')
   const contentRef = useRef<HTMLTextAreaElement>(null)
   // Arquivos de mídia existentes que devem ser removidos ao salvar a edição
   const [existingImage, setExistingImage] = useState<string>('')
@@ -300,7 +308,41 @@ export default function CreatePostDialog({
     setQuickMode(true)
     setAdvancedOpen(false)
     setTemplateGalleryOpen(false)
+    setEmbedOpen(false)
+    setEmbedTab('url')
+    setEmbedUrl('')
+    setEmbedHtml('')
+    setEmbedJson('')
   }
+
+  /** Monta o objeto de embed a partir das abas preenchidas (ou null se vazio/inválido). */
+  const buildEmbedValue = (): string | null => {
+    if (embedTab === 'url' && embedUrl.trim()) {
+      return JSON.stringify({ kind: 'url', url: embedUrl.trim() })
+    }
+    if (embedTab === 'html' && embedHtml.trim()) {
+      return JSON.stringify({ kind: 'html', html: embedHtml })
+    }
+    if (embedTab === 'json' && embedJson.trim()) {
+      try {
+        return JSON.stringify({ kind: 'json', data: JSON.parse(embedJson) })
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+
+  const embedValue = buildEmbedValue()
+  const embedJsonInvalid = embedTab === 'json' && embedJson.trim() !== '' && !embedValue
+  const embedPreviewValue =
+    embedTab === 'url' && embedUrl.trim()
+      ? embedUrl.trim()
+      : embedTab === 'html' && embedHtml.trim()
+        ? embedHtml
+        : embedTab === 'json' && embedJson.trim()
+          ? embedJson
+          : ''
 
   const selectImage = (file?: File) => {
     if (!file) return
@@ -668,6 +710,7 @@ export default function CreatePostDialog({
           priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
           isSponsored,
           sponsorName: isSponsored ? sponsorName.trim() : '',
+          embed: embedValue ?? '',
         })
         onCreated?.({ ...updated, expand: { ...updated.expand, author: user } })
         onSuccess?.()
@@ -710,6 +753,7 @@ export default function CreatePostDialog({
           pollOptions: type === 'poll' ? pollOptions.map((o) => o.trim()).filter(Boolean) : [],
           pollOptionImages: type === 'poll' ? pollOptionImages : [],
           audio: type === 'audio' ? audio : null,
+          embed: embedValue ?? '',
           isExclusive,
           isPaid,
           priceCents: isPaid ? Math.round(parseFloat(price.replace(',', '.')) * 100) || 0 : 0,
@@ -723,6 +767,7 @@ export default function CreatePostDialog({
           stream_url: streamUrl,
           stream_platform: livePost ? 'Externo' : '',
           scheduledAt: isScheduled ? new Date(date).toISOString() : null,
+          embed: embedValue ?? '',
         })
         createdPosts.push({ ...post, expand: { ...post.expand, author: user } })
       }
@@ -934,6 +979,92 @@ export default function CreatePostDialog({
           </div>
         </div>
         {suggestionsOpen && <ScheduleSuggestionsPanel userId={user?.id} onUse={applySuggestion} />}
+
+        {/* Importar embed: URL nativa / HTML colado / JSON — com prévia antes de publicar */}
+        <Collapsible open={embedOpen} onOpenChange={setEmbedOpen}>
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-bold text-zinc-700 transition hover:border-violet-300 hover:text-violet-700"
+              aria-expanded={embedOpen}
+            >
+              <span className="flex items-center gap-1.5">
+                <Code2 className="h-3.5 w-3.5" />
+                Importar embed (URL, HTML ou JSON)
+              </span>
+              {embedOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-3">
+            <div className="space-y-3 rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
+              <Tabs value={embedTab} onValueChange={(v) => setEmbedTab(v as typeof embedTab)}>
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="url">URL nativa</TabsTrigger>
+                  <TabsTrigger value="html">HTML</TabsTrigger>
+                  <TabsTrigger value="json">JSON</TabsTrigger>
+                </TabsList>
+              </Tabs>
+
+              {embedTab === 'url' && (
+                <div className="space-y-1.5">
+                  <Input
+                    value={embedUrl}
+                    onChange={(e) => setEmbedUrl(e.target.value)}
+                    placeholder="Cole o link (YouTube, Vimeo, TikTok, Instagram, X ou Spotify)"
+                    inputMode="url"
+                    aria-label="URL do embed"
+                  />
+                  <p className="text-[11px] text-zinc-500">
+                    Serviços suportados viram player nativo; outros viram link clicável.
+                  </p>
+                </div>
+              )}
+
+              {embedTab === 'html' && (
+                <div className="space-y-1.5">
+                  <Textarea
+                    value={embedHtml}
+                    onChange={(e) => setEmbedHtml(e.target.value)}
+                    placeholder="Cole o código de incorporação (ex.: oEmbed de iframe do YouTube)"
+                    className="min-h-[90px] resize-none font-mono text-xs"
+                    aria-label="Código HTML do embed"
+                  />
+                  <p className="text-[11px] text-zinc-500">
+                    O HTML é sanitizado antes de salvar: scripts, eventos e estilos são removidos;
+                    iframes recebem sandbox.
+                  </p>
+                </div>
+              )}
+
+              {embedTab === 'json' && (
+                <div className="space-y-1.5">
+                  <Textarea
+                    value={embedJson}
+                    onChange={(e) => setEmbedJson(e.target.value)}
+                    placeholder='Cole o JSON (ex.: {"title": "…", "items": [1, 2, 3]})'
+                    className={cn(
+                      'min-h-[90px] resize-none font-mono text-xs',
+                      embedJsonInvalid && 'border-red-400 focus-visible:ring-red-400',
+                    )}
+                    aria-label="Dados JSON do embed"
+                  />
+                  {embedJsonInvalid && (
+                    <p className="text-[11px] font-semibold text-red-500">
+                      JSON inválido — verifique as chaves, aspas e vírgulas.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {embedPreviewValue && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-zinc-500">Prévia</p>
+                  <EmbedRenderer embed={embedPreviewValue} />
+                </div>
+              )}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
 
         {type === 'image' && preview && (
           <div className="relative overflow-hidden rounded-2xl border">

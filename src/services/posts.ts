@@ -95,6 +95,8 @@ export interface CreatePostData {
   stream_url?: string
   stream_platform?: string
   scheduledAt?: string | null
+  /** Embed importado (URL nativa / HTML / JSON) — string JSON salva em posts.embed. */
+  embed?: string | null
 }
 
 export const createPost = async (data: CreatePostData) => {
@@ -138,6 +140,7 @@ export const createPost = async (data: CreatePostData) => {
     formData.append('sponsor_amount_cents', String(data.sponsorFeeCents))
   }
   if (data.scheduledAt) formData.append('scheduled_at', data.scheduledAt)
+  if (data.embed !== undefined) formData.append('embed', data.embed ?? '')
 
   const created = await pb.collection('posts').create<Post>(formData, {
     expand: 'author,community,repost_of,repost_of.author,repost_of.community',
@@ -223,6 +226,8 @@ export interface UpdatePostData {
   priceCents?: number
   isSponsored?: boolean
   sponsorName?: string
+  /** Substitui (ou limpa com '' / null) o embed importado do post. */
+  embed?: string | null
 }
 
 /**
@@ -258,6 +263,7 @@ export const updatePost = async (postId: string, data: UpdatePostData): Promise<
     formData.append('price_cents', String(data.priceCents))
   if (data.isSponsored !== undefined) formData.append('is_sponsored', String(data.isSponsored))
   if (data.sponsorName !== undefined) formData.append('sponsor_name', data.sponsorName)
+  if (data.embed !== undefined) formData.append('embed', data.embed ?? '')
   formData.append('edited', 'true')
 
   return await pb.collection('posts').update<Post>(postId, formData, {

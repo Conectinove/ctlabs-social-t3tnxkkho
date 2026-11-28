@@ -75,6 +75,7 @@ import { PostMenu } from '@/components/PostExtras'
 import AudioPlayer from '@/components/AudioPlayer'
 import VipBadge from '@/components/VipBadge'
 import { extractFirstUrl, parseLinkMetadata, LinkPreviewCard } from '@/components/LinkPreviewCard'
+import EmbedRenderer from '@/components/EmbedRenderer'
 
 export default function PostCard({
   post,
@@ -986,6 +987,9 @@ export default function PostCard({
             {linkMetadata && (image || postVideoUrl(post)) && (
               <LinkPreviewCard metadata={linkMetadata} />
             )}
+
+            {/* Embed importado (URL nativa / HTML sanitizado / JSON) */}
+            {post.embed && <EmbedRenderer embed={post.embed} className="mt-3" />}
           </>
         )}
 

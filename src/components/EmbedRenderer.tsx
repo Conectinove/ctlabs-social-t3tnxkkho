@@ -18,6 +18,16 @@ export interface PostEmbed {
   data?: unknown
 }
 
+// iframes vindos de HTML colado (ex.: oEmbed do YouTube) passam, mas SEMPRE
+// recebem sandbox — defesa extra aplicada depois da sanitização de atributos.
+DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.nodeName === 'IFRAME') {
+    node.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups')
+    node.setAttribute('loading', 'lazy')
+    node.setAttribute('referrerPolicy', 'no-referrer-when-downgrade')
+  }
+})
+
 const SUPPORTED_HOSTS: {
   host: RegExp
   build: (u: string) => { src: string; vertical?: boolean } | null
@@ -240,7 +250,7 @@ export default function EmbedRenderer({
     const clean = DOMPurify.sanitize(parsed.html, {
       USE_PROFILES: { html: true },
       ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'scrolling', 'target'],
-      FORBID_TAGS: ['style', 'form', 'script', 'iframe'],
+      FORBID_TAGS: ['style', 'form', 'script'],
       FORBID_ATTR: ['onerror', 'onload', 'onclick', 'style'],
     })
     if (!clean.trim()) return <EmptyEmbed />
