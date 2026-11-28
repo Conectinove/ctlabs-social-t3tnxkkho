@@ -200,6 +200,9 @@ export function PostMenu({
   }
   const author = post.expand?.author
   const isOwnPost = user?.id === author?.id
+  // Edição avançada de admin master: editar/excluir QUALQUER conteúdo (decisão do
+  // usuário — papel no banco users.role). Usuário comum não vê estes controles.
+  const isAdminMaster = user?.role === 'admin_master'
   const isScheduledFuture =
     Boolean(post.scheduled_at) && new Date(post.scheduled_at).getTime() > Date.now()
 
@@ -342,13 +345,18 @@ export function PostMenu({
             </>
           )}
 
-          {isOwnPost && onEdit && (
+          {(isOwnPost || isAdminMaster) && onEdit && (
             <DropdownMenuItem
               className="cursor-pointer font-semibold text-[#4d0cff] focus:text-[#4d0cff]"
               onSelect={() => onEdit(post)}
             >
               <PencilLine className="mr-2 h-4 w-4 text-[#4d0cff]" />
               Editar
+              {isAdminMaster && !isOwnPost && (
+                <span className="ml-1 rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide text-violet-700">
+                  admin
+                </span>
+              )}
             </DropdownMenuItem>
           )}
 
@@ -376,13 +384,13 @@ export function PostMenu({
             </DropdownMenuItem>
           )}
 
-          {isOwnPost && !isScheduledFuture && (
+          {(isOwnPost || isAdminMaster) && !isScheduledFuture && (
             <DropdownMenuItem
               className="cursor-pointer text-red-600 focus:text-red-600"
               onSelect={handleDeletePost}
             >
               <Trash2 className="mr-2 h-4 w-4 text-red-600" />
-              Excluir publicação
+              {isAdminMaster && !isOwnPost ? 'Excluir como admin master' : 'Excluir publicação'}
             </DropdownMenuItem>
           )}
 

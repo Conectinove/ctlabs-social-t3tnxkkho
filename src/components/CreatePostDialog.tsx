@@ -767,7 +767,6 @@ export default function CreatePostDialog({
           stream_url: streamUrl,
           stream_platform: livePost ? 'Externo' : '',
           scheduledAt: isScheduled ? new Date(date).toISOString() : null,
-          embed: embedValue ?? '',
         })
         createdPosts.push({ ...post, expand: { ...post.expand, author: user } })
       }
@@ -805,7 +804,7 @@ export default function CreatePostDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
+      <DialogContent className="inset-x-0 bottom-0 top-auto h-[94dvh] max-h-[94dvh] w-full max-w-none translate-x-0 translate-y-0 overflow-y-auto rounded-t-3xl rounded-b-none border-0 p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:inset-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:h-auto sm:max-h-[90vh] sm:max-w-[600px] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:border sm:p-6 sm:pb-6">
         <DialogHeader>
           <DialogTitle className="text-xl font-black">
             {editingPost ? 'Editar publicação' : 'Nova publicação'}
@@ -874,14 +873,14 @@ export default function CreatePostDialog({
           </div>
         )}
 
-        <div className="flex gap-2 overflow-x-auto pb-1 pt-1 scrollbar-none">
+        <div className="flex flex-wrap gap-2 pb-1 pt-1">
           {POST_TYPES.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setType(item.id)}
               className={cn(
-                'flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition',
+                'flex min-h-[40px] items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold transition',
                 type === item.id
                   ? 'border-[#4d0cff] bg-[#4d0cff] text-white'
                   : 'border-zinc-200 text-zinc-600 hover:border-[#4d0cff]/40 hover:text-[#4d0cff]',
@@ -910,14 +909,23 @@ export default function CreatePostDialog({
         )}
 
         {editingPost && (
-          <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800">
+          <div
+            className={cn(
+              'flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold',
+              editingPost.expand?.author?.id && editingPost.expand.author.id !== user?.id
+                ? 'border-violet-300 bg-violet-50 text-violet-800'
+                : 'border-amber-200 bg-amber-50 text-amber-800',
+            )}
+          >
             <PencilLine className="h-3.5 w-3.5" />
-            {editingPost.scheduled_at && new Date(editingPost.scheduled_at) > new Date()
-              ? 'Editando post agendado — ajuste o texto e salve para re-agendar.'
-              : 'Editando sua publicação — as alterações substituem o post original.'}
+            {editingPost.expand?.author?.id && editingPost.expand.author.id !== user?.id
+              ? 'Editando como admin master — conteúdo de outro usuário.'
+              : editingPost.scheduled_at && new Date(editingPost.scheduled_at) > new Date()
+                ? 'Editando post agendado — ajuste o texto e salve para re-agendar.'
+                : 'Editando sua publicação — as alterações substituem o post original.'}
           </div>
         )}
-        <div className="flex gap-3">
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
           <ProfileAvatar user={user} size="md" />
           <Textarea
             ref={contentRef}
@@ -940,9 +948,9 @@ export default function CreatePostDialog({
             maxLength={type === 'article' ? 10000 : 2000}
           />
         </div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <RichTextToolbar value={content} onChange={setContent} textareaRef={contentRef} />
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -1775,7 +1783,7 @@ export default function CreatePostDialog({
           </CollapsibleContent>
         </Collapsible>
 
-        <div className="flex items-center justify-between border-t pt-4">
+        <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 border-t bg-background/95 px-4 pb-1 pt-3 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-6 sm:px-6">
           <div className="flex gap-1">
             <input
               ref={fileRef}

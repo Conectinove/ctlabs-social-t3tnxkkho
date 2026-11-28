@@ -239,7 +239,9 @@ export const updatePost = async (postId: string, data: UpdatePostData): Promise<
   if (!currentUserId) throw new Error('Não autenticado')
 
   const existing = await pb.collection('posts').getOne<Post>(postId)
-  if (existing.author !== currentUserId) {
+  const isAdminMaster =
+    (pb.authStore.record as { role?: string } | undefined)?.role === 'admin_master'
+  if (existing.author !== currentUserId && !isAdminMaster) {
     throw new Error('Apenas o autor pode editar este post.')
   }
 

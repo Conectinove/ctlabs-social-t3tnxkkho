@@ -28,6 +28,8 @@ export interface User {
   is_creator?: boolean
   /** papel de moderador: só o primeiro usuário (backfill na migração) tem true */
   is_moderator?: boolean
+  /** papel global do usuário: 'user' (padrão) ou 'admin_master' */
+  role?: 'user' | 'admin_master'
   email_notifications?: boolean
   show_online_status?: boolean
   private_profile?: boolean

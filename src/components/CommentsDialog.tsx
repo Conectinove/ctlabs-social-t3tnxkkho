@@ -165,6 +165,9 @@ export default function CommentsDialog({
   const renderComment = (node: CommentNode, depth = 0) => {
     const { comment, replies } = node
     const isOwner = user && comment.author === user.id
+    // Admin master pode excluir qualquer comentário (papel no banco users.role)
+    const isAdminMaster = user?.role === 'admin_master'
+    const canDelete = Boolean(isOwner || isAdminMaster)
     const busy = deletingId === comment.id
     const isTarget = replyingTo?.id === comment.id
 
@@ -192,13 +195,17 @@ export default function CommentsDialog({
                 )}
               </div>
               <p className="mt-0.5 break-words text-sm text-zinc-800">{comment.content}</p>
-              {isOwner && (
+              {canDelete && (
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => handleDelete(comment.id)}
                   className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full text-zinc-400 opacity-80 hover:bg-white hover:text-red-500 group-hover:opacity-100"
-                  title="Excluir comentário"
+                  title={
+                    isAdminMaster && !isOwner
+                      ? 'Excluir comentário como admin master'
+                      : 'Excluir comentário'
+                  }
                 >
                   {busy ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
