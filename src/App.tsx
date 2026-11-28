@@ -43,6 +43,7 @@ const SalesReportsPage = lazy(() => import('@/pages/SalesReportsPage'))
 const CrmPage = lazy(() => import('@/pages/CrmPage'))
 const AdsCampaignsPage = lazy(() => import('@/pages/AdsCampaignsPage'))
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
+const OrdersPage = lazy(() => import('@/pages/OrdersPage'))
 
 const App = () => (
   <BrowserRouter>
@@ -98,6 +99,7 @@ const App = () => (
                     <Route path="/marketplace" element={<MarketplacePage />} />
                     <Route path="/marketplace/vender" element={<SellProductPage />} />
                     <Route path="/marketplace/:id" element={<ProductDetailPage />} />
+                    <Route path="/compras" element={<OrdersPage />} />
                     <Route path="/salvos" element={<SavedPostsPage />} />
                     <Route path="/posts-salvos" element={<SavedPostsPage />} />
                     <Route path="/embaixadores" element={<AmbassadorsPage />} />
