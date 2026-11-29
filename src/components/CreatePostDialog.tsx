@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BarChart3,
   BookOpen,
@@ -20,6 +20,7 @@ import {
   X,
   Calendar,
   Clock,
+  AlertTriangle,
 } from 'lucide-react'
 import {
   Dialog,
@@ -496,13 +497,16 @@ export default function CreatePostDialog({
    * Retorna o motivo do conflito (ou null). Mostrado como aviso inline e
    * usado para bloquear o submit enquanto a combinação inválida existir.
    */
-  const mediaConflict: (() => string | null) = () => {
+  const mediaConflict: () => string | null = () => {
     const hasImages = Boolean(image || images.length || existingImages.length)
     const hasVideo = Boolean(video || existingVideo)
     const hasEmbed = Boolean(embedValue)
-    if (hasVideo && hasImages) return 'Vídeo não combina com imagens — escolha UMA mídia: OU vídeo OU imagens.'
-    if (hasVideo && hasEmbed) return 'Vídeo não combina com embed — escolha UMA mídia: OU vídeo OU embed.'
-    if (hasImages && hasEmbed) return 'Imagens não combinam com embed — escolha UMA mídia: OU imagens OU embed.'
+    if (hasVideo && hasImages)
+      return 'Vídeo não combina com imagens — escolha UMA mídia: OU vídeo OU imagens.'
+    if (hasVideo && hasEmbed)
+      return 'Vídeo não combina com embed — escolha UMA mídia: OU vídeo OU embed.'
+    if (hasImages && hasEmbed)
+      return 'Imagens não combinam com embed — escolha UMA mídia: OU imagens OU embed.'
     return null
   }
   const mediaConflictMessage = mediaConflict()
@@ -621,8 +625,7 @@ export default function CreatePostDialog({
     }
     const { value } = textarea
     const handle = user.username || user.name || 'usuario'
-    const next =
-      value.slice(0, target.start) + '@' + handle + ' ' + value.slice(target.end)
+    const next = value.slice(0, target.start) + '@' + handle + ' ' + value.slice(target.end)
     const caret = target.start + handle.length + 2
     setContent(next)
     closeMention()
@@ -878,6 +881,14 @@ export default function CreatePostDialog({
         }
       }
     }
+    if (mediaConflictMessage) {
+      toast({
+        title: 'Escolha apenas UMA mídia',
+        description: mediaConflictMessage,
+        variant: 'destructive',
+      })
+      return
+    }
     if (!canPublish()) {
       toast({
         title:
@@ -1132,7 +1143,10 @@ export default function CreatePostDialog({
                 : 'Editando sua publicação — as alterações substituem o post original.'}
           </div>
         )}
-        <div ref={textareaWrapRef} className="relative flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
+        <div
+          ref={textareaWrapRef}
+          className="relative flex flex-col-reverse gap-2 sm:flex-row sm:gap-3"
+        >
           <ProfileAvatar user={user} size="md" />
           <div className="relative min-w-0 flex-1">
             <MentionAutocomplete
@@ -1143,36 +1157,37 @@ export default function CreatePostDialog({
               onSelect={insertMention}
               onClose={closeMention}
             />
-          <Textarea
-            ref={contentRef}
-            autoFocus
-            value={content}
-            onChange={(e) => {
-              setContent(e.target.value)
-              // Recalcula no tick seguinte, após o valor chegar ao DOM
-              requestAnimationFrame(updateMentionState)
-            }}
-            onKeyUp={(e) => {
-              if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateMentionState()
-            }}
-            onClick={updateMentionState}
-            onBlur={() => setTimeout(closeMention, 120)}
-            onKeyDown={handleContentKeyDown}
-            placeholder={
-              type === 'article'
-                ? 'Escreva o corpo completo do seu artigo aqui. Pode ser um texto longo e detalhado...'
-                : type === 'poll'
-                  ? 'Escreva um comentário sobre a enquete (opcional)'
-                  : type === 'audio'
-                    ? 'Escreva um comentário sobre o áudio (opcional)'
-                    : 'O que está acontecendo?'
-            }
-            className={cn(
-              'resize-none border-0 px-1 text-base shadow-none focus-visible:ring-0',
-              type === 'article' ? 'min-h-[220px]' : 'min-h-[100px]',
-            )}
-            maxLength={type === 'article' ? 10000 : 2000}
-          />
+            <Textarea
+              ref={contentRef}
+              autoFocus
+              value={content}
+              onChange={(e) => {
+                setContent(e.target.value)
+                // Recalcula no tick seguinte, após o valor chegar ao DOM
+                requestAnimationFrame(updateMentionState)
+              }}
+              onKeyUp={(e) => {
+                if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateMentionState()
+              }}
+              onClick={updateMentionState}
+              onBlur={() => setTimeout(closeMention, 120)}
+              onKeyDown={handleContentKeyDown}
+              placeholder={
+                type === 'article'
+                  ? 'Escreva o corpo completo do seu artigo aqui. Pode ser um texto longo e detalhado...'
+                  : type === 'poll'
+                    ? 'Escreva um comentário sobre a enquete (opcional)'
+                    : type === 'audio'
+                      ? 'Escreva um comentário sobre o áudio (opcional)'
+                      : 'O que está acontecendo?'
+              }
+              className={cn(
+                'resize-none border-0 px-1 text-base shadow-none focus-visible:ring-0',
+                type === 'article' ? 'min-h-[220px]' : 'min-h-[100px]',
+              )}
+              maxLength={type === 'article' ? 10000 : 2000}
+            />
+          </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <RichTextToolbar value={content} onChange={setContent} textareaRef={contentRef} />
@@ -1299,6 +1314,17 @@ export default function CreatePostDialog({
             </div>
           </CollapsibleContent>
         </Collapsible>
+
+        {/* Mídia exclusiva: OU vídeo OU imagens OU embed — aviso inline + submit bloqueado */}
+        {mediaConflictMessage && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-700"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+            <span>{mediaConflictMessage}</span>
+          </div>
+        )}
 
         {type === 'image' && (preview || imagePreviews.length > 0) && (
           <div className="relative overflow-hidden rounded-2xl border">
