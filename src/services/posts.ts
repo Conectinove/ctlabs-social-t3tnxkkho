@@ -219,6 +219,16 @@ export const createPost = async (data: CreatePostData) => {
     }
   }
 
+  // Notificação de @menções (best-effort): a falha NUNCA falha a criação do post.
+  // Apenas na criação — ao editar, notifyMentions é chamada com alreadyNotified
+  // pelo fluxo de edição (sem duplicar notificações).
+  try {
+    const { notifyMentions } = await import('@/services/shares')
+    await notifyMentions(data.content, created.id, currentUserId)
+  } catch {
+    /* melhor esforço — não bloqueia */
+  }
+
   return created
 }
 

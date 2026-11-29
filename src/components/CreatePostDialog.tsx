@@ -59,6 +59,11 @@ import { PencilLine } from 'lucide-react'
 import { fileUrl } from '@/lib/media'
 import { PostAiHelpDialog } from '@/components/posts/PostAiHelpDialog'
 import ScheduleSuggestionsPanel from '@/components/posts/ScheduleSuggestionsPanel'
+import MentionAutocomplete, {
+  type MentionAutocompleteHandle,
+} from '@/components/posts/MentionAutocomplete'
+import { getCaretOffset } from '@/components/posts/mentionCaret'
+import type { User } from '@/types'
 import AiPostPlannerDialog, {
   type AiPostPlan,
   fallbackDailySchedule,
@@ -75,7 +80,8 @@ const POST_TYPES: { id: PostType; label: string; icon: typeof ImagePlus }[] = [
 ]
 
 const MAX_CAROUSEL_IMAGES = 5
-const MAX_VIDEO_MB = 100
+/** Vídeo é mídia exclusiva (OU vídeo OU imagens OU embed) — combinado: 50 MB. */
+const MAX_VIDEO_MB = 50
 const MAX_AUDIO_MB = 25
 const AUDIO_MIME = 'audio/webm'
 const AUDIO_EXT = '.webm'
@@ -180,6 +186,12 @@ export default function CreatePostDialog({
   const [embedHtml, setEmbedHtml] = useState('')
   const [embedJson, setEmbedJson] = useState('')
   const contentRef = useRef<HTMLTextAreaElement>(null)
+  // Autocomplete de menções @: controlado pelo pai (CreatePostDialog)
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+  const [mentionAnchor, setMentionAnchor] = useState({ top: 0, left: 0 })
+  const mentionTargetRef = useRef<{ start: number; end: number } | null>(null)
+  const mentionRef = useRef<MentionAutocompleteHandle>(null)
+  const textareaWrapRef = useRef<HTMLDivElement | null>(null)
   // Arquivos de mídia existentes que devem ser removidos ao salvar a edição
   const [existingImage, setExistingImage] = useState<string>('')
   const [existingVideo, setExistingVideo] = useState<string>('')
@@ -479,6 +491,22 @@ export default function CreatePostDialog({
     setVideoPreview(URL.createObjectURL(file))
   }
 
+  /**
+   * Mídia exclusiva: OU vídeo OU imagens OU embed — nunca combinados.
+   * Retorna o motivo do conflito (ou null). Mostrado como aviso inline e
+   * usado para bloquear o submit enquanto a combinação inválida existir.
+   */
+  const mediaConflict: (() => string | null) = () => {
+    const hasImages = Boolean(image || images.length || existingImages.length)
+    const hasVideo = Boolean(video || existingVideo)
+    const hasEmbed = Boolean(embedValue)
+    if (hasVideo && hasImages) return 'Vídeo não combina com imagens — escolha UMA mídia: OU vídeo OU imagens.'
+    if (hasVideo && hasEmbed) return 'Vídeo não combina com embed — escolha UMA mídia: OU vídeo OU embed.'
+    if (hasImages && hasEmbed) return 'Imagens não combinam com embed — escolha UMA mídia: OU imagens OU embed.'
+    return null
+  }
+  const mediaConflictMessage = mediaConflict()
+
   const selectAudio = (file?: File) => {
     if (!file) return
     if (file.size > MAX_AUDIO_MB * 1024 * 1024) {
@@ -544,6 +572,76 @@ export default function CreatePostDialog({
     }
     recorderRef.current = null
     setRecording(false)
+  }
+
+  // ===== Autocomplete de menções @ =====
+
+  /** Detecta "@parcial" terminando na posição do cursor (ou null). */
+  const detectMention = (text: string, caret: number): string | null => {
+    const before = text.slice(0, caret)
+    const match = before.match(/(^|\s)@([^\s@]*)$/)
+    return match ? match[2] : null
+  }
+
+  /** Recalcula estado do autocomplete a partir do texto e do cursor. */
+  const updateMentionState = () => {
+    const textarea = contentRef.current
+    if (!textarea) return
+    const caret = textarea.selectionStart ?? textarea.value.length
+    const partial = detectMention(textarea.value, caret)
+    if (partial === null) {
+      setMentionQuery(null)
+      mentionTargetRef.current = null
+      return
+    }
+    const rect = getCaretOffset(textarea, caret)
+    // popover abaixo da linha do cursor, com margem; no mobile (largura
+    // pequena) cai para a âncora horizontal do início para não vazar
+    const isCompact = textarea.clientWidth < 420
+    setMentionAnchor({
+      top: rect.top + 24,
+      left: isCompact ? 8 : Math.min(rect.left, Math.max(0, textarea.clientWidth - 240)),
+    })
+    mentionTargetRef.current = { start: caret - partial.length - 1, end: caret }
+    setMentionQuery(partial)
+  }
+
+  const closeMention = useCallback(() => {
+    setMentionQuery(null)
+    mentionTargetRef.current = null
+  }, [])
+
+  /** Substitui o "@parcial" em edição pelo @handle do usuário escolhido. */
+  const insertMention = (user: User) => {
+    const textarea = contentRef.current
+    const target = mentionTargetRef.current
+    if (!textarea || !target) {
+      closeMention()
+      return
+    }
+    const { value } = textarea
+    const handle = user.username || user.name || 'usuario'
+    const next =
+      value.slice(0, target.start) + '@' + handle + ' ' + value.slice(target.end)
+    const caret = target.start + handle.length + 2
+    setContent(next)
+    closeMention()
+    // Reposiciona o cursor depois do re-render do textarea controlado
+    requestAnimationFrame(() => {
+      if (contentRef.current) {
+        contentRef.current.focus()
+        contentRef.current.setSelectionRange(caret, caret)
+      }
+    })
+  }
+
+  /** Teclas do textarea delegadas ao popover quando aberto (↑/↓/Enter/Escape). */
+  const handleContentKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mentionQuery === null) return
+    const handled = mentionRef.current?.handleArrowKey(e)
+    if (handled) {
+      e.stopPropagation()
+    }
   }
 
   const setOption = (index: number, value: string) => {
@@ -1034,13 +1132,32 @@ export default function CreatePostDialog({
                 : 'Editando sua publicação — as alterações substituem o post original.'}
           </div>
         )}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
+        <div ref={textareaWrapRef} className="relative flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
           <ProfileAvatar user={user} size="md" />
+          <div className="relative min-w-0 flex-1">
+            <MentionAutocomplete
+              ref={mentionRef}
+              query={mentionQuery}
+              anchor={mentionAnchor}
+              currentUserId={user?.id}
+              onSelect={insertMention}
+              onClose={closeMention}
+            />
           <Textarea
             ref={contentRef}
             autoFocus
             value={content}
-            onChange={(e) => setContent(e.target.value)}
+            onChange={(e) => {
+              setContent(e.target.value)
+              // Recalcula no tick seguinte, após o valor chegar ao DOM
+              requestAnimationFrame(updateMentionState)
+            }}
+            onKeyUp={(e) => {
+              if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) updateMentionState()
+            }}
+            onClick={updateMentionState}
+            onBlur={() => setTimeout(closeMention, 120)}
+            onKeyDown={handleContentKeyDown}
             placeholder={
               type === 'article'
                 ? 'Escreva o corpo completo do seu artigo aqui. Pode ser um texto longo e detalhado...'

@@ -21,9 +21,9 @@ export function ConnectorButton({
   toolkit: string
   name: string
   className?: string
-  /** Chamado após a conexão ser concluída com sucesso. */
+  /** Chamado após uma conexão bem-sucedida (ou reconexão de token expirado). */
   onConnected?: () => void
-  /** Chamado após a desconexão ser concluída com sucesso. */
+  /** Chamado após uma desconexão bem-sucedida. */
   onDisconnected?: () => void
 }) {
   const [status, setStatus] = useState<ConnectorStatus | null>(null)
@@ -81,6 +81,8 @@ export function ConnectorButton({
         onDisconnected?.()
       } else {
         await connect(toolkit)
+        // Após connect, o status pode seguir 'expired' (reconexão de token) —
+        // ainda assim é uma conexão bem-sucedida para quem consome o botão.
         onConnected?.()
       }
     } catch (e: unknown) {
@@ -131,3 +133,5 @@ export function ConnectorButton({
     </div>
   )
 }
+
+export default ConnectorButton
