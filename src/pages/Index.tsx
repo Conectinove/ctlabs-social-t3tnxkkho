@@ -33,6 +33,7 @@ import ProfileAvatar from '@/components/ProfileAvatar'
 import PostCard from '@/components/PostCard'
 import CreatePostDialog from '@/components/CreatePostDialog'
 import PostSuggestionsPanel from '@/components/posts/PostSuggestionsPanel'
+import PopularSection from '@/components/posts/PopularSection'
 import EmptyState from '@/components/EmptyState'
 import { Badge } from '@/components/ui/badge'
 
@@ -330,6 +331,10 @@ const Index = () => {
           }}
         />
       )}
+
+      {/* Seção Populares: top 5 da quinzena (lazy — só monta na aba Para Você).
+          Estado vazio/sem engajamento suficiente: o componente não renderiza. */}
+      {activeTab === 'for-you' && !loading && <PopularSection />}
 
       {/* Carrossel de Temas & Hashtags em Alta */}
       {activeTab === 'for-you' && trendingTags.length > 0 && (
